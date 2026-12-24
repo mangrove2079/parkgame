@@ -631,7 +631,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v1.3.1') >= 0 && html.indexOf('v1.3.0') < 0, 'v1.3.1 버전 표기');
+  ok(html.indexOf('v2.0.0') >= 0, 'v2.0.0 버전 표기');
 }
 
 /* ============================================================
@@ -1163,7 +1163,7 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;\n  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%)') >= 0, 'v1.3 미리보기 크림-민트 배경');
   ok(builtHtml.indexOf('preview-badge { position: absolute; right: 8px') >= 0, 'v1.3 3D 미리보기 배지 우측(클럽 가림 방지)');
   ok(builtHtml.indexOf('portraitLook') >= 0, 'v1.3 초상화 클릭 → 모자 동기화');
-  ok(builtHtml.indexOf('v1.3.1') >= 0 && builtHtml.indexOf('v1.3.0') < 0, 'v1.3.1 버전 표기');
+  ok(builtHtml.indexOf('v2.0.0') >= 0, 'v2.0.0 버전 표기');
   // README-KO.md 부주산 0건 (push 저장소 사본 기준)
   const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
   if (fs.existsSync(readmePath)) {
@@ -1460,12 +1460,355 @@ async function runV12AppTest() {
   domA.window.close();
 }
 
+
+/* ============================================================
+   16. v2.0 슈퍼크루 에디션 — 타이밍 샷 · DRAW/FADE 커브 · 장비 강화 · 투어/보상
+   ============================================================ */
+{
+  // 데이터
+  eq(D.VERSION, '2.0.0', 'v2.0 데이터 버전 2.0.0');
+  eq(D.TOURS.length, 3, 'v2.0 투어 3단계');
+  eq(D.TOURS.map(t => t.key).join(','), 'A,B,C', 'v2.0 투어 키 초급·중급·고급');
+  eq(D.TOURS.map(t => t.course).join(','), '초급 코스,중급 코스,고급 코스', 'v2.0 투어 코스명');
+  ok(D.TOURS.every(t => t.goal >= 3 && t.name.indexOf('투어') === 0), 'v2.0 투어 트로피 목표·이름');
+  eq(D.GEAR_CLUBS.length, 4, 'v2.0 클럽 4종');
+  eq(D.GEAR_BALLS.length, 4, 'v2.0 공 4종');
+  eq(D.GEAR_CLUBS.map(c => c.name).join(','), '클래식 퍼시몬,입문 우드,카본 투어,골드 티타늄', 'v2.0 파크골프 전용 클럽 4종 이름');
+  eq(D.GEAR_BALLS.map(b => b.name).join(','), '화이트 솔리드,에메랄드 우레탄,골드 펄,핑크 투어', 'v2.0 공 4종 이름');
+  eq(D.GEAR_STATS.map(s => s.label).join(','), '파워,정확도,직진성,굴림', 'v2.0 장비 스탯 4종(파워·정확도·직진성·굴림)');
+  ok(D.GEAR_CLUBS.concat(D.GEAR_BALLS).every(it => ['power','accuracy','straight','roll'].every(k => it.stats[k] >= 40 && it.stats[k] <= 100)), 'v2.0 장비 기본 스탯 40~100');
+  ok(D.CLUBS.map(c => c.id).join(',') === 'classic,emerald,gold,carbon' && D.BALL_COLORS.length === 6, 'v2.0 기존 꾸미기 클럽 id·공 색 6종 유지');
+
+  // 타이밍 바늘 · 판정
+  eq(E.TIMING_PERIOD_MS, 1600, 'v2.0 타이밍 주기 1600ms');
+  near(E.timingNeedle(0), 0.5, 1e-9, '타이밍 바늘 시작 = 중앙 0.5');
+  near(E.timingNeedle(400), 1.0, 1e-9, '타이밍 바늘 400ms = 오른쪽 끝 1.0');
+  near(E.timingNeedle(800), 0.5, 1e-9, '타이밍 바늘 800ms = 중앙 0.5');
+  near(E.timingNeedle(1200), 0.0, 1e-9, '타이밍 바늘 1200ms = 왼쪽 끝 0.0');
+  near(E.timingNeedle(1600), 0.5, 1e-9, '타이밍 바늘 1600ms = 중앙 복귀');
+  near(E.timingNeedle(250), E.timingNeedle(550), 1e-9, '타이밍 바늘 오른쪽 상승·하강 대칭(250ms·550ms)');
+  near(E.timingNeedle(1000), E.timingNeedle(1400), 1e-9, '타이밍 바늘 왼쪽 하강·상승 대칭(1000ms·1400ms)');
+  ok(E.timingNeedle(1000) < 0.5 && E.timingNeedle(1400) < 0.5, '타이밍 바늘 왼쪽 구간은 0.5 미만');
+  eq(E.judgeTiming(0.5, 1).grade, 'perfect', '판정: 중앙 = PERFECT');
+  eq(E.judgeTiming(0.5, 1).label, 'PERFECT!', '판정 배지 PERFECT!');
+  eq(E.judgeTiming(0.58, 1).grade, 'nice', '판정: +0.08 = NICE');
+  eq(E.judgeTiming(0.58, 1).label, 'NICE!', '판정 배지 NICE!');
+  eq(E.judgeTiming(0.67, 1).grade, 'good', '판정: +0.17 = GOOD');
+  eq(E.judgeTiming(0.67, 1).label, 'GOOD!', '판정 배지 GOOD!');
+  eq(E.judgeTiming(0.2, 1).grade, 'miss', '판정: 끝 = MISS');
+  near(E.judgeTiming(0.5, 1).offset, 0, 1e-9, '판정 오프셋 = |needle-0.5|');
+  ok(E.judgeTiming(0.5, 1).errMax < E.judgeTiming(0.58, 1).errMax && E.judgeTiming(0.58, 1).errMax < E.judgeTiming(0.67, 1).errMax && E.judgeTiming(0.67, 1).errMax < E.judgeTiming(0.2, 1).errMax, '판정별 최대 오차: PERFECT < NICE < GOOD < MISS');
+  eq(E.judgeTiming(0.562, 1).grade, 'nice', '기본 정확도: 0.562 = NICE');
+  eq(E.judgeTiming(0.562, 1.5).grade, 'perfect', '정확도 보너스 1.5배 → PERFECT 존 확장');
+  eq(E.judgeTiming(0.562, 1.5).errMax, E.TIMING_ERR_DEG.perfect, '확장된 PERFECT도 오차 등급은 PERFECT');
+
+  // evaluateShot 타이밍/장비 반영
+  const baseEv = { power: 0.6, needPower: 0.6, maxDist: 105, exp: 1.6 };
+  const evP = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'perfect' }));
+  const evN = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'nice' }));
+  const evG = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'good' }));
+  const evM = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'miss' }));
+  ok(evP.perfect === true && evP.timingGrade === 'perfect', '금색 존 + PERFECT 판정');
+  ok(Math.abs(evP.errorDeg) < Math.abs(evN.errorDeg) && Math.abs(evN.errorDeg) < Math.abs(evG.errorDeg) && Math.abs(evG.errorDeg) < Math.abs(evM.errorDeg), '타이밍 등급이 낮을수록 편차 각도 증가');
+  const evNoGrade = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1 }));
+  ok(evNoGrade.timingGrade === null && Math.abs(evNoGrade.errorDeg) < Math.abs(evP.errorDeg), '등급 미지정(기존 호환): 기존 편차 그대로');
+  const evMul = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'miss', errorMul: 0.6 }));
+  ok(Math.abs(evMul.errorDeg) < Math.abs(evM.errorDeg), '직진성 보너스(errorMul) → 타이밍 편차 감소');
+  const evShort = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 1, grade: 'miss', shortGame: true }));
+  ok(Math.abs(evShort.errorDeg) < Math.abs(evM.errorDeg) * 0.5, '숏게임 타이밍 편차는 완만(×0.25)');
+  const evSweet = E.evaluateShot({ power: 0.6, needPower: 0.57, maxDist: 105, exp: 1.6, rng: () => 1, sweetBand: 0.035 * 1.5 });
+  ok(evSweet.perfect === true && evSweet.sweetBand > E.SWEET_BAND, '장비 정확도 sweetBand → 금색 존 판정 확장');
+  const evR = E.evaluateShot(Object.assign({}, baseEv, { rng: () => 0.5, grade: 'miss' }));
+  near(evR.timingErrorDeg, 0, 1e-9, 'rng 0.5 → 타이밍 오차 0(재현 테스트 호환)');
+
+  // DRAW / FADE 커브
+  near(E.curveLateral(0, 50, false), 0, 1e-9, '커브 0 = 직진');
+  ok(E.curveLateral(1, 50, false) > 3 && E.curveLateral(-1, 50, false) < -3, '커브 ±1: 일반 샷 좌우 ±3m 이상');
+  ok(Math.abs(E.curveLateral(1, 50, true)) < Math.abs(E.curveLateral(1, 50, false)) * 0.5, '숏게임은 커브 영향 작음');
+  eq(E.curveLabel(0), '직진', '커브 라벨 직진');
+  eq(E.curveLabel(-0.6), 'DRAW 60%', '커브 라벨 DRAW 60%');
+  eq(E.curveLabel(0.45), 'FADE 45%', '커브 라벨 FADE 45%');
+  const gC = E.buildHole({ no: 1, par: 3, len: 49, bend: 0, elev: 0.4 });
+  const ep0 = E.shotEndpoint(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false });
+  const epF = E.shotEndpoint(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false, curve: 0.8 });
+  const epD = E.shotEndpoint(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false, curve: -0.8 });
+  ok(epF.toX - ep0.toX > 2.0, 'FADE(+curve) → 오른쪽(+x) 횡이동');
+  ok(epD.toX - ep0.toX < -2.0, 'DRAW(-curve) → 왼쪽(-x) 횡이동');
+  near((epF.toX - ep0.toX) + (epD.toX - ep0.toX), 0, 1e-6, 'DRAW·FADE 대칭');
+  near((epF.toX - ep0.toX), E.curveLateral(0.8, 55, false), 1e-6, '커브 횡이동 = curveLateral 공식');
+  eq(epF.curve, 0.8, 'shotEndpoint 결과에 curve 포함');
+  const trC = E.shotTrajectory(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false, curve: 0.8 });
+  near(trC.toX, epF.toX, 1e-9, 'shotTrajectory 최종점에 커브 반영');
+  ok(trC.curve === 0.8 && Math.abs(trC.carryX - (0 + (trC.toX - 0) * trC.carryFrac)) < 1e-9, 'shotTrajectory 캐리 지점도 커브 반영');
+  // 굴림 보너스
+  const tr0 = E.shotTrajectory(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false });
+  const trR = E.shotTrajectory(gC, { fromX: 0, fromZ: -0.2, aim: 0, dist: 55, errorDeg: 0, lie: 'tee', shortGame: false, gear: { rollBonus: 0.05 } });
+  ok(trR.carryFrac < tr0.carryFrac && trR.carryFrac >= 0.2, '장비 굴림 보너스 → 캐리 비율 감소·런 증가 (' + trR.carryFrac.toFixed(4) + ')');
+  near(tr0.carryFrac, E.CARRY_FRAC.full, 1e-9, '기본 장비(Lv.1) 캐리 22% 그대로');
+  const pfHi = E.shotFlightProfile('fairway', false, 60, 1); ok(pfHi.carryFrac >= 0.2, '굴림 보너스 과다 입력도 캐리 20% 이상 유지');
+
+  // 장비 컬렉션 · 레벨업
+  const dg = E.defaultGear();
+  eq(dg.coins, 300, '기본 코인 300');
+  eq(Object.keys(dg.levels).length, 8, '장비 8종 Lv.1 보유');
+  ok(Object.keys(dg.levels).every(k => dg.levels[k] === 1), '초기 장비 전부 Lv.1');
+  eq(dg.equipClub, 'classic', '기본 장착 클럽 classic');
+  eq(dg.equipBall, 'white', '기본 장착 공 white');
+  const gBad = E.sanitizeGear({ coins: -50, levels: { 'club:gold': 99, 'ball:white': 0 }, cards: { 'club:gold': -3 }, equipClub: 'laser', equipBall: 'rainbow', bag: 500, boxes: -2 });
+  ok(gBad.coins === 0 && gBad.levels['club:gold'] === 5 && gBad.levels['ball:white'] === 1 && gBad.cards['club:gold'] === 0 && gBad.equipClub === 'classic' && gBad.equipBall === 'white' && gBad.bag === 99 && gBad.boxes === 0, 'gear sanitize: 범위·잘못된 값 보정');
+  const gLs = win.localStorage; gLs.removeItem('pgame_gear_v1');
+  eq(E.loadGear(gLs).coins, 300, '저장본 없으면 기본 gear');
+  const gSaved = E.saveGear(gLs, { coins: 777, levels: { 'club:gold': 3 }, cards: { 'club:gold': 2 }, equipClub: 'gold', equipBall: 'pink' });
+  const gLoaded = E.loadGear(gLs);
+  ok(gLoaded.coins === 777 && gLoaded.levels['club:gold'] === 3 && gLoaded.cards['club:gold'] === 2 && gLoaded.equipClub === 'gold' && gLoaded.equipBall === 'pink', 'gear localStorage 저장·복원');
+  ok(gSaved.levels['club:emerald'] === 1 && gLoaded.levels['ball:white'] === 1, '저장 시 빠진 장비는 Lv.1 기본값');
+  const st1 = E.gearItemAt('club:gold', 1), st5 = E.gearItemAt('club:gold', 5);
+  eq(st1.stats.power, 82, '골드 티타늄 Lv.1 파워 82');
+  ok(st5.stats.power > st1.stats.power && st5.stats.accuracy > st1.stats.accuracy && st5.stats.straight > st1.stats.straight && st5.stats.roll > st1.stats.roll && st5.stats.power <= 100, 'Lv.5 스탯 상승·100 상한');
+  eq(E.gearItemAt('ball:emerald', 1), null, '없는 장비 키 null');
+  const c1 = E.gearUpgradeCost('club:gold', 1), c4 = E.gearUpgradeCost('club:gold', 4);
+  ok(c1.coins === 60 && c1.cards === 1 && c4.coins === 240 && c4.cards === 4 && E.gearUpgradeCost('club:gold', 5) === null, '강화 비용: Lv.1→2 60코인·1장 … Lv.4→5 240코인·4장 · Lv.5 최대');
+  const gbDef = E.gearBonuses(dg);
+  ok(gbDef.maxDistMul === 1 && gbDef.sweetBandMul === 1 && gbDef.errorMul === 1 && gbDef.rollBonus === 0 && gbDef.sweetBand === E.SWEET_BAND, 'Lv.1 기본 장비: 물리 보너스 0(기존 105m·±3.5% 유지)');
+  // 실패 케이스
+  eq(E.upgradeGear(dg, 'club:gold').reason, 'cards', '카드 없으면 강화 불가(cards)');
+  const gCoins = E.sanitizeGear(Object.assign({}, dg, { coins: 10, cards: { 'club:gold': 1 } }));
+  eq(E.upgradeGear(gCoins, 'club:gold').reason, 'coins', '코인 부족(coins)');
+  const gMax = E.sanitizeGear(Object.assign({}, dg, { coins: 9999, levels: { 'club:gold': 5 }, cards: { 'club:gold': 9 } }));
+  eq(E.upgradeGear(gMax, 'club:gold').reason, 'max', 'Lv.5 최대 레벨');
+  // 성공 케이스
+  const gUp = E.sanitizeGear(Object.assign({}, dg, { coins: 500, cards: { 'club:gold': 3, 'ball:pink': 1 }, equipClub: 'gold' }));
+  const upR = E.upgradeGear(gUp, 'club:gold');
+  ok(upR.ok === true && upR.fromLv === 1 && upR.toLv === 2 && upR.gear.levels['club:gold'] === 2 && upR.gear.cards['club:gold'] === 2 && upR.gear.coins === 440, '골드 티타늄 강화: Lv.1→2 · 카드 1장·코인 60 소모');
+  ok(upR.deltas.power > 0 && upR.deltas.accuracy > 0 && upR.deltas.straight > 0 && upR.deltas.roll > 0 && upR.after.power === upR.before.power + upR.deltas.power, '강화 Δ: 파워·정확도·직진성·굴림 +Δ 표시');
+  const gbUp = E.gearBonuses(upR.gear);
+  ok(gbUp.maxDistMul > 1 && gbUp.sweetBandMul > 1 && gbUp.errorMul < 1 && gbUp.rollBonus > 0 && gbUp.clubKey === 'club:gold', '강화 장착 장비 → 파워·정확도·직진성·굴림 보너스 발생');
+  near(gbUp.maxDistMul, 1 + 0.25 * 0.82 * 0.10, 1e-9, 'Lv.2 파워 보너스 = (1/4)×0.82×10%');
+  ok(gbUp.sweetBand === E.SWEET_BAND * gbUp.sweetBandMul, 'sweetBand = ±3.5% × 정확도 배율');
+  const gMaxB = E.sanitizeGear(Object.assign({}, dg, { levels: { 'club:gold': 5, 'ball:gold': 5 }, equipClub: 'gold', equipBall: 'gold' }));
+  const gbMax = E.gearBonuses(gMaxB);
+  ok(gbMax.maxDistMul <= 1.16 && gbMax.sweetBandMul <= 2.0 && gbMax.errorMul >= 0.6 && gbMax.rollBonus <= 0.06, 'Lv.5 최대 강화 보너스 상한(파워 +≤16%·굴림 ≤6%·직진성 ≥0.6)');
+  const gBallPink = E.sanitizeGear(Object.assign({}, dg, { levels: { 'ball:pink': 3 }, equipBall: 'pink' }));
+  const gbPink = E.gearBonuses(gBallPink);
+  ok(gbPink.sweetBandMul > 1 && gbPink.ballKey === 'ball:pink', '공만 강화해도 정확도 보너스 반영');
+
+  // 라운딩 보상 · 보상 가방 · 투어
+  const r1 = E.awardRoundRewards(dg, { mode: 'tournament', rank: 1, courseKey: 'B', rng: E.makeRng(11) });
+  ok(r1.ok && r1.gain.coins === 225 && r1.gain.trophies === 3 && r1.gain.courseKey === 'B' && r1.gain.bagGain === 90, '대회 1위 보상: 코인 225 + 트로피 3 + 보상가방 +90%');
+  eq(r1.gain.cards.reduce((s, c) => s + c.count, 0), 3, '대회 1위 카드 3장(랜덤 클럽/공)');
+  ok(r1.gain.cards.every(c => c.key.indexOf('club:') === 0 || c.key.indexOf('ball:') === 0) && r1.gear.cards[r1.gain.cards[0].key] >= 1, '획득 카드가 gear.cards에 반영');
+  eq(r1.gear.trophies.B, 3, '트로피가 투어(코스)별 누적');
+  eq(r1.gear.coins, 300 + 225, '보상 코인 누적');
+  const r4 = E.awardRoundRewards(dg, { mode: 'group', rank: 4, courseKey: 'A', rng: E.makeRng(3) });
+  ok(r4.gain.trophies === 0 && r4.gain.coins === 70 && r4.gain.bagGain === 40, '4위: 트로피 0 · 코인 70 · 가방 +40%');
+  eq(r4.gain.cards.reduce((s, c) => s + c.count, 0), 1, '4위 카드 1장');
+  const gBag = E.sanitizeGear(Object.assign({}, dg, { bag: 70 }));
+  const rBox = E.awardRoundRewards(gBag, { mode: 'group', rank: 1, courseKey: 'A', rng: E.makeRng(5) });
+  ok(rBox.gain.boxesReady === 1 && rBox.gear.boxes === 1 && rBox.gear.bag === 50 && rBox.gain.bagGain === 80, '가방 100% 돌파 → 보상 상자 1개 완성 + 잔여 50%');
+  eq(E.awardRoundRewards(dg, { mode: 'tournament', rank: 2, courseKey: 'C', rng: E.makeRng(9) }).gain.trophies, 2, '2위 트로피 2');
+  eq(E.awardRoundRewards(dg, { mode: 'tournament', rank: 3, courseKey: 'C', rng: E.makeRng(9) }).gain.trophies, 1, '3위 트로피 1');
+  eq(E.openRewardBox(dg, E.makeRng(1)).ok, false, '보상 상자 없으면 개봉 불가');
+  const gBox1 = E.sanitizeGear(Object.assign({}, dg, { boxes: 2 }));
+  const ob = E.openRewardBox(gBox1, E.makeRng(7));
+  ok(ob.ok && ob.reward.coins >= 150 && ob.reward.coins <= 250 && ob.reward.coins % 25 === 0 && ob.gear.boxes === 1 && ob.gear.openedBoxes === 1, '보상 상자 개봉: 코인 150~250 · 상자 1개 소모');
+  ok(ob.reward.cards.reduce((s, c) => s + c.count, 0) >= 3 && ob.reward.cards.reduce((s, c) => s + c.count, 0) <= 4, '보상 상자 카드 3~4장');
+  ok(ob.reward.cards.every(c => c.count >= 1 && c.name) && ob.gear.coins === gBox1.coins + ob.reward.coins, '개봉 카드·코인 합산 정확');
+  const ts0 = E.tourStatus(dg);
+  ok(ts0.length === 3 && ts0[0].pct === 0 && ts0[0].complete === false && ts0[0].goal === 3, '투어 현황: 3개·초기 0%');
+  const ts1 = E.tourStatus(E.sanitizeGear(Object.assign({}, dg, { trophies: { A: 3, B: 2, C: 7 } })));
+  ok(ts1[0].complete && ts1[0].pct === 100 && !ts1[1].complete && ts1[1].pct === 40 && ts1[2].complete, '투어 진행도·완주 판정');
+  ok(ts1.every(t => t.bag === 0 && t.boxes === 0), '투어 현황에 보상 가방·상자 수 반영');
+
+  // v2.0 3D·필드 소스
+  const sc = fs.readFileSync(path.join(SRC, 'three-scene.js'), 'utf8');
+  ok(sc.indexOf("name = 'putt-grid'") >= 0 && sc.indexOf('pdot') >= 0 && sc.indexOf('setPuttingMode') >= 0, 'v2.0 퍼팅 그리드(격자+흐르는 점) 3D 구현');
+  ok(sc.indexOf('rimLight') >= 0 && sc.indexOf('trailGlow') >= 0 && sc.indexOf('hairHi') >= 0 && sc.indexOf('contactShadow: 3') >= 0, 'v2.0 3D 고도화: 림라이트·트레일 글로우·헤어 하이라이트·3겹 그림자');
+  ok(sc.indexOf('teeMat3d') >= 0 && sc.indexOf('flagWave') >= 0 && sc.indexOf('cloudDrift') >= 0 && sc.indexOf('tmaBase') < 0 && sc.indexOf('TorusGeometry(0.085, 0.012') >= 0, 'v2.0 필드: 입체 티샷 매트·깃발 물결·구름 흐름');
+}
+
+/* ---------- v2.0 앱 jsdom 통합 (가짜 3D 씬 + 가짜 시계) ---------- */
+async function runV20AppTest() {
+  const htmlSrc = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  const domA = new JSDOM(htmlSrc, { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const w = domA.window;
+  const doc = w.document;
+  const $ = (id) => doc.getElementById(id);
+  let fakeNow = 0, timerSeq = 1, timers = [];
+  w.setTimeout = function (fn, ms) { const id = timerSeq++; timers.push({ id, at: fakeNow + Math.max(0, Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = function (id) { timers = timers.filter(t => t.id !== id); };
+  w.setInterval = function () { return 0; };
+  w.clearInterval = function () {};
+  w.requestAnimationFrame = function () { return 1; };
+  w.cancelAnimationFrame = function () {};
+  try { Object.defineProperty(w.performance, 'now', { value: () => fakeNow, configurable: true, writable: true }); }
+  catch (e) { w.performance.now = () => fakeNow; }
+  const flush = () => new Promise(r => setImmediate(r));
+  async function tick(ms) {
+    const target = fakeNow + ms;
+    for (;;) {
+      await flush();
+      const due = timers.filter(t => t.at <= target).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      timers = timers.filter(t => t !== due);
+      fakeNow = Math.max(fakeNow, due.at);
+      due.fn();
+      await flush(); await flush();
+    }
+    fakeNow = target;
+    await flush();
+  }
+  const gradientStub = { addColorStop() {} };
+  const ctxBase = { measureText: () => ({ width: 10 }), createLinearGradient: () => gradientStub, createRadialGradient: () => gradientStub, createPattern: () => null };
+  const ctxStub = new Proxy(ctxBase, { get(t, k) { if (k === 'canvas') return null; if (k in t) return t[k]; if (!(k in t)) t[k] = () => {}; return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+  w.HTMLCanvasElement.prototype.getContext = function () { return ctxStub; };
+  const sState = { power: 0, needPower: null, config: null, lastShot: null, aim: 0, phase: 'idle', ballPos: {}, custom: null, putting: false, calls: [] };
+  const fakeScene = {
+    renderer: { domElement: doc.createElement('canvas') },
+    pause() {}, resume() {}, resize() {}, loadHole() {}, setTheme() {}, setFlagOut(out) { sState.sceneFlagOut = out; },
+    setGolferCustom(c) { sState.custom = JSON.parse(JSON.stringify(c)); },
+    setBalls() {}, setActiveBall() {}, setPhase(p) { sState.phase = p; }, placeGolfer() {},
+    setAim(a) { sState.aim = a; }, setCharge() {},
+    setPower(p, n) { sState.power = p; sState.needPower = n; },
+    setShotConfig(c) { sState.config = c; },
+    setBallPos(id, x, z) { sState.ballPos[id] = { x, z }; },
+    setPuttingMode(on) { sState.putting = !!on; sState.calls.push('putting:' + !!on); },
+    playShot(o) { sState.lastShot = Object.assign({}, o); return new Promise(res => w.setTimeout(res, 60)); },
+    project() { return { x: 100, y: 100, visible: true }; },
+    dispose() {}
+  };
+  w.PGScene = { available: true, create: () => fakeScene, createPreview: () => null };
+  w.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'app.js'), 'utf8'));
+  await new Promise(res => { if (doc.readyState !== 'loading') res(); else doc.addEventListener('DOMContentLoaded', res); });
+  await flush();
+  const E2 = w.PG_ENGINE, App = w.PGApp, S = App.state;
+  w.Math.random = () => 0.5;
+  const TRACK = { top: 400, bottom: 600, height: 200, y: 400, left: 370, right: 382, width: 12, x: 370 };
+  $('pgTrack').getBoundingClientRect = () => TRACK;
+  const yForPower = (p) => 600 - p * 200;
+  function ptr(el, type, props) {
+    const e = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 1, clientX: 20, clientY: 20, isPrimary: true }, props || {});
+    el.dispatchEvent(e);
+    return e;
+  }
+  function shotHold(ms) { ptr($('shotBtn'), 'pointerdown', {}); fakeNow += ms; ptr($('shotBtn'), 'pointerup', {}); }
+  try {
+    // (A) 로비 투어 캐러셀 + 4인 크루 파티
+    ok(doc.querySelectorAll('#tourCarousel .tour-card').length === 3, 'v2.0 로비 투어 카드 3장');
+    ok(doc.querySelectorAll('#tourCarousel [data-tour-play]').length === 3 && doc.querySelectorAll('#tourCarousel [data-crew-party]').length === 3, 'v2.0 투어 도전·4인 크루 파티 버튼');
+    ok($('lobbyCoins').textContent.indexOf('300') >= 0, 'v2.0 로비 코인 표시');
+    doc.querySelector('.tour-card [data-crew-party]').click();
+    await tick(900);
+    ok(S.round && S.round.mode === 'group' && S.round.players.length === 4 && S.round.courseKey === 'A' && S.round.crewParty === true, 'v2.0 4인 크루 파티 원탭 → 초급 4인 라운딩');
+    ok(doc.querySelectorAll('#rankChipList li').length === 4 && !!doc.querySelector('#rankChipList .rc-no.r1') && !!doc.querySelector('#rankChipList .rc-no.r3'), 'v2.0 4인 순위 칩 금·은·동 배지');
+    ok($('holeChip').textContent.indexOf('PAR 3') >= 0 && $('holeChip').textContent.indexOf('49m') >= 0, 'v2.0 홀 정보 칩 유지');
+    S.round = null; App.showScreen('lobby'); await tick(50);
+
+    // (B) 보상 가방 개봉
+    App.dev.boxAdd(1);
+    ok(!!doc.querySelector('#tourCarousel [data-box-open]'), 'v2.0 가방 완성 시 로비 카드에 열기 버튼');
+    doc.querySelector('#tourCarousel [data-box-open]').click();
+    await tick(30);
+    ok($('sheetBox').classList.contains('open') && $('boxStage') && $('boxStage').classList.contains('shake'), 'v2.0 보상 가방 개봉 연출 시작');
+    await tick(900);
+    const boxCards = Array.from(doc.querySelectorAll('#boxBody .box-card .bc-n')).map(x => parseInt(x.textContent.replace(/[^0-9]/g, ''), 10));
+    ok(!!doc.querySelector('#boxStage.reveal') && boxCards.length >= 1 && boxCards.reduce((a, b) => a + b, 0) >= 3, 'v2.0 가방 개봉 → 카드 3~4장·코인 획득');
+    ok(S.gear.coins > 300 && S.gear.boxes === 0 && $('boxBody').textContent.indexOf('코인') >= 0, 'v2.0 개봉 보상 반영');
+    $('boxOkBtn').click(); await tick(20);
+
+    // (C) 장비 래커룸: 탭·강화 모달·장착 3D 동기화
+    App.showScreen('customize'); await tick(60);
+    ok(doc.querySelectorAll('#gearGrid .gear-card').length === 4 && doc.querySelector('#gearGrid .gc-name').textContent === '클래식 퍼시몬', 'v2.0 장비 래커룸 클럽 4종 표시');
+    doc.querySelector('#gearTabs [data-geartab="ball"]').click(); await tick(20);
+    ok(doc.querySelectorAll('#gearGrid .gear-card').length === 4 && Array.from(doc.querySelectorAll('#gearGrid .gc-name')).map(x => x.textContent).join(',') === '화이트 솔리드,에메랄드 우레탄,골드 펄,핑크 투어', 'v2.0 장비 래커룸 공 4종 표시');
+    doc.querySelector('#gearTabs [data-geartab="club"]').click(); await tick(20);
+    App.dev.grant(500, { 'club:gold': 3 });
+    const upCoins0 = S.gear.coins, upCards0 = S.gear.cards['club:gold'];
+    doc.querySelector('#gearGrid [data-gear-up="club:gold"]').click();
+    await tick(150);
+    ok($('sheetUpgrade').classList.contains('open') && $('upBody').textContent.indexOf('골드 티타늄') >= 0 && $('upBody').textContent.indexOf('Lv.1') >= 0 && $('upBody').textContent.indexOf('Lv.2') >= 0, 'v2.0 강화 모달 Lv.1 » Lv.2');
+    ok(Array.from(doc.querySelectorAll('#upBody .gs-fill')).map(x => x.style.width).join(',') === '84%,60%,68%,69%' && Array.from(doc.querySelectorAll('#upBody .gs-delta')).every(x => x.textContent.indexOf('+') === 0), 'v2.0 강화 모달 스탯 상승 바 + Δ');
+    ok(S.gear.levels['club:gold'] === 2 && S.gear.cards['club:gold'] === upCards0 - 1 && S.gear.coins === upCoins0 - 60, 'v2.0 강화 저장: Lv.2·카드 1장·코인 60 소모');
+    $('upOkBtn').click(); await tick(20);
+    doc.querySelector('#gearGrid [data-gear-equip="club:gold"]').click(); await tick(20);
+    doc.querySelector('#gearTabs [data-geartab="ball"]').click(); await tick(20);
+    doc.querySelector('#gearGrid [data-gear-equip="ball:gold"]').click(); await tick(20);
+    ok(S.custom.club === 'gold' && S.custom.ball === 'gold', 'v2.0 장비 장착 → 내 골퍼 클럽·공 변경');
+    ok(E2.customizeColors(S.custom).ball.toLowerCase() === '#ffd34d' && E2.golferModelSpec(S.custom).ballColor === '#ffd34d', 'v2.0 선택한 공 색상(gold #ffd34d)이 3D 모델 스펙에 반영');
+    const gspec = E2.golferModelSpec(S.custom);
+    ok(gspec.clubHead === '#d4af37' && gspec.ballId === 'gold' && JSON.parse(w.localStorage.getItem('pgame_gear_v1')).equipClub === 'gold', 'v2.0 골드 클럽 헤드·공·장착 저장 동기화');
+
+    // (D) 타이밍 샷 · DRAW/FADE 커브 · 판정 팝업
+    App.dev.startPractice(1);
+    await tick(900);
+    App.dev.setTimingOverride(0.5);
+    const i0 = App.dev.getShotInfo();
+    ok(i0.turnId === 'me' && i0.maxDist > 105 && i0.maxDist < 110, 'v2.0 강화 장비 파워 → 최대 비거리 105m 초과 (' + i0.maxDist.toFixed(2) + ')');
+    ok($('timingBar').textContent.indexOf('PERFECT') >= 0 && $('timingBar').textContent.indexOf('MISS') >= 0 && !!$('timingNeedle'), 'v2.0 타이밍 바·바늘 존재');
+    ok($('curveDraw') && $('curveFade') && $('curveLabel').textContent === '직진', 'v2.0 DRAW/FADE 커브 칩 초기 직진');
+    App.dev.setCurve(0.8);
+    ok(S.round.curve === 0.8 && $('curveLabel').textContent === 'FADE 80%' && $('curveFade').classList.contains('on'), 'v2.0 FADE 커브 80% UI 반영');
+    App.dev.setCurve(-0.45);
+    ok(S.round.curve === -0.45 && $('curveLabel').textContent === 'DRAW 45%' && $('curveDraw').classList.contains('on'), 'v2.0 DRAW 커브 45% UI 반영');
+    App.dev.setCurve(0.8);
+    // 금색 존 파워 예약 + PERFECT 판정 샷
+    ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(i0.needPower) });
+    ptr($('powerGauge'), 'pointerup', { clientY: yForPower(i0.needPower) });
+    shotHold(40);
+    await tick(260);
+    ok(S.round.players[0].strokes === 1 && !!sState.lastShot, 'v2.0 타이밍 샷 발사');
+    ok(S.timing.last && S.timing.last.grade === 'perfect' && $('timingPopLabel').textContent === 'PERFECT!' && $('timingPop').classList.contains('show'), 'v2.0 PERFECT! 판정 배지 팝업');
+    ok(sState.lastShot.curve === 0.8 && sState.lastShot.toX > 2.0, 'v2.0 FADE 커브가 실제 샷 궤적·최종점에 반영 (toX ' + (sState.lastShot && sState.lastShot.toX.toFixed(2)) + ')');
+    ok(sState.lastShot.timingGrade === 'perfect' && S.timing.last.grade === 'perfect' && Math.abs(sState.lastShot.errorDeg) < 0.5, 'v2.0 PERFECT 판정 → 완벽 스트레이트(오차 ±0.5° 이내)');
+    const baseEp = E2.shotEndpoint(S.round.geom, { fromX: 0, fromZ: -0.2, aim: S.round.aim, dist: sState.lastShot.dist, errorDeg: 0, lie: 'tee', shortGame: false });
+    ok(sState.lastShot.toX > baseEp.toX + 1.5, 'v2.0 커브 횡가속 물리: 직진 대비 오른쪽 이동');
+    await tick(1400);
+    // 판정 문구 4종
+    ok(App.dev.forceJudge(0.5).label === 'PERFECT!' && App.dev.forceJudge(0.62).label === 'NICE!' && App.dev.forceJudge(0.70).label === 'GOOD!' && App.dev.forceJudge(0.12).label === 'MISS', 'v2.0 판정 문구 4종');
+    App.dev.setTimingOverride(null);
+
+    // (E) 퍼팅 모드(그리드) + 우상단 깃대 뽑기/꽂기 토글
+    App.dev.startPractice(1); await tick(900);
+    App.dev.placeMyBall(1, -47); await tick(100);
+    ok(App.dev.getShotInfo().lie === 'green' && App.dev.getShotInfo().shotMode === 'putter', 'v2.0 그린 위 자동 퍼터 모드');
+    ok(sState.putting === true && $('playHud').classList.contains('putting') && $('shotModeBadge').textContent.indexOf('퍼터 모드') >= 0, 'v2.0 퍼팅 모드 진입 → 장면 퍼팅 그리드 ON + HUD 퍼터 모드');
+    ok(!!$('btnFlag').closest('.hud-tr') && $('btnFlag').classList.contains('dim') === false && $('btnFlagLabel').textContent === '깃대 뽑기' && $('flagTip').textContent.indexOf('2벌타') >= 0, 'v2.0 우상단 깃대 뽑기 토글 + 규칙 팁');
+    $('btnFlag').click(); await tick(20);
+    ok(S.round.flagOut === false && sState.sceneFlagOut === false && $('btnFlagLabel').textContent === '깃대 꽂기' && $('btnFlag').classList.contains('on'), 'v2.0 깃대 뽑기 → 3D 깃발 숨김 연동');
+    $('btnFlag').click(); await tick(20);
+    ok(S.round.flagOut === true && sState.sceneFlagOut === true && $('btnFlagLabel').textContent === '깃대 뽑기', 'v2.0 깃대 다시 꽂기 → 3D 깃발 표시');
+    App.dev.startPractice(1); await tick(900);
+    App.dev.placeMyBall(0, -20); await tick(100);
+    ok(sState.putting === false && !$('playHud').classList.contains('putting'), 'v2.0 일반 샷에서는 퍼팅 그리드 OFF');
+
+    // (F) 라운딩 보상 · 투어 진행 · 결과 화면 가방 열기
+    App.dev.startRound({ mode: 'group', courseKey: 'A', holes: 9 }); await tick(900);
+    S.gear.bag = 92; App.dev.grant(0, null);
+    const beforeC = S.gear.coins, beforeCards = Object.keys(S.gear.cards).reduce((s, k) => s + S.gear.cards[k], 0);
+    App.dev.resultDemo('group'); await tick(60);
+    ok($('resultReward').textContent.indexOf('라운딩 보상') >= 0 && $('resultReward').textContent.indexOf('보상 가방') >= 0 && doc.querySelectorAll('#resultReward .rr-card').length >= 1, 'v2.0 결과 화면 라운딩 보상 표시');
+    const afterCards = Object.keys(S.gear.cards).reduce((s, k) => s + S.gear.cards[k], 0);
+    ok(S.gear.coins > beforeC && afterCards > beforeCards && S.gear.trophies.A === 3 && S.gear.boxes === 1, 'v2.0 코인·카드·트로피 지급 + 가방 100% 돌파 → 상자 1개');
+    ok(!!$('rrOpenBoxBtn') && App.dev.tour()[0].complete === true && App.dev.tour()[0].pct === 100, 'v2.0 투어 1 완주(3/3) + 결과 화면 [보상 가방 열기] 버튼');
+    $('rrOpenBoxBtn').click(); await tick(900);
+    ok($('sheetBox').classList.contains('open') && doc.querySelectorAll('#boxBody .box-card').length >= 1 && S.gear.boxes === 0, 'v2.0 결과 화면에서 보상 가방 개봉 연동');
+    $('boxOkBtn').click(); await tick(20);
+  } catch (e) {
+    fail++; failures.push('v2.0 앱 jsdom 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v2.0 앱 jsdom 예외', e && e.stack || e);
+  }
+  domA.window.close();
+}
+
 (async function () {
   try {
     runV12StaticTests();
     await runV12GolferModelTest();
     await runV11AppTest();
     await runV12AppTest();
+    await runV20AppTest();
 
   } catch (e) {
     fail++; failures.push('v1.1 앱 jsdom 예외: ' + (e && e.stack || e));

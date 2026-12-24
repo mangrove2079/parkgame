@@ -32,6 +32,14 @@
   var CARRY_FRAC = { full: 0.22, approach: 0.22, putter: 0.985 };   // 캐리 약 22% : 런 약 78%
   var APEX_MAX = { full: 1.4, approach: 0.25, putter: 0.06 };        // 비행 최고 높이 상한(m)
   var APEX_MIN = { full: 0.7, approach: 0.05, putter: 0.02 };
+  // ── v2.0 슈퍼크루 에디션: 타이밍 샷 · DRAW/FADE 커브 · 장비 컬렉션·레벨업 · 투어 보상 ──
+  var TIMING_PERIOD_MS = 1600;      // 타이밍 바늘이 좌우 왕복 1회(0.5→1→0→0.5)에 걸리는 시간
+  var TIMING_ZONES = { perfect: 0.055, nice: 0.13, good: 0.23 };
+  var TIMING_ERR_DEG = { perfect: 0.25, nice: 1.25, good: 3.2, miss: 7.2 };
+  var CURVE_MAX_FRAC = { full: 0.075, short: 0.022 };
+  var GEAR_MAX_LV = 5;
+  var GEAR_UP_COIN_BASE = 60;
+  var LS_GEAR = 'pgame_gear_v1';
 
   var PENALTY_EVENTS = {
     OB: {
@@ -144,13 +152,15 @@
   function customizeColors(custom) {
     var c = sanitizeCustom(custom);
     function pick(list, i) { return list[i] ? list[i].hex : list[0].hex; }
+    function pickId(list, id) { for (var k = 0; k < list.length; k++) if (list[k].id === id) return list[k].hex; return list[0].hex; }
     var club = null, clubs = D ? D.CLUBS : [];
     for (var i = 0; i < clubs.length; i++) if (clubs[i].id === c.club) club = clubs[i];
     return {
       hat: pick(D.HAT_COLORS, c.hatColor),
       vest: pick(D.VEST_COLORS, c.vestColor),
       pants: pick(D.PANTS_COLORS, c.pantsColor),
-      ball: pick(D.BALL_COLORS, c.ball),
+      // v2.0 수정: 공은 색상 인덱스가 아니라 id('mint'·'gold' 등)로 찾아야 실제 공 색이 반영된다
+      ball: pickId(D.BALL_COLORS, c.ball),
       club: club || clubs[0]
     };
   }
@@ -392,6 +402,12 @@
     }
     var toX = fromX + dx * eff + rx * we.driftX * driftMul;
     var toZ = fromZ + dz * eff + rz * we.driftX * driftMul;
+    // v2.0 DRAW/FADE 스핀 커브 — 진행 방향 오른쪽(+rx,+rz)으로 횡가속 오프셋(음수=DRAW 왼쪽, 양수=FADE 오른쪽)
+    var curve = clamp(Number(o.curve) || 0, -1, 1);
+    if (curve) {
+      var latCurve = curveLateral(curve, dist, shortGame);
+      toX += rx * latCurve; toZ += rz * latCurve;
+    }
     var bounced = false;
     // OB 완충: 그린 뒤·옆 완충 러프를 살짝 넘는 샷은 산줄기에 막혀 안쪽 러프에 멈춘다.
     if (!shortGame && classifyLie(geom, toX, toZ) === 'OB') {
@@ -408,14 +424,15 @@
         }
       }
     }
-    return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we };
+    return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we, curve: curve };
   }
   // v1.2: 파크골프 저탄도·런 물리 프로파일 (apex·캐리/런 비율·비행/굴림 시간)
   //  - 일반 샷: 최고 높이 0.8~1.6m, 캐리 26% : 런 74%
   //  - 어프로치: 최고 높이 0.05~0.25m (거의 지면 굴림), 캐리 22% : 런 78%
   //  - 퍼터(그린): 최고 높이 0.02~0.06m, 캐리 98.5% (사실상 완전 굴림)
-  function shotFlightProfile(lie, shortGame, effDist) {
+  function shotFlightProfile(lie, shortGame, effDist, rollBonus) {
     var eff = Math.max(0, Number(effDist) || 0);
+    var rb = clamp(Number(rollBonus) || 0, 0, 0.06);   // v2.0 장비 '굴림' 강화 보너스(0~6%)
     var isPutter = lie === 'green';
     var isApproach = !isPutter && !!shortGame;
     var kind = isPutter ? 'putter' : isApproach ? 'approach' : 'full';
@@ -427,13 +444,13 @@
       rollMs = clamp(300 + eff * 95, 340, 920);
       rollBounce = 0;
     } else if (isApproach) {
-      carryFrac = CARRY_FRAC.approach;
+      carryFrac = clamp(CARRY_FRAC.approach * (1 - rb * 0.5), 0.19, CARRY_FRAC.approach);
       apex = clamp(APEX_MIN.approach + eff * 0.012, APEX_MIN.approach, APEX_MAX.approach);
       flightMs = clamp(240 + eff * 14, 280, 470);
       rollMs = clamp(430 + eff * 22, 470, 840);
       rollBounce = 0.035;
     } else {
-      carryFrac = CARRY_FRAC.full;
+      carryFrac = clamp(CARRY_FRAC.full * (1 - rb), 0.2, CARRY_FRAC.full);
       apex = clamp(0.58 + eff * 0.008, APEX_MIN.full, 1.35);
       flightMs = clamp(280 + eff * 4.2, 320, 700);
       rollMs = clamp(680 + eff * 10.5, 760, 1900);
@@ -450,14 +467,15 @@
   function shotTrajectory(geom, opts) {
     var ep = shotEndpoint(geom, opts);
     var lie = (opts && opts.lie) || 'fairway';
-    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist);
+    var rb = (opts && opts.gear) ? Number(opts.gear.rollBonus) || 0 : 0;
+    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist, rb);
     var fromX = Number(opts && opts.fromX) || 0, fromZ = Number(opts && opts.fromZ) || 0;
     var carryX = fromX + (ep.toX - fromX) * prof.carryFrac;
     var carryZ = fromZ + (ep.toZ - fromZ) * prof.carryFrac;
     return {
       toX: ep.toX, toZ: ep.toZ, fromX: fromX, fromZ: fromZ,
-      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind,
-      carryX: carryX, carryZ: carryZ, profile: prof,
+      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind, curve: ep.curve || 0,
+      carryX: carryX, carryZ: carryZ, profile: prof, rollBonus: rb,
       apex: prof.apex, carryFrac: prof.carryFrac, flightMs: prof.flightMs, rollMs: prof.rollMs, rollBounce: prof.rollBounce
     };
   }
@@ -766,7 +784,9 @@
     var rng = opts.rng || Math.random;
     var dist = distanceForPower(p, maxDist, exp);
     var diff = need == null ? null : p - need;
-    var perfect = need != null && Math.abs(diff) <= SWEET_BAND;
+    // v2.0: 장비 '정확도'가 금색 존(PERFECT 폭)을 넓힌다
+    var sweet = opts.sweetBand == null ? SWEET_BAND : Number(opts.sweetBand);
+    var perfect = need != null && Math.abs(diff) <= sweet;
     var errDeg;
     if (perfect) {
       errDeg = (rng() - 0.5) * 0.5;                      // 완벽 스트레이트(±0.25°)
@@ -776,7 +796,18 @@
       var bad = clamp01(Math.abs(diff) / 0.24 + 0.10);   // 금색 존에서 멀수록 정확도 ↓
       errDeg = (rng() - 0.5) * 2 * MAX_ACC_DEG * bad;
     }
-    return { power: p, dist: dist, diff: diff, perfect: perfect, errorDeg: errDeg };
+    // v2.0: 타이밍 판정(PERFECT/NICE/GOOD/MISS) + 장비 '직진성' 보정
+    var grade = opts.grade || null;
+    var timingErrorDeg = 0;
+    if (grade) {
+      var gmax = TIMING_ERR_DEG[grade] == null ? TIMING_ERR_DEG.good : TIMING_ERR_DEG[grade];
+      var em = opts.errorMul == null ? 1 : Math.max(0.5, Number(opts.errorMul));
+      var sg = opts.shortGame ? 0.25 : 1;                // 숏게임은 타이밍 오차를 완만하게
+      timingErrorDeg = (rng() - 0.5) * 2 * gmax * em * sg;
+      if (grade === 'perfect' && perfect) errDeg *= 0.5; // 파워+타이밍 모두 완벽 → 더 곧게
+    }
+    errDeg += timingErrorDeg;
+    return { power: p, dist: dist, diff: diff, perfect: perfect, errorDeg: errDeg, timingGrade: grade, timingErrorDeg: timingErrorDeg, sweetBand: sweet };
   }
 
   /* ---------- 랜덤 매칭 (Supabase PGAME* 방 + 10초 AI 폴백) ---------- */
@@ -889,6 +920,210 @@
     return { season: season, time: time, autoSeason: !settings || !settings.season || settings.season === 'auto', autoTime: !settings || !settings.time || settings.time === 'auto' };
   }
 
+  /* ---------- v2.0 타이밍 샷 게이지 · DRAW/FADE 커브 ---------- */
+  // 0.5(중앙 PERFECT)에서 출발해 오른쪽(1.0) → 왼쪽(0.0) → 중앙으로 왕복하는 삼각파 바늘
+  function timingNeedle(tMs) {
+    var per = TIMING_PERIOD_MS;
+    var ph = (((Number(tMs) || 0) % per) + per) % per / per;
+    var tri = ph < 0.25 ? ph * 4 : (ph < 0.75 ? 2 - ph * 4 : (ph - 1) * 4);
+    return clamp(0.5 + 0.5 * tri, 0, 1);
+  }
+  // sweetMul: 장비 정확도 보너스(1=기본) — PERFECT/NICE/GOOD 존이 함께 넓어진다
+  function judgeTiming(needle, sweetMul) {
+    var n = clamp(Number(needle), 0, 1);
+    var sm = Math.max(0.5, Number(sweetMul) || 1);
+    var off = Math.abs(n - 0.5);
+    var grade, label, ko;
+    if (off <= TIMING_ZONES.perfect * sm) { grade = 'perfect'; label = 'PERFECT!'; ko = '완벽 스트레이트'; }
+    else if (off <= TIMING_ZONES.nice * sm) { grade = 'nice'; label = 'NICE!'; ko = '미세 오차'; }
+    else if (off <= TIMING_ZONES.good * sm) { grade = 'good'; label = 'GOOD!'; ko = '약간의 오차'; }
+    else { grade = 'miss'; label = 'MISS'; ko = '휘어짐 주의'; }
+    return { grade: grade, label: label, ko: ko, needle: n, offset: off, errMax: TIMING_ERR_DEG[grade] };
+  }
+  // curve: -1(DRAW 왼쪽 최대) ~ 0(직진) ~ +1(FADE 오른쪽 최대)
+  function curveLateral(curve, dist, shortGame) {
+    var c = clamp(Number(curve) || 0, -1, 1);
+    var d = Math.max(0, Number(dist) || 0);
+    return c * d * (shortGame ? CURVE_MAX_FRAC.short : CURVE_MAX_FRAC.full);
+  }
+  function curveLabel(curve) {
+    var c = clamp(Number(curve) || 0, -1, 1);
+    if (Math.abs(c) < 0.04) return '직진';
+    return (c < 0 ? 'DRAW' : 'FADE') + ' ' + Math.round(Math.abs(c) * 100) + '%';
+  }
+
+  /* ---------- v2.0 장비 컬렉션 · 레벨업(1~5) · 투어 보상 가방 ---------- */
+  function gearItems() {
+    var out = [];
+    if (D && D.GEAR_CLUBS) out = out.concat(D.GEAR_CLUBS);
+    if (D && D.GEAR_BALLS) out = out.concat(D.GEAR_BALLS);
+    return out;
+  }
+  function gearItemOf(key) {
+    var list = gearItems();
+    var k = String(key || '');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === k || list[i].id === k) return list[i];
+    }
+    return null;
+  }
+  function gearKeyOf(type, id) { return (type === 'ball' ? 'ball:' : 'club:') + String(id || ''); }
+  function defaultGear() {
+    var levels = {}, cards = {};
+    gearItems().forEach(function (it) { levels[it.key] = 1; cards[it.key] = 0; });
+    return {
+      coins: 300, cards: cards, levels: levels, equipClub: 'classic', equipBall: 'white',
+      bag: 0, boxes: 0, trophies: { A: 0, B: 0, C: 0 }, rounds: 0, openedBoxes: 0
+    };
+  }
+  function sanitizeGear(raw) {
+    var d = defaultGear();
+    if (!raw || typeof raw !== 'object') return d;
+    var out = {
+      coins: raw.coins === undefined ? d.coins : clamp(Math.floor(Number(raw.coins) || 0), 0, 999999),
+      cards: {}, levels: {}, equipClub: d.equipClub, equipBall: d.equipBall,
+      bag: clamp(Math.floor(Number(raw.bag) || 0), 0, 99),
+      boxes: clamp(Math.floor(Number(raw.boxes) || 0), 0, 99),
+      trophies: {}, rounds: Math.max(0, Math.floor(Number(raw.rounds) || 0)),
+      openedBoxes: Math.max(0, Math.floor(Number(raw.openedBoxes) || 0))
+    };
+    gearItems().forEach(function (it) {
+      var lv = Math.floor(Number(raw.levels && raw.levels[it.key]) || 1);
+      out.levels[it.key] = clamp(lv, 1, GEAR_MAX_LV);
+      out.cards[it.key] = clamp(Math.floor(Number(raw.cards && raw.cards[it.key]) || 0), 0, 999);
+    });
+    var cIds = (D ? D.CLUBS : []).map(function (x) { return x.id; });
+    var bIds = (D ? D.BALL_COLORS : []).map(function (x) { return x.id; });
+    out.equipClub = cIds.indexOf(raw.equipClub) >= 0 ? raw.equipClub : d.equipClub;
+    out.equipBall = bIds.indexOf(raw.equipBall) >= 0 ? raw.equipBall : d.equipBall;
+    ['A', 'B', 'C'].forEach(function (k) { out.trophies[k] = clamp(Math.floor(Number(raw.trophies && raw.trophies[k]) || 0), 0, 999); });
+    return out;
+  }
+  function loadGear(storage) {
+    try { var raw = storage && storage.getItem(LS_GEAR); return sanitizeGear(raw ? JSON.parse(raw) : null); }
+    catch (e) { return defaultGear(); }
+  }
+  function saveGear(storage, gear) {
+    var g = sanitizeGear(gear);
+    try { if (storage) storage.setItem(LS_GEAR, JSON.stringify(g)); } catch (e) {}
+    return g;
+  }
+  function gearStatAt(item, lv) {
+    var l = clamp(Math.floor(Number(lv) || 1), 1, GEAR_MAX_LV);
+    var out = {};
+    ['power', 'accuracy', 'straight', 'roll'].forEach(function (k) {
+      var base = Number(item.stats && item.stats[k]) || 50;
+      var step = Math.max(2, Math.round((100 - base) / 10));
+      out[k] = Math.min(100, base + (l - 1) * step);
+    });
+    return out;
+  }
+  function gearItemAt(key, lv) {
+    var it = gearItemOf(key); if (!it) return null;
+    var l = clamp(Math.floor(Number(lv) || 1), 1, GEAR_MAX_LV);
+    return { key: it.key, id: it.id, type: it.type, name: it.name, tier: it.tier, desc: it.desc, emblem: it.emblem, hex: it.hex || null, lv: l, stats: gearStatAt(it, l) };
+  }
+  // 장착한 클럽 + 공의 레벨을 실제 샷 물리 파라미터로 환산
+  function gearBonuses(gear) {
+    var g = sanitizeGear(gear);
+    var club = gearItemOf('club:' + g.equipClub) || gearItemOf('club:classic');
+    var ball = gearItemOf('ball:' + g.equipBall) || gearItemOf('ball:white');
+    var cLv = g.levels[club.key] || 1, bLv = g.levels[ball.key] || 1;
+    var cf = (cLv - 1) / (GEAR_MAX_LV - 1), bf = (bLv - 1) / (GEAR_MAX_LV - 1);
+    var cs = club.stats, bs = ball.stats;
+    var powerBonus = cf * (cs.power / 100) * 0.10 + bf * (bs.power / 100) * 0.05;
+    var sweetBandMul = 1 + cf * (cs.accuracy / 100) * 0.6 + bf * (bs.accuracy / 100) * 0.4;
+    var errorMul = Math.max(0.6, 1 - (cf * (cs.straight / 100) * 0.14 + bf * (bs.straight / 100) * 0.10));
+    var rollBonus = Math.min(0.06, cf * (cs.roll / 100) * 0.03 + bf * (bs.roll / 100) * 0.035);
+    return {
+      maxDistMul: 1 + powerBonus, sweetBandMul: sweetBandMul, sweetBand: SWEET_BAND * sweetBandMul,
+      errorMul: errorMul, rollBonus: rollBonus,
+      power: Math.round(powerBonus * 1000) / 10, accuracy: Math.round((sweetBandMul - 1) * 1000) / 10,
+      straight: Math.round((1 - errorMul) * 1000) / 10, roll: Math.round(rollBonus * 1000) / 10,
+      clubKey: club.key, ballKey: ball.key, clubLv: cLv, ballLv: bLv
+    };
+  }
+  function gearUpgradeCost(key, fromLv) {
+    var lv = clamp(Math.floor(Number(fromLv) || 1), 1, GEAR_MAX_LV);
+    if (lv >= GEAR_MAX_LV) return null;
+    return { coins: GEAR_UP_COIN_BASE * lv, cards: lv };
+  }
+  function upgradeGear(gear, key) {
+    var g = sanitizeGear(gear);
+    var it = gearItemOf(key);
+    if (!it) return { ok: false, reason: 'unknown', gear: g };
+    var k = it.key, lv = g.levels[k] || 1;
+    if (lv >= GEAR_MAX_LV) return { ok: false, reason: 'max', gear: g, key: k, level: lv, name: it.name };
+    var cost = gearUpgradeCost(k, lv);
+    if ((g.cards[k] || 0) < cost.cards) return { ok: false, reason: 'cards', gear: g, key: k, level: lv, cost: cost, name: it.name };
+    if (g.coins < cost.coins) return { ok: false, reason: 'coins', gear: g, key: k, level: lv, cost: cost, name: it.name, haveCoins: g.coins };
+    var before = gearItemAt(k, lv).stats, after = gearItemAt(k, lv + 1).stats;
+    var deltas = {};
+    ['power', 'accuracy', 'straight', 'roll'].forEach(function (st) { deltas[st] = after[st] - before[st]; });
+    g.cards[k] -= cost.cards; g.coins -= cost.coins; g.levels[k] = lv + 1;
+    return { ok: true, gear: g, key: k, id: it.id, name: it.name, type: it.type, emblem: it.emblem, fromLv: lv, toLv: lv + 1, cost: cost, before: before, after: after, deltas: deltas };
+  }
+  // 라운딩 완료/입상 보상: 코인 + 랜덤 클럽·공 카드 + 트로피 + 보상 가방 게이지
+  function awardRoundRewards(gear, opts) {
+    opts = opts || {};
+    var g = sanitizeGear(gear);
+    var mode = opts.mode || 'group';
+    var rank = Math.max(1, Math.floor(Number(opts.rank) || 4));
+    var rng = opts.rng || Math.random;
+    var courseKey = (opts.courseKey === 'B' || opts.courseKey === 'C') ? opts.courseKey : 'A';
+    var baseCoins = 70 + Math.max(0, 4 - rank) * 35 + (mode === 'tournament' ? 50 : 0);
+    var cardCount = 1 + (rank <= 3 ? 1 : 0) + (mode === 'tournament' ? 1 : 0);
+    var pool = gearItems(); var gainedCards = [];
+    for (var i = 0; i < cardCount; i++) {
+      var it = pool[Math.floor(rng() * pool.length) % pool.length];
+      g.cards[it.key] = (g.cards[it.key] || 0) + 1;
+      var found = null;
+      for (var j = 0; j < gainedCards.length; j++) if (gainedCards[j].key === it.key) found = gainedCards[j];
+      if (found) found.count++; else gainedCards.push({ key: it.key, id: it.id, name: it.name, type: it.type, emblem: it.emblem, count: 1 });
+    }
+    var trophies = rank === 1 ? 3 : rank === 2 ? 2 : rank === 3 ? 1 : 0;
+    g.trophies[courseKey] = clamp((g.trophies[courseKey] || 0) + trophies, 0, 999);
+    g.rounds += 1;
+    var bagGain = 35 + (rank === 1 ? 45 : rank === 2 ? 25 : rank === 3 ? 15 : 5) + (mode === 'tournament' ? 10 : 0);
+    g.bag += bagGain; var boxesReady = 0;
+    while (g.bag >= 100) { g.bag -= 100; g.boxes += 1; boxesReady += 1; }
+    g.coins += baseCoins;
+    return {
+      ok: true, gear: g,
+      gain: { coins: baseCoins, cards: gainedCards, trophies: trophies, bagGain: bagGain, boxesReady: boxesReady, courseKey: courseKey, rank: rank }
+    };
+  }
+  // 보상 상자(가방) 개봉: 코인 150~250 + 랜덤 카드 3~4장
+  function openRewardBox(gear, rng) {
+    var g = sanitizeGear(gear); rng = rng || Math.random;
+    if (g.boxes <= 0) return { ok: false, reason: 'empty', gear: g };
+    g.boxes -= 1; g.openedBoxes += 1;
+    var coins = 150 + Math.floor(rng() * 5) * 25;
+    g.coins += coins;
+    var n = 3 + (rng() < 0.45 ? 1 : 0);
+    var pool = gearItems(); var cards = [];
+    for (var i = 0; i < n; i++) {
+      var it = pool[Math.floor(rng() * pool.length) % pool.length];
+      g.cards[it.key] = (g.cards[it.key] || 0) + 1;
+      var found = null;
+      for (var j = 0; j < cards.length; j++) if (cards[j].key === it.key) found = cards[j];
+      if (found) found.count++; else cards.push({ key: it.key, id: it.id, name: it.name, type: it.type, emblem: it.emblem, count: 1, tier: it.tier });
+    }
+    return { ok: true, gear: g, reward: { coins: coins, cards: cards, openedBoxes: g.openedBoxes } };
+  }
+  function tourStatus(gear) {
+    var g = sanitizeGear(gear);
+    var tours = (D && D.TOURS) ? D.TOURS : [];
+    return tours.map(function (t) {
+      var tr = clamp(g.trophies[t.key] || 0, 0, t.goal);
+      return {
+        id: t.id, key: t.key, name: t.name, course: t.course, icon: t.icon, accent: t.accent, desc: t.desc,
+        goal: t.goal, trophies: tr, pct: Math.round(tr / t.goal * 100), complete: tr >= t.goal,
+        bag: g.bag, boxes: g.boxes
+      };
+    });
+  }
+
   /* ---------- 내보내기 ---------- */
   var Engine = {
     PENALTY_STROKES: PENALTY_STROKES, RELIEF_CLUBS: RELIEF_CLUBS, CLUB_MAX_LEN_CM: CLUB_MAX_LEN_CM,
@@ -899,7 +1134,12 @@
     MAX_STROKES_PER_HOLE: MAX_STROKES_PER_HOLE, OB_BOUNCE_M: OB_BOUNCE_M,
     CARRY_FRAC: CARRY_FRAC, APEX_MAX: APEX_MAX, APEX_MIN: APEX_MIN,
     PENALTY_EVENTS: PENALTY_EVENTS,
-    LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
+    LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL, LS_GEAR: LS_GEAR,
+    TIMING_PERIOD_MS: TIMING_PERIOD_MS, TIMING_ZONES: TIMING_ZONES, TIMING_ERR_DEG: TIMING_ERR_DEG, CURVE_MAX_FRAC: CURVE_MAX_FRAC,
+    GEAR_MAX_LV: GEAR_MAX_LV, timingNeedle: timingNeedle, judgeTiming: judgeTiming, curveLateral: curveLateral, curveLabel: curveLabel,
+    gearItems: gearItems, gearItemOf: gearItemOf, gearKeyOf: gearKeyOf, defaultGear: defaultGear, sanitizeGear: sanitizeGear,
+    loadGear: loadGear, saveGear: saveGear, gearStatAt: gearStatAt, gearItemAt: gearItemAt, gearBonuses: gearBonuses,
+    gearUpgradeCost: gearUpgradeCost, upgradeGear: upgradeGear, awardRoundRewards: awardRoundRewards, openRewardBox: openRewardBox, tourStatus: tourStatus,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
     defaultCustom: defaultCustom, portraitLook: portraitLook, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
     portraitKeyOf: portraitKeyOf, customizeColors: customizeColors, golferModelSpec: golferModelSpec, mixHex: mixHex,

@@ -59,6 +59,15 @@
           <div class="stat"><b id="statHio">0</b><span>홀인원</span></div>
         </div>
 
+        <div class="tour-wrap" id="tourWrap">
+          <div class="tour-head">
+            <div class="tour-title"><span class="tour-kicker">SUPER CREW TOUR</span><b>🏆 슈퍼크루 투어</b></div>
+            <div class="gear-wallet"><span class="gw-chip" id="lobbyCoins">🪙 300</span><span class="gw-chip" id="lobbyCards">🎴 0</span></div>
+          </div>
+          <div class="tour-carousel" id="tourCarousel"></div>
+          <div class="tour-dots" id="tourDots"></div>
+        </div>
+
         <div class="mode-cards">
           <button class="mode-card mc-practice" id="btnModePractice">
             <div class="mc-icon">🎯</div>
@@ -125,7 +134,7 @@
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.3.1</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v2.0.0</p>
       </div>
     </div>
   </section>
@@ -165,6 +174,16 @@
       <div class="field-row">
         <span class="field-label">초상화 8종 <small>성별 × 연령대</small></span>
         <div class="portrait-grid" id="portraitGrid"></div>
+      </div>
+
+      <div class="cust-section gear-locker" id="gearLocker">
+        <h3>🏆 장비 래커룸 <small class="tip-line" id="gearWallet">🪙 300 · 🎴 0장</small></h3>
+        <div class="gear-tabs" id="gearTabs">
+          <button class="gear-tab active" data-geartab="club">클럽 4종</button>
+          <button class="gear-tab" data-geartab="ball">공 4종</button>
+        </div>
+        <div class="gear-grid" id="gearGrid"></div>
+        <p class="gear-note">카드 &amp; 코인으로 Lv.1 → Lv.5 강화! 파워 · 정확도(PERFECT 존 폭) · 직진성 · 굴림이 실제 샷에 반영돼요.</p>
       </div>
 
       <div class="cust-section">
@@ -322,6 +341,10 @@
           <button class="icon-btn cream" id="btnPlayScorecard" aria-label="스코어카드">📋</button>
           <button class="icon-btn cream" id="btnPlayExit" aria-label="일시정지">⏸</button>
         </div>
+        <div class="flag-toggle-wrap">
+          <button class="flag-toggle" id="btnFlag" aria-label="깃대 뽑기/꽂기 토글"><span class="ft-ico" id="flagToggleIco">⛳</span><span class="ft-txt" id="btnFlagLabel">깃대 뽑기</span></button>
+          <div class="flag-tip" id="flagTip">그린에선 깃대를 뽑고 퍼팅! 안 뽑고 맞으면 +2벌타</div>
+        </div>
       </div>
       <!-- 상단 중앙: 스윙 단계 배지 -->
       <div class="phase-badge" id="phaseBadge">어드레스</div>
@@ -337,6 +360,22 @@
       <div class="term-banner" id="termBanner"><b id="termBannerTerm">어드레스</b><span id="termBannerText">공 뒤 정중앙에 클럽을 정렬한 준비 자세</span></div>
       <!-- 좌하단 이모지 리액션 -->
       <div class="emoji-line" id="emojiLine"></div>
+      <!-- v2.0 타이밍 샷 게이지: 가로 왕복 바늘 (MISS | GOOD | NICE | PERFECT | NICE | GOOD | MISS) -->
+      <div class="timing-bar" id="timingBar" aria-label="타이밍 게이지: 바늘이 중앙 PERFECT에 왔을 때 샷 버튼을 떼세요">
+        <div class="tb-zones">
+          <i class="tb-z miss"></i><i class="tb-z good"></i><i class="tb-z nice"></i><i class="tb-z perfect"></i><i class="tb-z nice"></i><i class="tb-z good"></i><i class="tb-z miss"></i>
+        </div>
+        <div class="tb-labels"><span>MISS</span><span>GOOD</span><span>NICE</span><b>PERFECT</b><span>NICE</span><span>GOOD</span><span>MISS</span></div>
+        <div class="tb-needle" id="timingNeedle"></div>
+        <div class="tb-readout" id="timingReadout">중앙 PERFECT에 올 때 떼기!</div>
+      </div>
+      <div class="timing-pop" id="timingPop"><b id="timingPopLabel">PERFECT!</b><small id="timingPopSub">완벽 스트레이트</small></div>
+      <!-- v2.0 DRAW / FADE 스핀 커브 칩 -->
+      <div class="curve-ctrl" id="curveCtrl">
+        <button class="curve-chip draw" id="curveDraw" data-curve-dir="draw" aria-label="DRAW 왼쪽 커브 (드래그로 세기 조절)">◀ DRAW</button>
+        <button class="curve-chip fade" id="curveFade" data-curve-dir="fade" aria-label="FADE 오른쪽 커브 (드래그로 세기 조절)">FADE ▶</button>
+        <div class="curve-meter" id="curveMeter"><i id="curveMeterDot"></i><span id="curveLabel">직진</span></div>
+      </div>
       <!-- 우측 초슬림 파워 게이지 (v1.1: 폭 44px 투명 히트 영역 · 직접 탭/드래그 조절) -->
       <div class="power-gauge" id="powerGauge" role="slider" aria-label="파워 게이지: 직접 탭하거나 위아래로 드래그해 세기 조절(5~100%), 샷 버튼을 짧게 탭하면 그 세기로 발사">
         <div class="pg-track" id="pgTrack">
@@ -356,7 +395,6 @@
       <!-- 좌하단 보조 버튼 -->
       <div class="hud-bl">
         <button class="mini-round" id="btnRelief" aria-label="구제">🛟<small>구제</small></button>
-        <button class="mini-round" id="btnFlag" aria-label="깃대 뽑기">⛳<small id="btnFlagLabel">깃대</small></button>
         <button class="mini-round" id="btnMark" aria-label="마커">🔘<small>마커</small></button>
       </div>
       <div class="flash" id="flash"></div>
@@ -415,6 +453,7 @@
       </div>
       <div class="podium" id="resultPodium"></div>
       <div class="trophy-note" id="resultTrophyNote"></div>
+      <div class="result-reward" id="resultReward"></div>
       <div class="cert-wrap">
         <img id="certImg" alt="라운딩 인증샷" draggable="false">
         <button class="pill-btn ghost small cert-save-btn" id="btnCertSaveImg">이미지 저장</button>
@@ -431,6 +470,15 @@
       <div class="spacer-40"></div>
     </div>
   </section>
+
+  <!-- 오버레이: 장비 강화 (Lv.1 >> Lv.2 스탯 상승 바) -->
+  <div class="sheet" id="sheetUpgrade" data-backdrop="close">
+    <div class="sheet-card"><div class="sheet-head"><b id="upTitle">장비 강화</b><button class="icon-btn" data-close-sheet="sheetUpgrade">✕</button></div><div class="sheet-body" id="upBody"></div></div>
+  </div>
+  <!-- 오버레이: 보상 가방 개봉 -->
+  <div class="sheet" id="sheetBox">
+    <div class="sheet-card"><div class="sheet-head"><b>🎁 보상 가방 개봉</b><button class="icon-btn" data-close-sheet="sheetBox">✕</button></div><div class="sheet-body" id="boxBody"></div></div>
+  </div>
 
   <!-- 공통 하단 탭바 -->
   <nav class="tabbar" id="tabbar">

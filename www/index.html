@@ -281,7 +281,10 @@ img { -webkit-user-drag: none; }
 .rank-chip.collapsed .rank-chip-list { max-height: 0; opacity: 0; padding-bottom: 0; overflow: hidden; }
 .rank-chip-list li { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; padding: 2px 4px; border-radius: 7px; }
 .rank-chip-list li.me { background: rgba(212,175,55,.25); }
-.rank-chip-list .rc-no { width: 13px; height: 13px; border-radius: 50%; background: var(--gold); color: #3B2A00; display: grid; place-items: center; font-size: 8.5px; font-weight: 900; flex: none; }
+.rank-chip-list .rc-no { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); color: #3B2A00; display: grid; place-items: center; font-size: 8.5px; font-weight: 900; flex: none; }
+.rank-chip-list .rc-no.r1 { background: linear-gradient(160deg, #FFF3C0, #D4AF37 62%, #A47B00); color: #3B2A00; box-shadow: 0 0 7px rgba(255,228,92,.85); }
+.rank-chip-list .rc-no.r2 { background: linear-gradient(160deg, #FFFFFF, #C4CCD8 60%, #8E98A8); color: #232A33; box-shadow: 0 0 5px rgba(220,228,240,.65); }
+.rank-chip-list .rc-no.r3 { background: linear-gradient(160deg, #F6CDA4, #C97F45 62%, #8A4E22); color: #2E1606; box-shadow: 0 0 5px rgba(230,160,100,.6); }
 .rank-chip-list .rc-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8); flex: none; }
 .rank-chip-list .rc-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank-chip-list .rc-tag { font-size: 7.5px; color: var(--gold-bright); font-weight: 900; }
@@ -314,16 +317,16 @@ img { -webkit-user-drag: none; }
 .celebrate small { display: block; font-size: 14px; -webkit-text-stroke: 0; color: #FFFDF4; text-shadow: 0 2px 6px rgba(0,0,0,.5); margin-top: 4px; font-weight: 900; letter-spacing: .06em; }
 .celebrate.show { animation: celePop 1.5s ease-out forwards; }
 @keyframes celePop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1.02); } }
-.ref-bubble { position: absolute; left: 10px; bottom: 158px; display: flex; align-items: flex-start; gap: 6px; max-width: 260px; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.ref-bubble { position: absolute; left: 10px; bottom: calc(244px + var(--safe-bot)); display: flex; align-items: flex-start; gap: 6px; max-width: 260px; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .ref-bubble.show { opacity: 1; transform: translateY(0); }
 .ref-avatar { width: 28px; height: 28px; flex: none; border-radius: 50%; background: linear-gradient(160deg, #2C4A70, #1B3151); color: #FFE9A8; font-size: 13px; font-weight: 900; display: grid; place-items: center; border: 1.5px solid var(--gold); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 #refText { background: rgba(255,253,246,.95); color: var(--em-deep); font-size: 11px; font-weight: 800; line-height: 1.4; padding: 6px 10px; border-radius: 4px 12px 12px 12px; border-left: 3px solid #2C4A70; box-shadow: 0 3px 10px rgba(0,0,0,.22); }
-.term-banner { position: absolute; left: 50%; bottom: 104px; transform: translate(-50%, 8px); opacity: 0; transition: opacity .25s, transform .25s; display: flex; align-items: center; gap: 6px; max-width: 300px;
+.term-banner { position: absolute; left: 50%; bottom: calc(198px + var(--safe-bot)); transform: translate(-50%, 8px); opacity: 0; transition: opacity .25s, transform .25s; display: flex; align-items: center; gap: 6px; max-width: 300px;
   background: rgba(255,253,246,.95); border: 1.5px solid rgba(212,175,55,.7); border-radius: 999px; padding: 6px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.22); pointer-events: none; }
 .term-banner.show { opacity: 1; transform: translate(-50%, 0); }
 .term-banner b { font-size: 10.5px; font-weight: 900; color: var(--em); background: var(--gold-soft); border-radius: 999px; padding: 2px 7px; white-space: nowrap; flex: none; }
 .term-banner span { font-size: 10.5px; font-weight: 700; color: var(--ink); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.emoji-line { position: absolute; left: 10px; bottom: 70px; max-width: 190px; font-size: 11px; font-weight: 800; color: var(--em-deep);
+.emoji-line { position: absolute; left: 10px; bottom: calc(130px + var(--safe-bot)); max-width: 140px; font-size: 11px; font-weight: 800; color: var(--em-deep);
   background: rgba(255,253,246,.92); border-radius: 12px 12px 12px 4px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0,0,0,.18); opacity: 0; transform: translateY(5px); transition: opacity .2s, transform .2s; pointer-events: none; line-height: 1.35; }
 .emoji-line.show { opacity: 1; transform: translateY(0); }
 
@@ -343,19 +346,22 @@ img { -webkit-user-drag: none; }
 .power-gauge.dragging .pg-knob { transform: translate(-50%, 50%) scale(1.18); }
 .pg-label { font-size: 10.5px; font-weight: 900; color: var(--cream); background: rgba(7,49,32,.8); padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(212,175,55,.6); min-width: 42px; text-align: center; pointer-events: none; }
 .pg-hint { font-size: 7.5px; line-height: 1.15; font-weight: 800; color: rgba(248,244,232,.92); text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.65); pointer-events: none; letter-spacing: -.02em; }
-.shot-btn { position: absolute; right: 14px; bottom: calc(18px + var(--safe-bot)); width: 92px; height: 92px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #2A8A63 0%, #14543D 46%, #0B3D2E 100%); border: 3px solid var(--gold);
-  box-shadow: 0 6px 20px rgba(0,0,0,.4), inset 0 2px 6px rgba(255,255,255,.18); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .08s, box-shadow .15s, opacity .2s; }
+.shot-btn { position: absolute; left: 50%; bottom: calc(14px + var(--safe-bot)); transform: translateX(-50%); width: 104px; height: 104px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #3CB889 0%, #1A6E50 44%, #0B3D2E 100%); border: 3px solid var(--gold);
+  box-shadow: 0 0 0 5px rgba(124,255,214,.16), 0 0 28px rgba(96,255,210,.42), 0 8px 24px rgba(0,0,0,.45), inset 0 2px 8px rgba(255,255,255,.22); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .08s, box-shadow .15s, opacity .2s; animation: shotGlow 2.4s ease-in-out infinite; }
+@keyframes shotGlow { 0%,100% { box-shadow: 0 0 0 5px rgba(124,255,214,.14), 0 0 22px rgba(96,255,210,.34), 0 8px 24px rgba(0,0,0,.45), inset 0 2px 8px rgba(255,255,255,.22); } 50% { box-shadow: 0 0 0 9px rgba(124,255,214,.08), 0 0 36px rgba(255,228,92,.46), 0 8px 24px rgba(0,0,0,.45), inset 0 2px 8px rgba(255,255,255,.22); } }
+#playHud.putting .shot-btn { border-color: #7CFFD6; box-shadow: 0 0 0 6px rgba(124,255,214,.2), 0 0 34px rgba(110,255,210,.62), 0 8px 24px rgba(0,0,0,.45); }
 .shot-btn .sb-main { font-size: 22px; font-weight: 900; letter-spacing: .04em; line-height: 1.1; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .shot-btn .sb-sub { font-size: 8.5px; font-weight: 800; opacity: .92; color: #FFE9A8; letter-spacing: -.01em; }
 .shot-btn .sb-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed rgba(212,175,55,.55); opacity: 0; transition: opacity .2s; animation: spinRing 6s linear infinite; }
-.shot-btn.charging { transform: scale(.95); box-shadow: 0 0 0 6px rgba(255,228,92,.25), 0 6px 20px rgba(0,0,0,.45); }
+.shot-btn.charging { transform: translateX(-50%) scale(.95); animation: none; box-shadow: 0 0 0 8px rgba(255,228,92,.3), 0 0 34px rgba(255,228,92,.55), 0 6px 20px rgba(0,0,0,.45); }
 .shot-btn.charging .sb-ring { opacity: 1; }
 .shot-btn.disabled { opacity: .45; }
-.shot-btn.ai-turn .sb-main { font-size: 15px; }
+.shot-btn.ai-turn .sb-main { font-size: 16px; }
+.hud .shot-btn { pointer-events: auto; }
 @keyframes spinRing { to { transform: rotate(360deg); } }
-.hud-bl { position: absolute; left: 10px; bottom: calc(14px + var(--safe-bot)); display: flex; gap: 6px; }
+.hud-bl { position: absolute; left: 10px; bottom: calc(72px + var(--safe-bot)); display: flex; gap: 6px; }
 .mini-round { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,253,246,.94); border: 1.5px solid rgba(212,175,55,.7); box-shadow: 0 3px 10px rgba(0,0,0,.22); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1; color: var(--em-deep); }
 .mini-round small { font-size: 8px; font-weight: 900; margin-top: 2px; color: var(--em-deep); }
 .mini-round.active { background: linear-gradient(160deg, #F8E9B5, #D4AF37); border-color: #FFF3C8; }
@@ -450,6 +456,187 @@ img { -webkit-user-drag: none; }
 .pause-grid .opt-btn { justify-content: center; text-align: center; }
 .pause-note { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 10px; line-height: 1.5; }
 
+/* ============================================================
+   v2.0 슈퍼크루 에디션 — 타이밍 샷 · DRAW/FADE 커브 · 투어 · 장비 래커룸 · 보상 가방
+   ============================================================ */
+/* ---------- 타이밍 샷 바 ---------- */
+.timing-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--safe-bot)); width: 240px; height: 40px;
+  padding: 4px 6px 0; border-radius: 13px; background: rgba(7,49,32,.74); border: 1.5px solid rgba(212,175,55,.72);
+  box-shadow: 0 4px 14px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(5px); pointer-events: none; }
+#playHud.putting .timing-bar { border-color: rgba(124,255,214,.85); box-shadow: 0 0 14px rgba(110,255,210,.35), 0 4px 14px rgba(0,0,0,.3); }
+.tb-zones { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 1px; }
+.tb-z { display: block; height: 100%; }
+.tb-z.miss { flex: 27; background: #4B2A2A; }
+.tb-z.good { flex: 10; background: #8A7A34; }
+.tb-z.nice { flex: 7.5; background: #2F9A74; }
+.tb-z.perfect { flex: 11; background: linear-gradient(90deg, #FFE45C, #FFFBD6 45%, #FFFFFF 50%, #FFFBD6 55%, #FFE45C); box-shadow: 0 0 10px #FFE45C; }
+.tb-labels { display: flex; height: 12px; align-items: center; margin-top: 1px; font-size: 5.8px; font-weight: 900; letter-spacing: -.04em; color: rgba(248,244,232,.86); }
+.tb-labels span, .tb-labels b { text-align: center; overflow: hidden; white-space: nowrap; }
+.tb-labels:nth-child(1) { display: none; }
+.tb-labels span:nth-child(1), .tb-labels span:nth-child(7) { flex: 27; }
+.tb-labels span:nth-child(2), .tb-labels span:nth-child(6) { flex: 10; }
+.tb-labels span:nth-child(3), .tb-labels span:nth-child(5) { flex: 7.5; }
+.tb-labels b { flex: 11; color: #FFF3A8; text-shadow: 0 0 6px rgba(255,228,92,.8); }
+.tb-needle { position: absolute; top: 2px; left: calc(6px + var(--n, .5) * (100% - 12px)); width: 3px; height: 24px; border-radius: 2px; transform: translateX(-50%);
+  background: linear-gradient(180deg, #FFFDF6, #FFE45C); box-shadow: 0 0 10px rgba(255,228,92,.95), 0 0 2px #fff; will-change: left; }
+.tb-needle::after { content: ''; position: absolute; left: 50%; top: -3px; transform: translateX(-50%); border: 4px solid transparent; border-top-color: #FFE45C; border-bottom: none; }
+.tb-readout { position: absolute; left: 0; right: 0; bottom: -17px; text-align: center; font-size: 9px; font-weight: 900; color: #FFF3C8; text-shadow: 0 1px 4px rgba(0,0,0,.7); white-space: nowrap; }
+.timing-pop { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%) scale(.55); opacity: 0; pointer-events: none; text-align: center; z-index: 14; }
+.timing-pop b { display: block; font-size: 46px; font-weight: 900; letter-spacing: .03em; color: #FFF6CA; -webkit-text-stroke: 2px #7A5E17;
+  text-shadow: 0 4px 0 #7A5E17, 0 10px 26px rgba(0,0,0,.5); line-height: 1; }
+.timing-pop small { display: inline-block; margin-top: 5px; font-size: 12.5px; font-weight: 900; color: #FFFDF4; background: rgba(7,49,32,.82); padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--gold); }
+.timing-pop.perfect b { color: #FFFBD0; -webkit-text-stroke-color: #A47B00; text-shadow: 0 0 20px rgba(255,228,92,.95), 0 4px 0 #A47B00, 0 10px 26px rgba(0,0,0,.5); }
+.timing-pop.nice b { color: #D8FFF0; -webkit-text-stroke-color: #0E5A43; text-shadow: 0 4px 0 #0E5A43, 0 10px 26px rgba(0,0,0,.5); }
+.timing-pop.good b { color: #FFE7C4; -webkit-text-stroke-color: #7A4A20; text-shadow: 0 4px 0 #7A4A20, 0 10px 26px rgba(0,0,0,.5); }
+.timing-pop.miss b { color: #FFD0C4; -webkit-text-stroke-color: #7A2A1E; text-shadow: 0 4px 0 #7A2A1E, 0 10px 26px rgba(0,0,0,.5); }
+.timing-pop.show { animation: timingPop 1.5s cubic-bezier(.2,.9,.3,1.2) forwards; }
+@keyframes timingPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1.04); } }
+
+/* ---------- DRAW / FADE 커브 칩 ---------- */
+.curve-ctrl { position: absolute; inset: 0; pointer-events: none; z-index: 11; }
+.curve-chip { pointer-events: auto; position: absolute; bottom: calc(22px + var(--safe-bot)); min-width: 88px; height: 46px; padding: 0 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 900; letter-spacing: .02em; color: var(--cream); background: rgba(7,49,32,.8); border: 1.5px solid rgba(212,175,55,.65);
+  backdrop-filter: blur(4px); box-shadow: 0 3px 12px rgba(0,0,0,.32); touch-action: none; user-select: none; -webkit-user-select: none; }
+.curve-chip.draw { left: 8px; }
+.curve-chip.fade { right: 8px; }
+.curve-chip.on { background: linear-gradient(160deg, #1E8A64, #0B3D2E); border-color: var(--gold-bright); color: #FFF6D0; box-shadow: 0 0 16px rgba(255,228,92,.5), 0 3px 12px rgba(0,0,0,.32); }
+.curve-chip:active { transform: scale(.96); }
+.curve-meter { position: absolute; left: 8px; bottom: calc(71px + var(--safe-bot)); width: 88px; height: 12px; border-radius: 999px; background: rgba(7,49,32,.7);
+  border: 1px solid rgba(212,175,55,.5); pointer-events: none; overflow: hidden; }
+.curve-meter::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; background: rgba(248,244,232,.55); }
+.curve-meter i { position: absolute; top: 1.5px; left: 50%; width: 8px; height: 7px; border-radius: 4px; background: var(--gold-bright); box-shadow: 0 0 7px rgba(255,228,92,.9); transform: translateX(-50%); transition: left .08s linear; }
+.curve-meter span { position: absolute; right: -58px; top: -2px; font-size: 8.5px; font-weight: 900; color: #FFF3C8; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+/* ---------- 깃대 뽑기/꽂기 토글 (우상단) ---------- */
+.flag-toggle-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; pointer-events: none; }
+.flag-toggle { pointer-events: auto; min-height: 44px; height: 44px; padding: 0 11px 0 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 900; color: var(--em-deep); background: rgba(255,253,246,.95); border: 1.5px solid rgba(212,175,55,.78);
+  box-shadow: 0 3px 10px rgba(0,0,0,.24); touch-action: manipulation; }
+.flag-toggle .ft-ico { font-size: 15px; line-height: 1; }
+.flag-toggle.on { background: linear-gradient(160deg, #1E8A64, #0B3D2E); border-color: var(--gold-bright); color: #FFE9A8; box-shadow: 0 0 14px rgba(110,255,210,.35), 0 3px 10px rgba(0,0,0,.26); }
+.flag-toggle.dim { opacity: .58; }
+.flag-tip { font-size: 8px; font-weight: 800; color: #FFF5D0; background: rgba(7,49,32,.8); border: 1px solid rgba(212,175,55,.5); padding: 3px 7px; border-radius: 8px; max-width: 146px; text-align: right; line-height: 1.3; }
+
+/* ---------- 로비: 슈퍼크루 투어 캐러셀 ---------- */
+.tour-wrap { margin-top: 11px; }
+.tour-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tour-title { display: flex; flex-direction: column; line-height: 1.1; }
+.tour-kicker { font-size: 8px; font-weight: 800; letter-spacing: .14em; color: var(--gold-ink); }
+.tour-title b { font-size: 14.5px; font-weight: 900; color: var(--em-deep); letter-spacing: -.02em; }
+.gear-wallet { display: flex; gap: 5px; }
+.gw-chip { font-size: 10px; font-weight: 900; padding: 4px 8px; border-radius: 999px; background: var(--cream-2); border: 1.5px solid var(--line); color: var(--gold-ink); white-space: nowrap; }
+.tour-carousel { display: flex; gap: 9px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 6px; -webkit-overflow-scrolling: touch; }
+.tour-carousel::-webkit-scrollbar { display: none; }
+.tour-card { flex: 0 0 88%; scroll-snap-align: center; position: relative; overflow: hidden; border-radius: 20px; padding: 13px 13px 12px;
+  background: linear-gradient(155deg, #14543D 0%, #0B3D2E 56%, #072E20 100%); color: var(--cream); border: 1.5px solid rgba(212,175,55,.8); box-shadow: 0 8px 20px rgba(7,49,32,.28); }
+.tour-card::before { content: ''; position: absolute; right: -40px; top: -46px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, var(--tac, #D4AF37) 0%, rgba(212,175,55,0) 68%); opacity: .42; pointer-events: none; }
+.tc-top { display: flex; align-items: center; gap: 9px; position: relative; }
+.tc-icon { width: 46px; height: 46px; flex: none; border-radius: 15px; display: grid; place-items: center; font-size: 25px; background: rgba(255,253,246,.12); border: 1.5px solid rgba(212,175,55,.65); }
+.tc-titles { flex: 1; min-width: 0; }
+.tc-name { font-size: 17px; font-weight: 900; color: #FFF7DC; letter-spacing: -.02em; line-height: 1.15; }
+.tc-course { font-size: 11px; font-weight: 800; color: var(--gold-bright); }
+.tc-desc { font-size: 10px; font-weight: 700; color: rgba(248,244,232,.78); margin-top: 3px; position: relative; }
+.tc-badge { position: absolute; right: 0; top: 0; font-size: 9px; font-weight: 900; padding: 3px 8px; border-radius: 999px; background: var(--gold); color: #3B2A00; }
+.tc-bars { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.tc-bar-row { display: flex; align-items: center; gap: 7px; font-size: 9.5px; font-weight: 900; color: rgba(248,244,232,.92); }
+.tc-bar-row .lbl { width: 62px; flex: none; }
+.tc-track { flex: 1; height: 9px; border-radius: 999px; background: rgba(255,253,246,.16); overflow: hidden; border: 1px solid rgba(248,244,232,.2); }
+.tc-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F8E9B5, #D4AF37); box-shadow: 0 0 8px rgba(255,228,92,.55); }
+.tc-fill.bag { background: linear-gradient(90deg, #7CFFD6, #2E9E7A); box-shadow: 0 0 8px rgba(110,255,210,.5); }
+.tc-val { width: 46px; text-align: right; flex: none; color: #FFE9A8; font-size: 9.5px; }
+.tc-actions { display: flex; gap: 7px; margin-top: 10px; position: relative; }
+.tc-btn { flex: 1; min-height: 42px; border-radius: 13px; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 6px; }
+.tc-btn.gold { background: linear-gradient(160deg, #F8E9B5, #E2BF4F); color: #4A3707; border: 1.5px solid #FFF3C8; box-shadow: 0 4px 12px rgba(212,175,55,.3); }
+.tc-btn.crew { background: rgba(255,253,246,.14); color: #FFF7DC; border: 1.5px solid rgba(212,175,55,.7); }
+.tc-btn.box { background: linear-gradient(160deg, #7CFFD6, #2E9E7A); color: #06301F; border: 1.5px solid #D8FFF0; animation: boxPulse 1.4s ease-in-out infinite; }
+@keyframes boxPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(124,255,214,.45); } 50% { box-shadow: 0 0 0 6px rgba(124,255,214,0); } }
+.tour-dots { display: flex; justify-content: center; gap: 5px; margin-top: 2px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: #CFC4A6; transition: width .2s, background .2s; }
+.tour-dots i.on { width: 18px; border-radius: 4px; background: var(--gold); }
+
+/* ---------- 내 골퍼: 장비 래커룸 ---------- */
+.gear-locker { background: linear-gradient(160deg, #FFFFFF 0%, #F4FAF6 100%); border: 1.5px solid #CFE3D6; border-radius: 18px; padding: 12px 11px 10px; box-shadow: var(--shadow); }
+.gear-locker h3 { margin-bottom: 8px; }
+.gear-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gear-tab { min-height: 38px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--cream-2); font-size: 12.5px; font-weight: 900; color: var(--muted); }
+.gear-tab.active { background: var(--em); border-color: var(--em); color: var(--cream); box-shadow: 0 4px 10px rgba(11,61,46,.22); }
+.gear-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+.gear-card { border: 1.5px solid var(--line); border-radius: 15px; background: #FFFDF6; padding: 9px 9px 8px; display: flex; flex-direction: column; gap: 5px; position: relative; }
+.gear-card.equipped { border-color: var(--gold); background: #FFF9E8; box-shadow: 0 0 0 2px rgba(212,175,55,.32); }
+.gear-card .gc-head { display: flex; align-items: center; gap: 5px; }
+.gear-card .gc-emblem { width: 24px; height: 24px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 14px; background: var(--em); color: var(--cream); }
+.gear-card .gc-name { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 900; letter-spacing: -.02em; color: var(--em-deep); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-card .gc-lv { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 999px; background: linear-gradient(160deg, #F8E9B5, #D4AF37); color: #3B2A00; white-space: nowrap; }
+.gear-card .gc-desc { font-size: 9px; font-weight: 700; color: var(--muted); line-height: 1.3; min-height: 23px; }
+.gs-row { display: flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 800; color: var(--muted); }
+.gs-row .gs-lbl { width: 46px; flex: none; white-space: nowrap; }
+.gs-bar { flex: 1; height: 6px; border-radius: 4px; background: #E7DFC8; overflow: hidden; }
+.gs-fill { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #2E9E7A, #F0C64E); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.gs-row .gs-val { width: 20px; text-align: right; flex: none; color: var(--em-deep); font-size: 9px; font-weight: 900; }
+.gs-row .gs-delta { width: 26px; flex: none; text-align: right; color: #1F8A5C; font-size: 9px; font-weight: 900; }
+.gc-actions { display: flex; gap: 5px; margin-top: 2px; }
+.gc-btn { flex: 1; min-height: 34px; border-radius: 10px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; white-space: nowrap; }
+.gc-btn.equip { background: var(--cream-2); border: 1.5px solid var(--line); color: var(--em-deep); }
+.gc-btn.equip.on { background: var(--em); border-color: var(--em); color: var(--cream); }
+.gc-btn.up { background: linear-gradient(160deg, #F8E9B5, #E2BF4F); border: 1.5px solid #CBA63A; color: #4A3707; }
+.gc-btn.up:disabled { opacity: .45; filter: grayscale(.5); }
+.gear-note { font-size: 9.5px; font-weight: 700; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+
+/* ---------- 장비 강화 모달 ---------- */
+.up-hero { position: relative; border-radius: 18px; padding: 15px 12px 13px; text-align: center; overflow: hidden; margin-bottom: 10px;
+  background: radial-gradient(circle at 50% 28%, #2E8B6A 0%, #14543D 46%, #0B3D2E 100%); border: 1.5px solid var(--gold); box-shadow: 0 8px 22px rgba(11,61,46,.28); color: var(--cream); }
+.up-hero::before { content: ''; position: absolute; inset: -40%; background: repeating-conic-gradient(from 0deg, rgba(255,228,92,.14) 0deg 10deg, transparent 10deg 24deg); animation: upRays 14s linear infinite; pointer-events: none; }
+@keyframes upRays { to { transform: rotate(360deg); } }
+.up-emblem { position: relative; font-size: 40px; line-height: 1; }
+.up-name { position: relative; font-size: 17px; font-weight: 900; color: #FFF7DC; margin-top: 3px; }
+.up-lvrow { position: relative; display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 19px; font-weight: 900; }
+.up-lvrow .lv-old { color: rgba(248,244,232,.72); }
+.up-lvrow .arrow { color: var(--gold-bright); font-size: 15px; letter-spacing: -.1em; }
+.up-lvrow .lv-new { color: #FFF3A8; text-shadow: 0 0 12px rgba(255,228,92,.9); animation: lvPop .7s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes lvPop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.up-bars { display: flex; flex-direction: column; gap: 9px; background: #FFFDF6; border: 1.5px solid var(--line); border-radius: 15px; padding: 12px 12px 10px; }
+.up-bars .gs-row { font-size: 11.5px; gap: 7px; }
+.up-bars .gs-row .gs-lbl { width: 62px; font-size: 11px; color: var(--em-deep); font-weight: 900; white-space: nowrap; }
+.up-bars .gs-bar { height: 9px; background: #E7DFC8; }
+.up-bars .gs-val { width: 30px; font-size: 11.5px; }
+.up-bars .gs-delta { width: 40px; font-size: 11.5px; color: #1F8A5C; }
+.up-bars .gs-fill.before { background: linear-gradient(90deg, #2E9E7A, #F0C64E); }
+.up-bars .gs-fill.gain { background: linear-gradient(90deg, #FFD95A, #FFF7C2); box-shadow: 0 0 8px rgba(255,228,92,.8); }
+.up-cost { font-size: 10.5px; font-weight: 800; color: var(--muted); text-align: center; margin-top: 9px; }
+
+/* ---------- 보상 가방 개봉 ---------- */
+.box-stage { position: relative; height: 250px; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  background: radial-gradient(circle at 50% 42%, #1E6B52 0%, #0B3D2E 58%, #062B1E 100%); border: 1.5px solid var(--gold); margin-bottom: 11px; }
+.box-stage::before { content: ''; position: absolute; inset: -30%; background: repeating-conic-gradient(from 0deg, rgba(255,228,92,.16) 0deg 8deg, transparent 8deg 22deg); opacity: 0; transition: opacity .4s; }
+.box-stage.shake::before, .box-stage.reveal::before { opacity: 1; animation: upRays 12s linear infinite; }
+.box-bag { position: relative; font-size: 88px; line-height: 1; filter: drop-shadow(0 10px 18px rgba(0,0,0,.4)); }
+.box-stage.shake .box-bag { animation: boxShake .42s ease-in-out 3; }
+.box-stage.reveal .box-bag { animation: boxBurst .6s cubic-bezier(.2,.9,.3,1.5); }
+@keyframes boxShake { 0%,100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-9deg) scale(1.06); } 75% { transform: rotate(9deg) scale(1.06); } }
+@keyframes boxBurst { 0% { transform: scale(.86); } 55% { transform: scale(1.3) rotate(6deg); } 100% { transform: scale(1.08); } }
+.box-tag { position: relative; font-size: 12px; font-weight: 900; color: #FFE9A8; letter-spacing: .04em; }
+.box-coinline { position: relative; font-size: 18px; font-weight: 900; color: #FFF7DC; text-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.box-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 2px; }
+.box-card { width: 84px; border-radius: 13px; padding: 8px 6px 7px; text-align: center; background: #FFFDF6; border: 1.5px solid var(--gold); box-shadow: 0 5px 14px rgba(0,0,0,.22); animation: cardIn .5s cubic-bezier(.2,.9,.3,1.4) both; }
+.box-card:nth-child(2) { animation-delay: .1s; } .box-card:nth-child(3) { animation-delay: .2s; } .box-card:nth-child(4) { animation-delay: .3s; }
+@keyframes cardIn { 0% { opacity: 0; transform: translateY(14px) scale(.8); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+.box-card .bc-em { font-size: 25px; line-height: 1; }
+.box-card b { display: block; font-size: 10px; font-weight: 900; color: var(--em-deep); margin-top: 3px; line-height: 1.2; }
+.box-card span { display: block; font-size: 8.5px; font-weight: 800; color: var(--muted); }
+.box-card .bc-n { display: inline-block; margin-top: 3px; font-size: 9px; font-weight: 900; color: #4A3707; background: var(--gold-soft); border-radius: 999px; padding: 1px 6px; }
+
+/* ---------- 결과: 라운딩 보상 ---------- */
+.result-reward { margin-top: 10px; background: linear-gradient(160deg, #FFFDF4, #FBF2D9); border: 1.5px solid var(--gold); border-radius: 16px; padding: 10px 12px; }
+.result-reward:empty { display: none; }
+.rr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 900; color: #4A3707; }
+.rr-coins { font-size: 15px; font-weight: 900; color: #A47B00; }
+.rr-line { font-size: 10.5px; font-weight: 800; color: var(--em-deep); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rr-card { font-size: 9.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: #FFFDF6; border: 1px solid #E7D7AA; color: var(--em-deep); }
+.rr-bar-row { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 9.5px; font-weight: 900; color: var(--gold-ink); }
+.rr-track { flex: 1; height: 8px; border-radius: 999px; background: rgba(11,61,46,.12); overflow: hidden; }
+.rr-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #7CFFD6, #2E9E7A); }
+.rr-boxbtn { width: 100%; min-height: 44px; margin-top: 8px; border-radius: 13px; font-size: 13px; font-weight: 900; background: linear-gradient(160deg, #7CFFD6, #2E9E7A); color: #06301F; border: 1.5px solid #D8FFF0; animation: boxPulse 1.4s ease-in-out infinite; }
+
 </style>
 </head>
 <body>
@@ -493,6 +680,15 @@ img { -webkit-user-drag: none; }
           <div class="stat"><b id="statRounds">0</b><span>라운딩</span></div>
           <div class="stat"><b id="statBest9">-</b><span>베스트 9홀</span></div>
           <div class="stat"><b id="statHio">0</b><span>홀인원</span></div>
+        </div>
+
+        <div class="tour-wrap" id="tourWrap">
+          <div class="tour-head">
+            <div class="tour-title"><span class="tour-kicker">SUPER CREW TOUR</span><b>🏆 슈퍼크루 투어</b></div>
+            <div class="gear-wallet"><span class="gw-chip" id="lobbyCoins">🪙 300</span><span class="gw-chip" id="lobbyCards">🎴 0</span></div>
+          </div>
+          <div class="tour-carousel" id="tourCarousel"></div>
+          <div class="tour-dots" id="tourDots"></div>
         </div>
 
         <div class="mode-cards">
@@ -561,7 +757,7 @@ img { -webkit-user-drag: none; }
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.3.1</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v2.0.0</p>
       </div>
     </div>
   </section>
@@ -601,6 +797,16 @@ img { -webkit-user-drag: none; }
       <div class="field-row">
         <span class="field-label">초상화 8종 <small>성별 × 연령대</small></span>
         <div class="portrait-grid" id="portraitGrid"></div>
+      </div>
+
+      <div class="cust-section gear-locker" id="gearLocker">
+        <h3>🏆 장비 래커룸 <small class="tip-line" id="gearWallet">🪙 300 · 🎴 0장</small></h3>
+        <div class="gear-tabs" id="gearTabs">
+          <button class="gear-tab active" data-geartab="club">클럽 4종</button>
+          <button class="gear-tab" data-geartab="ball">공 4종</button>
+        </div>
+        <div class="gear-grid" id="gearGrid"></div>
+        <p class="gear-note">카드 &amp; 코인으로 Lv.1 → Lv.5 강화! 파워 · 정확도(PERFECT 존 폭) · 직진성 · 굴림이 실제 샷에 반영돼요.</p>
       </div>
 
       <div class="cust-section">
@@ -758,6 +964,10 @@ img { -webkit-user-drag: none; }
           <button class="icon-btn cream" id="btnPlayScorecard" aria-label="스코어카드">📋</button>
           <button class="icon-btn cream" id="btnPlayExit" aria-label="일시정지">⏸</button>
         </div>
+        <div class="flag-toggle-wrap">
+          <button class="flag-toggle" id="btnFlag" aria-label="깃대 뽑기/꽂기 토글"><span class="ft-ico" id="flagToggleIco">⛳</span><span class="ft-txt" id="btnFlagLabel">깃대 뽑기</span></button>
+          <div class="flag-tip" id="flagTip">그린에선 깃대를 뽑고 퍼팅! 안 뽑고 맞으면 +2벌타</div>
+        </div>
       </div>
       <!-- 상단 중앙: 스윙 단계 배지 -->
       <div class="phase-badge" id="phaseBadge">어드레스</div>
@@ -773,6 +983,22 @@ img { -webkit-user-drag: none; }
       <div class="term-banner" id="termBanner"><b id="termBannerTerm">어드레스</b><span id="termBannerText">공 뒤 정중앙에 클럽을 정렬한 준비 자세</span></div>
       <!-- 좌하단 이모지 리액션 -->
       <div class="emoji-line" id="emojiLine"></div>
+      <!-- v2.0 타이밍 샷 게이지: 가로 왕복 바늘 (MISS | GOOD | NICE | PERFECT | NICE | GOOD | MISS) -->
+      <div class="timing-bar" id="timingBar" aria-label="타이밍 게이지: 바늘이 중앙 PERFECT에 왔을 때 샷 버튼을 떼세요">
+        <div class="tb-zones">
+          <i class="tb-z miss"></i><i class="tb-z good"></i><i class="tb-z nice"></i><i class="tb-z perfect"></i><i class="tb-z nice"></i><i class="tb-z good"></i><i class="tb-z miss"></i>
+        </div>
+        <div class="tb-labels"><span>MISS</span><span>GOOD</span><span>NICE</span><b>PERFECT</b><span>NICE</span><span>GOOD</span><span>MISS</span></div>
+        <div class="tb-needle" id="timingNeedle"></div>
+        <div class="tb-readout" id="timingReadout">중앙 PERFECT에 올 때 떼기!</div>
+      </div>
+      <div class="timing-pop" id="timingPop"><b id="timingPopLabel">PERFECT!</b><small id="timingPopSub">완벽 스트레이트</small></div>
+      <!-- v2.0 DRAW / FADE 스핀 커브 칩 -->
+      <div class="curve-ctrl" id="curveCtrl">
+        <button class="curve-chip draw" id="curveDraw" data-curve-dir="draw" aria-label="DRAW 왼쪽 커브 (드래그로 세기 조절)">◀ DRAW</button>
+        <button class="curve-chip fade" id="curveFade" data-curve-dir="fade" aria-label="FADE 오른쪽 커브 (드래그로 세기 조절)">FADE ▶</button>
+        <div class="curve-meter" id="curveMeter"><i id="curveMeterDot"></i><span id="curveLabel">직진</span></div>
+      </div>
       <!-- 우측 초슬림 파워 게이지 (v1.1: 폭 44px 투명 히트 영역 · 직접 탭/드래그 조절) -->
       <div class="power-gauge" id="powerGauge" role="slider" aria-label="파워 게이지: 직접 탭하거나 위아래로 드래그해 세기 조절(5~100%), 샷 버튼을 짧게 탭하면 그 세기로 발사">
         <div class="pg-track" id="pgTrack">
@@ -792,7 +1018,6 @@ img { -webkit-user-drag: none; }
       <!-- 좌하단 보조 버튼 -->
       <div class="hud-bl">
         <button class="mini-round" id="btnRelief" aria-label="구제">🛟<small>구제</small></button>
-        <button class="mini-round" id="btnFlag" aria-label="깃대 뽑기">⛳<small id="btnFlagLabel">깃대</small></button>
         <button class="mini-round" id="btnMark" aria-label="마커">🔘<small>마커</small></button>
       </div>
       <div class="flash" id="flash"></div>
@@ -851,6 +1076,7 @@ img { -webkit-user-drag: none; }
       </div>
       <div class="podium" id="resultPodium"></div>
       <div class="trophy-note" id="resultTrophyNote"></div>
+      <div class="result-reward" id="resultReward"></div>
       <div class="cert-wrap">
         <img id="certImg" alt="라운딩 인증샷" draggable="false">
         <button class="pill-btn ghost small cert-save-btn" id="btnCertSaveImg">이미지 저장</button>
@@ -867,6 +1093,15 @@ img { -webkit-user-drag: none; }
       <div class="spacer-40"></div>
     </div>
   </section>
+
+  <!-- 오버레이: 장비 강화 (Lv.1 >> Lv.2 스탯 상승 바) -->
+  <div class="sheet" id="sheetUpgrade" data-backdrop="close">
+    <div class="sheet-card"><div class="sheet-head"><b id="upTitle">장비 강화</b><button class="icon-btn" data-close-sheet="sheetUpgrade">✕</button></div><div class="sheet-body" id="upBody"></div></div>
+  </div>
+  <!-- 오버레이: 보상 가방 개봉 -->
+  <div class="sheet" id="sheetBox">
+    <div class="sheet-card"><div class="sheet-head"><b>🎁 보상 가방 개봉</b><button class="icon-btn" data-close-sheet="sheetBox">✕</button></div><div class="sheet-body" id="boxBody"></div></div>
+  </div>
 
   <!-- 공통 하단 탭바 -->
   <nav class="tabbar" id="tabbar">
@@ -955,10 +1190,47 @@ img { -webkit-user-drag: none; }
     { id: 'gold',   label: '골드',   hex: '#FFD34D' }
   ];
   var CLUBS = [
-    { id: 'classic', label: '클래식 우드', desc: '천연목(감나무) 헤드', head: '#8B5A2B', shaft: '#6B4A2F', accent: '#D4AF37', grip: '#2E2118' },
-    { id: 'emerald', label: '에메랄드',   desc: '에메랄드 도장 헤드', head: '#0B3D2E', shaft: '#2C2F33', accent: '#D4AF37', grip: '#F8F4E8' },
-    { id: 'gold',    label: '골드',       desc: '골드 메탈 헤드',     head: '#D4AF37', shaft: '#3A3D42', accent: '#FFF1B8', grip: '#2E2118' },
-    { id: 'carbon',  label: '카본',       desc: '카본 샤프트',        head: '#23282E', shaft: '#4A525C', accent: '#C9643F', grip: '#C9643F' }
+    { id: 'classic', label: '클래식 퍼시몬', desc: '천연목(감나무) 헤드', head: '#8B5A2B', shaft: '#6B4A2F', accent: '#D4AF37', grip: '#2E2118' },
+    { id: 'emerald', label: '입문 우드',     desc: '에메랄드 도장 · 가벼운 입문용', head: '#0B3D2E', shaft: '#2C2F33', accent: '#D4AF37', grip: '#F8F4E8' },
+    { id: 'gold',    label: '골드 티타늄',   desc: '골드 메탈 헤드',     head: '#D4AF37', shaft: '#3A3D42', accent: '#FFF1B8', grip: '#2E2118' },
+    { id: 'carbon',  label: '카본 투어',     desc: '카본 샤프트 투어 스펙', head: '#23282E', shaft: '#4A525C', accent: '#C9643F', grip: '#C9643F' }
+  ];
+
+  /* ---------- v2.0 슈퍼크루 에디션: 투어 · 장비 컬렉션 ---------- */
+  var TOURS = [
+    { id: 1, key: 'A', name: '투어 1', course: '초급 코스', icon: '🥉', accent: '#2E8B6A', goal: 3,
+      desc: '넓은 페어웨이 · 첫 트로피를 노려요', rewardCoins: 150 },
+    { id: 2, key: 'B', name: '투어 2', course: '중급 코스', icon: '🥈', accent: '#3A6FA8', goal: 5,
+      desc: '도그레그 · 벙커를 넘어 투어 2로', rewardCoins: 220 },
+    { id: 3, key: 'C', name: '투어 3', course: '고급 코스', icon: '🥇', accent: '#B8892A', goal: 7,
+      desc: '좁은 페어웨이 · 슈퍼크루 챔피언 도전', rewardCoins: 320 }
+  ];
+  /* 클럽 4종 · 공 4종 — 레벨 1~5 강화(코인 + 카드)로 파워/정확도/직진성/굴림이 좋아진다 */
+  var GEAR_CLUBS = [
+    { id: 'classic', key: 'club:classic', type: 'club', name: '클래식 퍼시몬', tier: 1, emblem: '🪵',
+      desc: '천연목 감나무 헤드 · 균형형', stats: { power: 58, accuracy: 64, straight: 62, roll: 60 } },
+    { id: 'emerald', key: 'club:emerald', type: 'club', name: '입문 우드', tier: 1, emblem: '🌿',
+      desc: '가볍고 정확한 입문용', stats: { power: 48, accuracy: 74, straight: 68, roll: 58 } },
+    { id: 'carbon', key: 'club:carbon', type: 'club', name: '카본 투어', tier: 2, emblem: '⚫',
+      desc: '카본 샤프트 · 직진성 특화', stats: { power: 72, accuracy: 60, straight: 76, roll: 68 } },
+    { id: 'gold', key: 'club:gold', type: 'club', name: '골드 티타늄', tier: 3, emblem: '🏆',
+      desc: '골드 메탈 헤드 · 최대 파워', stats: { power: 82, accuracy: 56, straight: 64, roll: 66 } }
+  ];
+  var GEAR_BALLS = [
+    { id: 'white', key: 'ball:white', type: 'ball', name: '화이트 솔리드', tier: 1, emblem: '⚪', hex: '#FFFFFF',
+      desc: '기본 합성수지 · 표준', stats: { power: 50, accuracy: 66, straight: 66, roll: 60 } },
+    { id: 'mint', key: 'ball:mint', type: 'ball', name: '에메랄드 우레탄', tier: 2, emblem: '🟢', hex: '#9BE8D2',
+      desc: '우레탄 커버 · 잘 굴러가요', stats: { power: 56, accuracy: 60, straight: 70, roll: 74 } },
+    { id: 'gold', key: 'ball:gold', type: 'ball', name: '골드 펄', tier: 2, emblem: '🟡', hex: '#FFD34D',
+      desc: '펄 코팅 · 파워와 균형', stats: { power: 64, accuracy: 62, straight: 60, roll: 66 } },
+    { id: 'pink', key: 'ball:pink', type: 'ball', name: '핑크 투어', tier: 2, emblem: '🌸', hex: '#FF9FB2',
+      desc: '투어용 소프트 · 정확도 특화', stats: { power: 52, accuracy: 74, straight: 64, roll: 64 } }
+  ];
+  var GEAR_STATS = [
+    { id: 'power', label: '파워', icon: '💥' },
+    { id: 'accuracy', label: '정확도', icon: '🎯' },
+    { id: 'straight', label: '직진성', icon: '📏' },
+    { id: 'roll', label: '굴림', icon: '🌀' }
   ];
   var EQUIP_SPEC = {
     club: ['길이 ≤ 86cm', '무게 ≤ 600g', '헤드 천연목(감나무)'],
@@ -1182,7 +1454,7 @@ img { -webkit-user-drag: none; }
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '1.2.0';
+  var VERSION = '2.0.0';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',
@@ -1195,6 +1467,7 @@ img { -webkit-user-drag: none; }
     PORTRAITS: PORTRAITS, GENDERS: GENDERS, AGES: AGES,
     HAT_TYPES: HAT_TYPES, HAT_COLORS: HAT_COLORS, VEST_COLORS: VEST_COLORS,
     PANTS_COLORS: PANTS_COLORS, BALL_COLORS: BALL_COLORS, CLUBS: CLUBS,
+    TOURS: TOURS, GEAR_CLUBS: GEAR_CLUBS, GEAR_BALLS: GEAR_BALLS, GEAR_STATS: GEAR_STATS,
     EQUIP_SPEC: EQUIP_SPEC, EQUIP_TIPS: EQUIP_TIPS,
     COURSES: COURSES, COURSE_ORDER: COURSE_ORDER, CLUBHOUSE: CLUBHOUSE,
     SEASONS: SEASONS, TIMES: TIMES,
@@ -1240,6 +1513,14 @@ img { -webkit-user-drag: none; }
   var CARRY_FRAC = { full: 0.22, approach: 0.22, putter: 0.985 };   // 캐리 약 22% : 런 약 78%
   var APEX_MAX = { full: 1.4, approach: 0.25, putter: 0.06 };        // 비행 최고 높이 상한(m)
   var APEX_MIN = { full: 0.7, approach: 0.05, putter: 0.02 };
+  // ── v2.0 슈퍼크루 에디션: 타이밍 샷 · DRAW/FADE 커브 · 장비 컬렉션·레벨업 · 투어 보상 ──
+  var TIMING_PERIOD_MS = 1600;      // 타이밍 바늘이 좌우 왕복 1회(0.5→1→0→0.5)에 걸리는 시간
+  var TIMING_ZONES = { perfect: 0.055, nice: 0.13, good: 0.23 };
+  var TIMING_ERR_DEG = { perfect: 0.25, nice: 1.25, good: 3.2, miss: 7.2 };
+  var CURVE_MAX_FRAC = { full: 0.075, short: 0.022 };
+  var GEAR_MAX_LV = 5;
+  var GEAR_UP_COIN_BASE = 60;
+  var LS_GEAR = 'pgame_gear_v1';
 
   var PENALTY_EVENTS = {
     OB: {
@@ -1352,13 +1633,15 @@ img { -webkit-user-drag: none; }
   function customizeColors(custom) {
     var c = sanitizeCustom(custom);
     function pick(list, i) { return list[i] ? list[i].hex : list[0].hex; }
+    function pickId(list, id) { for (var k = 0; k < list.length; k++) if (list[k].id === id) return list[k].hex; return list[0].hex; }
     var club = null, clubs = D ? D.CLUBS : [];
     for (var i = 0; i < clubs.length; i++) if (clubs[i].id === c.club) club = clubs[i];
     return {
       hat: pick(D.HAT_COLORS, c.hatColor),
       vest: pick(D.VEST_COLORS, c.vestColor),
       pants: pick(D.PANTS_COLORS, c.pantsColor),
-      ball: pick(D.BALL_COLORS, c.ball),
+      // v2.0 수정: 공은 색상 인덱스가 아니라 id('mint'·'gold' 등)로 찾아야 실제 공 색이 반영된다
+      ball: pickId(D.BALL_COLORS, c.ball),
       club: club || clubs[0]
     };
   }
@@ -1600,6 +1883,12 @@ img { -webkit-user-drag: none; }
     }
     var toX = fromX + dx * eff + rx * we.driftX * driftMul;
     var toZ = fromZ + dz * eff + rz * we.driftX * driftMul;
+    // v2.0 DRAW/FADE 스핀 커브 — 진행 방향 오른쪽(+rx,+rz)으로 횡가속 오프셋(음수=DRAW 왼쪽, 양수=FADE 오른쪽)
+    var curve = clamp(Number(o.curve) || 0, -1, 1);
+    if (curve) {
+      var latCurve = curveLateral(curve, dist, shortGame);
+      toX += rx * latCurve; toZ += rz * latCurve;
+    }
     var bounced = false;
     // OB 완충: 그린 뒤·옆 완충 러프를 살짝 넘는 샷은 산줄기에 막혀 안쪽 러프에 멈춘다.
     if (!shortGame && classifyLie(geom, toX, toZ) === 'OB') {
@@ -1616,14 +1905,15 @@ img { -webkit-user-drag: none; }
         }
       }
     }
-    return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we };
+    return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we, curve: curve };
   }
   // v1.2: 파크골프 저탄도·런 물리 프로파일 (apex·캐리/런 비율·비행/굴림 시간)
   //  - 일반 샷: 최고 높이 0.8~1.6m, 캐리 26% : 런 74%
   //  - 어프로치: 최고 높이 0.05~0.25m (거의 지면 굴림), 캐리 22% : 런 78%
   //  - 퍼터(그린): 최고 높이 0.02~0.06m, 캐리 98.5% (사실상 완전 굴림)
-  function shotFlightProfile(lie, shortGame, effDist) {
+  function shotFlightProfile(lie, shortGame, effDist, rollBonus) {
     var eff = Math.max(0, Number(effDist) || 0);
+    var rb = clamp(Number(rollBonus) || 0, 0, 0.06);   // v2.0 장비 '굴림' 강화 보너스(0~6%)
     var isPutter = lie === 'green';
     var isApproach = !isPutter && !!shortGame;
     var kind = isPutter ? 'putter' : isApproach ? 'approach' : 'full';
@@ -1635,13 +1925,13 @@ img { -webkit-user-drag: none; }
       rollMs = clamp(300 + eff * 95, 340, 920);
       rollBounce = 0;
     } else if (isApproach) {
-      carryFrac = CARRY_FRAC.approach;
+      carryFrac = clamp(CARRY_FRAC.approach * (1 - rb * 0.5), 0.19, CARRY_FRAC.approach);
       apex = clamp(APEX_MIN.approach + eff * 0.012, APEX_MIN.approach, APEX_MAX.approach);
       flightMs = clamp(240 + eff * 14, 280, 470);
       rollMs = clamp(430 + eff * 22, 470, 840);
       rollBounce = 0.035;
     } else {
-      carryFrac = CARRY_FRAC.full;
+      carryFrac = clamp(CARRY_FRAC.full * (1 - rb), 0.2, CARRY_FRAC.full);
       apex = clamp(0.58 + eff * 0.008, APEX_MIN.full, 1.35);
       flightMs = clamp(280 + eff * 4.2, 320, 700);
       rollMs = clamp(680 + eff * 10.5, 760, 1900);
@@ -1658,14 +1948,15 @@ img { -webkit-user-drag: none; }
   function shotTrajectory(geom, opts) {
     var ep = shotEndpoint(geom, opts);
     var lie = (opts && opts.lie) || 'fairway';
-    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist);
+    var rb = (opts && opts.gear) ? Number(opts.gear.rollBonus) || 0 : 0;
+    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist, rb);
     var fromX = Number(opts && opts.fromX) || 0, fromZ = Number(opts && opts.fromZ) || 0;
     var carryX = fromX + (ep.toX - fromX) * prof.carryFrac;
     var carryZ = fromZ + (ep.toZ - fromZ) * prof.carryFrac;
     return {
       toX: ep.toX, toZ: ep.toZ, fromX: fromX, fromZ: fromZ,
-      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind,
-      carryX: carryX, carryZ: carryZ, profile: prof,
+      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind, curve: ep.curve || 0,
+      carryX: carryX, carryZ: carryZ, profile: prof, rollBonus: rb,
       apex: prof.apex, carryFrac: prof.carryFrac, flightMs: prof.flightMs, rollMs: prof.rollMs, rollBounce: prof.rollBounce
     };
   }
@@ -1974,7 +2265,9 @@ img { -webkit-user-drag: none; }
     var rng = opts.rng || Math.random;
     var dist = distanceForPower(p, maxDist, exp);
     var diff = need == null ? null : p - need;
-    var perfect = need != null && Math.abs(diff) <= SWEET_BAND;
+    // v2.0: 장비 '정확도'가 금색 존(PERFECT 폭)을 넓힌다
+    var sweet = opts.sweetBand == null ? SWEET_BAND : Number(opts.sweetBand);
+    var perfect = need != null && Math.abs(diff) <= sweet;
     var errDeg;
     if (perfect) {
       errDeg = (rng() - 0.5) * 0.5;                      // 완벽 스트레이트(±0.25°)
@@ -1984,7 +2277,18 @@ img { -webkit-user-drag: none; }
       var bad = clamp01(Math.abs(diff) / 0.24 + 0.10);   // 금색 존에서 멀수록 정확도 ↓
       errDeg = (rng() - 0.5) * 2 * MAX_ACC_DEG * bad;
     }
-    return { power: p, dist: dist, diff: diff, perfect: perfect, errorDeg: errDeg };
+    // v2.0: 타이밍 판정(PERFECT/NICE/GOOD/MISS) + 장비 '직진성' 보정
+    var grade = opts.grade || null;
+    var timingErrorDeg = 0;
+    if (grade) {
+      var gmax = TIMING_ERR_DEG[grade] == null ? TIMING_ERR_DEG.good : TIMING_ERR_DEG[grade];
+      var em = opts.errorMul == null ? 1 : Math.max(0.5, Number(opts.errorMul));
+      var sg = opts.shortGame ? 0.25 : 1;                // 숏게임은 타이밍 오차를 완만하게
+      timingErrorDeg = (rng() - 0.5) * 2 * gmax * em * sg;
+      if (grade === 'perfect' && perfect) errDeg *= 0.5; // 파워+타이밍 모두 완벽 → 더 곧게
+    }
+    errDeg += timingErrorDeg;
+    return { power: p, dist: dist, diff: diff, perfect: perfect, errorDeg: errDeg, timingGrade: grade, timingErrorDeg: timingErrorDeg, sweetBand: sweet };
   }
 
   /* ---------- 랜덤 매칭 (Supabase PGAME* 방 + 10초 AI 폴백) ---------- */
@@ -2097,6 +2401,210 @@ img { -webkit-user-drag: none; }
     return { season: season, time: time, autoSeason: !settings || !settings.season || settings.season === 'auto', autoTime: !settings || !settings.time || settings.time === 'auto' };
   }
 
+  /* ---------- v2.0 타이밍 샷 게이지 · DRAW/FADE 커브 ---------- */
+  // 0.5(중앙 PERFECT)에서 출발해 오른쪽(1.0) → 왼쪽(0.0) → 중앙으로 왕복하는 삼각파 바늘
+  function timingNeedle(tMs) {
+    var per = TIMING_PERIOD_MS;
+    var ph = (((Number(tMs) || 0) % per) + per) % per / per;
+    var tri = ph < 0.25 ? ph * 4 : (ph < 0.75 ? 2 - ph * 4 : (ph - 1) * 4);
+    return clamp(0.5 + 0.5 * tri, 0, 1);
+  }
+  // sweetMul: 장비 정확도 보너스(1=기본) — PERFECT/NICE/GOOD 존이 함께 넓어진다
+  function judgeTiming(needle, sweetMul) {
+    var n = clamp(Number(needle), 0, 1);
+    var sm = Math.max(0.5, Number(sweetMul) || 1);
+    var off = Math.abs(n - 0.5);
+    var grade, label, ko;
+    if (off <= TIMING_ZONES.perfect * sm) { grade = 'perfect'; label = 'PERFECT!'; ko = '완벽 스트레이트'; }
+    else if (off <= TIMING_ZONES.nice * sm) { grade = 'nice'; label = 'NICE!'; ko = '미세 오차'; }
+    else if (off <= TIMING_ZONES.good * sm) { grade = 'good'; label = 'GOOD!'; ko = '약간의 오차'; }
+    else { grade = 'miss'; label = 'MISS'; ko = '휘어짐 주의'; }
+    return { grade: grade, label: label, ko: ko, needle: n, offset: off, errMax: TIMING_ERR_DEG[grade] };
+  }
+  // curve: -1(DRAW 왼쪽 최대) ~ 0(직진) ~ +1(FADE 오른쪽 최대)
+  function curveLateral(curve, dist, shortGame) {
+    var c = clamp(Number(curve) || 0, -1, 1);
+    var d = Math.max(0, Number(dist) || 0);
+    return c * d * (shortGame ? CURVE_MAX_FRAC.short : CURVE_MAX_FRAC.full);
+  }
+  function curveLabel(curve) {
+    var c = clamp(Number(curve) || 0, -1, 1);
+    if (Math.abs(c) < 0.04) return '직진';
+    return (c < 0 ? 'DRAW' : 'FADE') + ' ' + Math.round(Math.abs(c) * 100) + '%';
+  }
+
+  /* ---------- v2.0 장비 컬렉션 · 레벨업(1~5) · 투어 보상 가방 ---------- */
+  function gearItems() {
+    var out = [];
+    if (D && D.GEAR_CLUBS) out = out.concat(D.GEAR_CLUBS);
+    if (D && D.GEAR_BALLS) out = out.concat(D.GEAR_BALLS);
+    return out;
+  }
+  function gearItemOf(key) {
+    var list = gearItems();
+    var k = String(key || '');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === k || list[i].id === k) return list[i];
+    }
+    return null;
+  }
+  function gearKeyOf(type, id) { return (type === 'ball' ? 'ball:' : 'club:') + String(id || ''); }
+  function defaultGear() {
+    var levels = {}, cards = {};
+    gearItems().forEach(function (it) { levels[it.key] = 1; cards[it.key] = 0; });
+    return {
+      coins: 300, cards: cards, levels: levels, equipClub: 'classic', equipBall: 'white',
+      bag: 0, boxes: 0, trophies: { A: 0, B: 0, C: 0 }, rounds: 0, openedBoxes: 0
+    };
+  }
+  function sanitizeGear(raw) {
+    var d = defaultGear();
+    if (!raw || typeof raw !== 'object') return d;
+    var out = {
+      coins: raw.coins === undefined ? d.coins : clamp(Math.floor(Number(raw.coins) || 0), 0, 999999),
+      cards: {}, levels: {}, equipClub: d.equipClub, equipBall: d.equipBall,
+      bag: clamp(Math.floor(Number(raw.bag) || 0), 0, 99),
+      boxes: clamp(Math.floor(Number(raw.boxes) || 0), 0, 99),
+      trophies: {}, rounds: Math.max(0, Math.floor(Number(raw.rounds) || 0)),
+      openedBoxes: Math.max(0, Math.floor(Number(raw.openedBoxes) || 0))
+    };
+    gearItems().forEach(function (it) {
+      var lv = Math.floor(Number(raw.levels && raw.levels[it.key]) || 1);
+      out.levels[it.key] = clamp(lv, 1, GEAR_MAX_LV);
+      out.cards[it.key] = clamp(Math.floor(Number(raw.cards && raw.cards[it.key]) || 0), 0, 999);
+    });
+    var cIds = (D ? D.CLUBS : []).map(function (x) { return x.id; });
+    var bIds = (D ? D.BALL_COLORS : []).map(function (x) { return x.id; });
+    out.equipClub = cIds.indexOf(raw.equipClub) >= 0 ? raw.equipClub : d.equipClub;
+    out.equipBall = bIds.indexOf(raw.equipBall) >= 0 ? raw.equipBall : d.equipBall;
+    ['A', 'B', 'C'].forEach(function (k) { out.trophies[k] = clamp(Math.floor(Number(raw.trophies && raw.trophies[k]) || 0), 0, 999); });
+    return out;
+  }
+  function loadGear(storage) {
+    try { var raw = storage && storage.getItem(LS_GEAR); return sanitizeGear(raw ? JSON.parse(raw) : null); }
+    catch (e) { return defaultGear(); }
+  }
+  function saveGear(storage, gear) {
+    var g = sanitizeGear(gear);
+    try { if (storage) storage.setItem(LS_GEAR, JSON.stringify(g)); } catch (e) {}
+    return g;
+  }
+  function gearStatAt(item, lv) {
+    var l = clamp(Math.floor(Number(lv) || 1), 1, GEAR_MAX_LV);
+    var out = {};
+    ['power', 'accuracy', 'straight', 'roll'].forEach(function (k) {
+      var base = Number(item.stats && item.stats[k]) || 50;
+      var step = Math.max(2, Math.round((100 - base) / 10));
+      out[k] = Math.min(100, base + (l - 1) * step);
+    });
+    return out;
+  }
+  function gearItemAt(key, lv) {
+    var it = gearItemOf(key); if (!it) return null;
+    var l = clamp(Math.floor(Number(lv) || 1), 1, GEAR_MAX_LV);
+    return { key: it.key, id: it.id, type: it.type, name: it.name, tier: it.tier, desc: it.desc, emblem: it.emblem, hex: it.hex || null, lv: l, stats: gearStatAt(it, l) };
+  }
+  // 장착한 클럽 + 공의 레벨을 실제 샷 물리 파라미터로 환산
+  function gearBonuses(gear) {
+    var g = sanitizeGear(gear);
+    var club = gearItemOf('club:' + g.equipClub) || gearItemOf('club:classic');
+    var ball = gearItemOf('ball:' + g.equipBall) || gearItemOf('ball:white');
+    var cLv = g.levels[club.key] || 1, bLv = g.levels[ball.key] || 1;
+    var cf = (cLv - 1) / (GEAR_MAX_LV - 1), bf = (bLv - 1) / (GEAR_MAX_LV - 1);
+    var cs = club.stats, bs = ball.stats;
+    var powerBonus = cf * (cs.power / 100) * 0.10 + bf * (bs.power / 100) * 0.05;
+    var sweetBandMul = 1 + cf * (cs.accuracy / 100) * 0.6 + bf * (bs.accuracy / 100) * 0.4;
+    var errorMul = Math.max(0.6, 1 - (cf * (cs.straight / 100) * 0.14 + bf * (bs.straight / 100) * 0.10));
+    var rollBonus = Math.min(0.06, cf * (cs.roll / 100) * 0.03 + bf * (bs.roll / 100) * 0.035);
+    return {
+      maxDistMul: 1 + powerBonus, sweetBandMul: sweetBandMul, sweetBand: SWEET_BAND * sweetBandMul,
+      errorMul: errorMul, rollBonus: rollBonus,
+      power: Math.round(powerBonus * 1000) / 10, accuracy: Math.round((sweetBandMul - 1) * 1000) / 10,
+      straight: Math.round((1 - errorMul) * 1000) / 10, roll: Math.round(rollBonus * 1000) / 10,
+      clubKey: club.key, ballKey: ball.key, clubLv: cLv, ballLv: bLv
+    };
+  }
+  function gearUpgradeCost(key, fromLv) {
+    var lv = clamp(Math.floor(Number(fromLv) || 1), 1, GEAR_MAX_LV);
+    if (lv >= GEAR_MAX_LV) return null;
+    return { coins: GEAR_UP_COIN_BASE * lv, cards: lv };
+  }
+  function upgradeGear(gear, key) {
+    var g = sanitizeGear(gear);
+    var it = gearItemOf(key);
+    if (!it) return { ok: false, reason: 'unknown', gear: g };
+    var k = it.key, lv = g.levels[k] || 1;
+    if (lv >= GEAR_MAX_LV) return { ok: false, reason: 'max', gear: g, key: k, level: lv, name: it.name };
+    var cost = gearUpgradeCost(k, lv);
+    if ((g.cards[k] || 0) < cost.cards) return { ok: false, reason: 'cards', gear: g, key: k, level: lv, cost: cost, name: it.name };
+    if (g.coins < cost.coins) return { ok: false, reason: 'coins', gear: g, key: k, level: lv, cost: cost, name: it.name, haveCoins: g.coins };
+    var before = gearItemAt(k, lv).stats, after = gearItemAt(k, lv + 1).stats;
+    var deltas = {};
+    ['power', 'accuracy', 'straight', 'roll'].forEach(function (st) { deltas[st] = after[st] - before[st]; });
+    g.cards[k] -= cost.cards; g.coins -= cost.coins; g.levels[k] = lv + 1;
+    return { ok: true, gear: g, key: k, id: it.id, name: it.name, type: it.type, emblem: it.emblem, fromLv: lv, toLv: lv + 1, cost: cost, before: before, after: after, deltas: deltas };
+  }
+  // 라운딩 완료/입상 보상: 코인 + 랜덤 클럽·공 카드 + 트로피 + 보상 가방 게이지
+  function awardRoundRewards(gear, opts) {
+    opts = opts || {};
+    var g = sanitizeGear(gear);
+    var mode = opts.mode || 'group';
+    var rank = Math.max(1, Math.floor(Number(opts.rank) || 4));
+    var rng = opts.rng || Math.random;
+    var courseKey = (opts.courseKey === 'B' || opts.courseKey === 'C') ? opts.courseKey : 'A';
+    var baseCoins = 70 + Math.max(0, 4 - rank) * 35 + (mode === 'tournament' ? 50 : 0);
+    var cardCount = 1 + (rank <= 3 ? 1 : 0) + (mode === 'tournament' ? 1 : 0);
+    var pool = gearItems(); var gainedCards = [];
+    for (var i = 0; i < cardCount; i++) {
+      var it = pool[Math.floor(rng() * pool.length) % pool.length];
+      g.cards[it.key] = (g.cards[it.key] || 0) + 1;
+      var found = null;
+      for (var j = 0; j < gainedCards.length; j++) if (gainedCards[j].key === it.key) found = gainedCards[j];
+      if (found) found.count++; else gainedCards.push({ key: it.key, id: it.id, name: it.name, type: it.type, emblem: it.emblem, count: 1 });
+    }
+    var trophies = rank === 1 ? 3 : rank === 2 ? 2 : rank === 3 ? 1 : 0;
+    g.trophies[courseKey] = clamp((g.trophies[courseKey] || 0) + trophies, 0, 999);
+    g.rounds += 1;
+    var bagGain = 35 + (rank === 1 ? 45 : rank === 2 ? 25 : rank === 3 ? 15 : 5) + (mode === 'tournament' ? 10 : 0);
+    g.bag += bagGain; var boxesReady = 0;
+    while (g.bag >= 100) { g.bag -= 100; g.boxes += 1; boxesReady += 1; }
+    g.coins += baseCoins;
+    return {
+      ok: true, gear: g,
+      gain: { coins: baseCoins, cards: gainedCards, trophies: trophies, bagGain: bagGain, boxesReady: boxesReady, courseKey: courseKey, rank: rank }
+    };
+  }
+  // 보상 상자(가방) 개봉: 코인 150~250 + 랜덤 카드 3~4장
+  function openRewardBox(gear, rng) {
+    var g = sanitizeGear(gear); rng = rng || Math.random;
+    if (g.boxes <= 0) return { ok: false, reason: 'empty', gear: g };
+    g.boxes -= 1; g.openedBoxes += 1;
+    var coins = 150 + Math.floor(rng() * 5) * 25;
+    g.coins += coins;
+    var n = 3 + (rng() < 0.45 ? 1 : 0);
+    var pool = gearItems(); var cards = [];
+    for (var i = 0; i < n; i++) {
+      var it = pool[Math.floor(rng() * pool.length) % pool.length];
+      g.cards[it.key] = (g.cards[it.key] || 0) + 1;
+      var found = null;
+      for (var j = 0; j < cards.length; j++) if (cards[j].key === it.key) found = cards[j];
+      if (found) found.count++; else cards.push({ key: it.key, id: it.id, name: it.name, type: it.type, emblem: it.emblem, count: 1, tier: it.tier });
+    }
+    return { ok: true, gear: g, reward: { coins: coins, cards: cards, openedBoxes: g.openedBoxes } };
+  }
+  function tourStatus(gear) {
+    var g = sanitizeGear(gear);
+    var tours = (D && D.TOURS) ? D.TOURS : [];
+    return tours.map(function (t) {
+      var tr = clamp(g.trophies[t.key] || 0, 0, t.goal);
+      return {
+        id: t.id, key: t.key, name: t.name, course: t.course, icon: t.icon, accent: t.accent, desc: t.desc,
+        goal: t.goal, trophies: tr, pct: Math.round(tr / t.goal * 100), complete: tr >= t.goal,
+        bag: g.bag, boxes: g.boxes
+      };
+    });
+  }
+
   /* ---------- 내보내기 ---------- */
   var Engine = {
     PENALTY_STROKES: PENALTY_STROKES, RELIEF_CLUBS: RELIEF_CLUBS, CLUB_MAX_LEN_CM: CLUB_MAX_LEN_CM,
@@ -2107,7 +2615,12 @@ img { -webkit-user-drag: none; }
     MAX_STROKES_PER_HOLE: MAX_STROKES_PER_HOLE, OB_BOUNCE_M: OB_BOUNCE_M,
     CARRY_FRAC: CARRY_FRAC, APEX_MAX: APEX_MAX, APEX_MIN: APEX_MIN,
     PENALTY_EVENTS: PENALTY_EVENTS,
-    LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
+    LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL, LS_GEAR: LS_GEAR,
+    TIMING_PERIOD_MS: TIMING_PERIOD_MS, TIMING_ZONES: TIMING_ZONES, TIMING_ERR_DEG: TIMING_ERR_DEG, CURVE_MAX_FRAC: CURVE_MAX_FRAC,
+    GEAR_MAX_LV: GEAR_MAX_LV, timingNeedle: timingNeedle, judgeTiming: judgeTiming, curveLateral: curveLateral, curveLabel: curveLabel,
+    gearItems: gearItems, gearItemOf: gearItemOf, gearKeyOf: gearKeyOf, defaultGear: defaultGear, sanitizeGear: sanitizeGear,
+    loadGear: loadGear, saveGear: saveGear, gearStatAt: gearStatAt, gearItemAt: gearItemAt, gearBonuses: gearBonuses,
+    gearUpgradeCost: gearUpgradeCost, upgradeGear: upgradeGear, awardRoundRewards: awardRoundRewards, openRewardBox: openRewardBox, tourStatus: tourStatus,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
     defaultCustom: defaultCustom, portraitLook: portraitLook, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
     portraitKeyOf: portraitKeyOf, customizeColors: customizeColors, golferModelSpec: golferModelSpec, mixHex: mixHex,
@@ -3031,25 +3544,25 @@ img { -webkit-user-drag: none; }
       skyTop: '#4F9EDC', skyMid: '#A7D2EE', skyHorizon: '#FFE2BE', fog: '#F4E8D6', sun: '#FFE7BE', sunScale: 1.1,
       hemiSky: '#EAF2FF', hemiGround: '#88A07C', hemiInt: 0.48, sunInt: 0.6,
       sunDir: [-0.55, 0.36, -0.6], tint: '#FFE2B8', tintAmt: 0.08, cloud: '#FFF4E4',
-      pole: 0, star: 0, fogNear: 60, fogFar: 620
+      pole: 0, star: 0, fogNear: 50, fogFar: 540
     },
     day: {
       skyTop: '#2F8FE0', skyMid: '#79C4F2', skyHorizon: '#D6F3F8', fog: '#D4EEF4', sun: '#FFFBE8', sunScale: 1.0,
       hemiSky: '#F4FAFF', hemiGround: '#8CA67E', hemiInt: 0.5, sunInt: 0.74,
       sunDir: [0.42, 0.82, -0.38], tint: '#FFFFFF', tintAmt: 0.0, cloud: '#FFFFFF',
-      pole: 0, star: 0, fogNear: 76, fogFar: 760
+      pole: 0, star: 0, fogNear: 42, fogFar: 560
     },
     sunset: {
       skyTop: '#3A3F8E', skyMid: '#E9725A', skyHorizon: '#FFB765', fog: '#F5B27E', sun: '#FFC06A', sunScale: 1.45,
       hemiSky: '#FFD7B6', hemiGround: '#8A8162', hemiInt: 0.5, sunInt: 0.72,
       sunDir: [-0.85, 0.16, -0.45], tint: '#F7B070', tintAmt: 0.10, cloud: '#FFC28A',
-      pole: 0.35, star: 0.15, fogNear: 56, fogFar: 560
+      pole: 0.35, star: 0.15, fogNear: 38, fogFar: 480
     },
     night: {
       skyTop: '#050B1A', skyMid: '#0D1D3A', skyHorizon: '#1F3F64', fog: '#122742', sun: '#D8E6FF', sunScale: 0.85,
       hemiSky: '#5878A8', hemiGround: '#1B3A32', hemiInt: 0.42, sunInt: 0.3,
       sunDir: [-0.4, 0.7, -0.5], tint: '#1B3A58', tintAmt: 0.42, cloud: '#2A425E',
-      pole: 1, star: 0.95, fogNear: 42, fogFar: 430
+      pole: 1, star: 0.95, fogNear: 32, fogFar: 380
     }
   };
 
@@ -3092,6 +3605,15 @@ img { -webkit-user-drag: none; }
     for (var b = 0; b < bands; b++) {
       g.fillStyle = (b % 2 === 0) ? hexOfC(light) : hexOfC(dark);
       g.fillRect(0, Math.floor(b * bh), W, Math.ceil(bh) + 1);
+    }
+    // v2.0 선명한 2톤 모잉 셰인 + 잔디 깎은 경계선
+    for (var sb2 = 0; sb2 < bands; sb2++) {
+      var sy0 = Math.floor(sb2 * bh), sh2 = Math.ceil(bh) + 1;
+      var sheen = g.createLinearGradient(0, sy0, W, sy0);
+      var tone = sb2 % 2 === 0 ? 'rgba(255,255,215,' : 'rgba(0,42,20,';
+      sheen.addColorStop(0, tone + '0.20)'); sheen.addColorStop(0.5, tone + '0.0)'); sheen.addColorStop(1, tone + '0.20)');
+      g.fillStyle = sheen; g.fillRect(0, sy0, W, sh2);
+      g.fillStyle = 'rgba(0,34,17,0.33)'; g.fillRect(0, sy0, W, 2.5);
     }
     // 결 방향(진행 방향) 잔디 줄기
     for (var i = 0; i < 7000; i++) {
@@ -3236,6 +3758,8 @@ img { -webkit-user-drag: none; }
     if (opt.map) p.map = opt.map;
     if (opt.side) p.side = opt.side;
     if (opt.transparent) { p.transparent = true; p.alphaTest = opt.alphaTest == null ? 0.35 : opt.alphaTest; }
+    // v2.0: 옷감·머리 셰이딩 — 그림자 속에서도 색이 살아 있도록 은은한 emissive
+    if (opt.emissive) { p.emissive = new THREE.Color(opt.emissive); p.emissiveIntensity = opt.emissiveIntensity == null ? 0.10 : opt.emissiveIntensity; }
     return new THREE.MeshToonMaterial(p);
   }
   function shadeHex(hex, f) {
@@ -3547,14 +4071,15 @@ img { -webkit-user-drag: none; }
     var ot = 0.0065 * s;                      // 아웃라인 두께
 
     var M = {
-      skin: toonMaterial(spec.skinColor),
-      hair: toonMaterial(spec.hairColor),
-      shirt: toonMaterial(spec.shirtColor),
-      vest: toonMaterial(spec.vestColor),
-      pants: toonMaterial(spec.pantsColor),
+      skin: toonMaterial(spec.skinColor, { emissive: '#7a4a32', emissiveIntensity: 0.08 }),
+      hair: toonMaterial(spec.hairColor, { emissive: shadeHex(spec.hairColor, -0.45), emissiveIntensity: 0.07 }),
+      hairHi: toonMaterial(shadeHex(spec.hairColor, 0.34), { emissive: shadeHex(spec.hairColor, 0.34), emissiveIntensity: 0.20 }),
+      shirt: toonMaterial(spec.shirtColor, { emissive: '#6e6350', emissiveIntensity: 0.06 }),
+      vest: toonMaterial(spec.vestColor, { emissive: shadeHex(spec.vestColor, 0.22), emissiveIntensity: 0.09 }),
+      pants: toonMaterial(spec.pantsColor, { emissive: shadeHex(spec.pantsColor, -0.2), emissiveIntensity: 0.07 }),
       shoe: toonMaterial(spec.shoeColor || '#ffffff'),
       sole: toonMaterial(spec.soleColor || '#3a3a3a'),
-      hat: toonMaterial(spec.hatColor),
+      hat: toonMaterial(spec.hatColor, { emissive: shadeHex(spec.hatColor, -0.15), emissiveIntensity: 0.06 }),
       hatDark: toonMaterial(spec.hatColorDark),
       glass: new THREE.MeshBasicMaterial({ color: 0x1B1D24 }),
       glove: toonMaterial(spec.gloveColor || '#ffffff'),
@@ -3570,11 +4095,13 @@ img { -webkit-user-drag: none; }
     var root = new THREE.Group();
     root.scale.setScalar(1);
 
-    // 그림자 (바닥 접촉 블롭 — 선명하게 2겹)
-    var shadow = new THREE.Mesh(new THREE.CircleGeometry(0.46 * s, 22), M.shadow);
-    shadow.rotation.x = -PI / 2; shadow.position.set(0, 0.028, 0.12); root.add(shadow);
-    var shadowSoft = new THREE.Mesh(new THREE.CircleGeometry(0.62 * s, 22), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.14, depthWrite: false }));
-    shadowSoft.rotation.x = -PI / 2; shadowSoft.position.set(0.05, 0.022, 0.16); root.add(shadowSoft);
+    // v2.0 부드러운 3겹 접지 그림자 (진한 접촉면 → 중간 → 은은한 번짐)
+    var shadowHalo = new THREE.Mesh(new THREE.CircleGeometry(0.82 * s, 26), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.07, depthWrite: false }));
+    shadowHalo.rotation.x = -PI / 2; shadowHalo.position.set(0.07, 0.018, 0.17); root.add(shadowHalo);
+    var shadowSoft = new THREE.Mesh(new THREE.CircleGeometry(0.64 * s, 24), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.16, depthWrite: false }));
+    shadowSoft.rotation.x = -PI / 2; shadowSoft.position.set(0.05, 0.023, 0.16); root.add(shadowSoft);
+    var shadow = new THREE.Mesh(new THREE.CircleGeometry(0.43 * s, 22), new THREE.MeshBasicMaterial({ color: 0x02140C, transparent: true, opacity: 0.42, depthWrite: false }));
+    shadow.rotation.x = -PI / 2; shadow.position.set(0, 0.029, 0.12); root.add(shadow);
 
     /* ---------- 골반 / 스커트(여성) 또는 바지(남성) ---------- */
     var isSkirt = spec.bodyStyle === 'skirt';
@@ -3587,16 +4114,16 @@ img { -webkit-user-drag: none; }
         : toonMaterial(spec.pantsColor, { side: THREE.DoubleSide });
       skirtMat.map = pleat || null;
       if (pleat && pleat.repeat) { pleat.repeat.set(1, 1); }
-      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.150 * s, 0.250 * s, skLen, 24, 1, true), skirtMat);
+      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.143 * s, 0.252 * s, skLen, 26, 1, true), skirtMat);
       pelvis.position.y = -0.02 * s;
       pelvis.userData.role = 'skirt';
       // 허리 밴드
-      var waist = new THREE.Mesh(new THREE.TorusGeometry(0.150 * s, 0.014 * s, 6, 20), M.pants);
+      var waist = new THREE.Mesh(new THREE.TorusGeometry(0.144 * s, 0.014 * s, 6, 20), M.pants);
       waist.rotation.x = PI / 2; waist.scale.set(1, 0.76, 1); waist.position.y = -0.02 * s + skLen / 2 - 0.012 * s; pelvis.add(waist);
       addOutline(pelvis, M.outline, ot, 0.25 * s);
     } else {
-      pelvis = new THREE.Mesh(sphGeo(0.165 * s, 16, 10), M.pants);
-      pelvis.scale.set(1.04, 0.72, 0.74); pelvis.position.y = -0.02 * s;
+      pelvis = new THREE.Mesh(sphGeo(0.160 * s, 16, 10), M.pants);
+      pelvis.scale.set(1.04, 0.70, 0.74); pelvis.position.y = -0.02 * s;
       pelvis.userData.role = 'pelvis';
       addOutline(pelvis, M.outline, ot, 0.165 * s);
     }
@@ -3607,14 +4134,14 @@ img { -webkit-user-drag: none; }
 
     // 조끼 몸통 (부드러운 테이퍼드 Lathe — 어깨→허리 실루엣)
     var torsoPts = [
-      new THREE.Vector2(0.136 * s, -0.085 * s),
-      new THREE.Vector2(0.140 * s, 0.010 * s),
-      new THREE.Vector2(0.152 * s, 0.140 * s),
-      new THREE.Vector2(0.163 * s, 0.300 * s),
-      new THREE.Vector2(0.158 * s, 0.410 * s),
-      new THREE.Vector2(0.130 * s, 0.490 * s),
+      new THREE.Vector2(0.129 * s, -0.085 * s),
+      new THREE.Vector2(0.133 * s, 0.010 * s),
+      new THREE.Vector2(0.147 * s, 0.140 * s),
+      new THREE.Vector2(0.162 * s, 0.300 * s),
+      new THREE.Vector2(0.163 * s, 0.412 * s),
+      new THREE.Vector2(0.134 * s, 0.492 * s),
       new THREE.Vector2(0.082 * s, 0.538 * s),
-      new THREE.Vector2(0.058 * s, 0.548 * s)
+      new THREE.Vector2(0.057 * s, 0.548 * s)
     ];
     var chest = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 22, -PI, PI * 2), M.vest);
     chest.scale.set(1, 1, 0.74);
@@ -3623,7 +4150,7 @@ img { -webkit-user-drag: none; }
     torso.add(chest);
 
     // 조끼 밑단 골드 라인
-    var hem = new THREE.Mesh(new THREE.TorusGeometry(0.138 * s, 0.0065 * s, 6, 22), M.trim);
+    var hem = new THREE.Mesh(new THREE.TorusGeometry(0.131 * s, 0.0065 * s, 6, 22), M.trim);
     hem.rotation.x = PI / 2; hem.scale.set(1, 0.74, 1); hem.position.y = -0.012 * s; torso.add(hem);
 
     // 가슴 V넥 흰 셔츠 + 골드 트리밍 + 카라 (투명 캔버스 패치)
@@ -3631,12 +4158,12 @@ img { -webkit-user-drag: none; }
     if (chestTex) {
       // 조끼 몸통(Lathe) 표면을 그대로 따라가는 앞면 패치 (반지름 +0.006s 바깥 → 절대 몸통에 묻히지 않음)
       var cpPts = [
-        new THREE.Vector2(0.158 * s, 0.212 * s),
-        new THREE.Vector2(0.167 * s, 0.300 * s),
-        new THREE.Vector2(0.162 * s, 0.410 * s),
-        new THREE.Vector2(0.135 * s, 0.490 * s),
+        new THREE.Vector2(0.153 * s, 0.212 * s),
+        new THREE.Vector2(0.166 * s, 0.300 * s),
+        new THREE.Vector2(0.167 * s, 0.412 * s),
+        new THREE.Vector2(0.139 * s, 0.492 * s),
         new THREE.Vector2(0.089 * s, 0.538 * s),
-        new THREE.Vector2(0.068 * s, 0.552 * s)
+        new THREE.Vector2(0.067 * s, 0.552 * s)
       ];
       var chestPatch = new THREE.Mesh(
         new THREE.LatheGeometry(cpPts, 14, -0.52, 1.04),
@@ -3727,8 +4254,21 @@ img { -webkit-user-drag: none; }
       hairGroup.add(m);
       return m;
     }
-    // 공통 뒤통수 모자(헤어 캡) — 앞면 얼굴을 가리지 않게 뒤로 살짝 물러서 배치
-    hp(sphGeo(hr * 1.035, 20, 12), 0, 0.02, -0.085, 1.0, 1.0, 1.0);
+    // v2.0 헤어 하이라이트(광택 가닥) 헬퍼
+    function hi(geo, x, y, z, sx, sy, sz, rx, ry, rz) {
+      var m = new THREE.Mesh(geo, M.hairHi);
+      m.position.set(x * hr, y * hr, z * hr);
+      m.scale.set(sx, sy, sz);
+      if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+      m.userData.role = 'hairHi';
+      hairGroup.add(m);
+      return m;
+    }
+    // 공통 뒤통수 모자(헤어 캡) — v2.0: 볼륨을 키우고 뒤로 살짝 물러서 얼굴을 가리지 않음
+    hp(sphGeo(hr * 1.075, 22, 14), 0, 0.025, -0.095, 1.01, 1.03, 1.0);
+    // 정수리·앞머리 광택 하이라이트 (모자 챙 아래에서도 보이는 띠)
+    hi(sphGeo(hr * 0.68, 16, 8), 0.06, 0.66, 0.36, 0.92, 0.24, 0.56, -0.52, 0, -0.24);
+    hi(sphGeo(hr * 0.30, 10, 6), -0.42, 0.70, 0.20, 0.62, 0.20, 0.72, -0.42, 0, 0.5);
 
     if (spec.hairStyle === 'ponytail') {
       // f_youth: 앞머리(가르마 가닥) + 볼 옆 잔머리 + 높이 묶은 곡선 하이 포니테일
@@ -3766,8 +4306,8 @@ img { -webkit-user-drag: none; }
       tie2.position.set(0.12 * hr, 0.93 * hr, -0.78 * hr); tie2.rotation.x = 0.8; hairGroup.add(tie2);
     } else if (spec.hairStyle === 'bob') {
       // f_middle: 가르마 있는 어깨 단발 웨이브 보브
-      hp(sphGeo(hr * 1.04, 18, 12), 0, -0.38, -0.22, 1.06, 1.14, 1.0);
-      hp(sphGeo(hr * 0.92, 16, 10), 0, -1.12, -0.18, 1.08, 0.56, 1.0);
+      hp(sphGeo(hr * 1.08, 18, 12), 0, -0.38, -0.24, 1.07, 1.16, 1.02);
+      hp(sphGeo(hr * 0.96, 16, 10), 0, -1.14, -0.18, 1.10, 0.58, 1.02);
       [-1, 1].forEach(function (sd) {
         // 얼굴 옆을 감싸는 단발 컬 (얼굴 패치 바깥쪽에서)
         hp(sphGeo(hr * 0.25, 10, 8), sd * 0.94, -0.42, 0.14, 0.85, 2.4, 0.95, 0, 0, sd * 0.08);
@@ -3782,12 +4322,12 @@ img { -webkit-user-drag: none; }
     } else if (spec.hairStyle === 'puffed') {
       // f_senior: 풍성하고 부드러운 은회색 웨이브 숏펌 (구름처럼 폭신한 구형 클러스터)
       var puff = [
-        [0.0, 0.90, -0.10, 0.58], [-0.58, 0.70, -0.02, 0.46], [0.58, 0.70, -0.02, 0.46],
-        [-0.94, 0.26, -0.12, 0.42], [0.94, 0.26, -0.12, 0.42],
-        [-0.90, -0.22, -0.16, 0.36], [0.90, -0.22, -0.16, 0.36],
-        [0.0, 0.42, -0.74, 0.56], [-0.48, 0.02, -0.74, 0.46], [0.48, 0.02, -0.74, 0.46],
-        [0.0, 0.60, 0.50, 0.36], [-0.46, 0.58, 0.42, 0.30], [0.46, 0.58, 0.42, 0.30],
-        [-0.30, 0.30, 0.76, 0.20], [0.30, 0.30, 0.76, 0.20], [0.0, 0.34, 0.82, 0.20]
+        [0.0, 0.94, -0.10, 0.64], [-0.62, 0.72, -0.02, 0.51], [0.62, 0.72, -0.02, 0.51],
+        [-1.0, 0.26, -0.12, 0.46], [1.0, 0.26, -0.12, 0.46],
+        [-0.94, -0.24, -0.16, 0.40], [0.94, -0.24, -0.16, 0.40],
+        [0.0, 0.44, -0.78, 0.62], [-0.50, 0.02, -0.76, 0.50], [0.50, 0.02, -0.76, 0.50],
+        [0.0, 0.62, 0.50, 0.38], [-0.48, 0.60, 0.42, 0.32], [0.48, 0.60, 0.42, 0.32],
+        [-0.30, 0.30, 0.78, 0.21], [0.30, 0.30, 0.78, 0.21], [0.0, 0.34, 0.84, 0.21]
       ];
       puff.forEach(function (p) { hp(sphGeo(hr * p[3], 12, 9), p[0], p[1], p[2], 1.0, 0.92, 0.95); });
       // 이마 위 잔컬 앞머리
@@ -3884,36 +4424,36 @@ img { -webkit-user-drag: none; }
 
     var parts = {};
     // 위팔 = 흰 반팔 소매 (어깨 굵고 팔꿈치로 갈수록 가늘게)
-    var sleeveGeo = unitTaperGeo(0.060 * s, 0.047 * s, 10);
+    var sleeveGeo = unitTaperGeo(0.057 * s, 0.045 * s, 12);
     parts.upperL = new THREE.Mesh(sleeveGeo, M.shirt); parts.upperR = new THREE.Mesh(sleeveGeo, M.shirt);
-    var foreGeo = unitTaperGeo(0.044 * s, 0.035 * s, 10);
+    var foreGeo = unitTaperGeo(0.042 * s, 0.032 * s, 12);
     parts.foreL = new THREE.Mesh(foreGeo, M.skin); parts.foreR = new THREE.Mesh(foreGeo, M.skin);
-    parts.elbowL = new THREE.Mesh(sphGeo(0.055 * s, 10, 8), M.shirt);
-    parts.elbowR = new THREE.Mesh(sphGeo(0.055 * s, 10, 8), M.shirt);
-    parts.handL = new THREE.Mesh(sphGeo(0.047 * s, 10, 8), M.glove);
-    parts.handR = new THREE.Mesh(sphGeo(0.047 * s, 10, 8), M.glove);
+    parts.elbowL = new THREE.Mesh(sphGeo(0.051 * s, 10, 8), M.shirt);
+    parts.elbowR = new THREE.Mesh(sphGeo(0.051 * s, 10, 8), M.shirt);
+    parts.handL = new THREE.Mesh(sphGeo(0.045 * s, 10, 8), M.glove);
+    parts.handR = new THREE.Mesh(sphGeo(0.045 * s, 10, 8), M.glove);
     parts.handL.scale.set(0.86, 1.14, 0.92); parts.handR.scale.set(0.86, 1.14, 0.92);
-    parts.shoulderL = new THREE.Mesh(sphGeo(0.068 * s, 12, 9), M.shirt);
-    parts.shoulderR = new THREE.Mesh(sphGeo(0.068 * s, 12, 9), M.shirt);
+    parts.shoulderL = new THREE.Mesh(sphGeo(0.064 * s, 12, 9), M.shirt);
+    parts.shoulderR = new THREE.Mesh(sphGeo(0.064 * s, 12, 9), M.shirt);
     [parts.shoulderL, parts.shoulderR, parts.upperL, parts.upperR, parts.foreL, parts.foreR, parts.elbowL, parts.elbowR, parts.handL, parts.handR].forEach(function (m) { m.userData.role = 'arm'; root.add(m); });
-    addOutlineLimb(parts.upperL, M.outline, ot, 0.060 * s); addOutlineLimb(parts.upperR, M.outline, ot, 0.060 * s);
-    addOutlineLimb(parts.foreL, M.outline, ot, 0.044 * s); addOutlineLimb(parts.foreR, M.outline, ot, 0.044 * s);
-    addOutline(parts.elbowL, M.outline, ot, 0.055 * s); addOutline(parts.elbowR, M.outline, ot, 0.055 * s);
-    addOutline(parts.handL, M.outline, ot, 0.047 * s); addOutline(parts.handR, M.outline, ot, 0.047 * s);
-    addOutline(parts.shoulderL, M.outline, ot, 0.068 * s); addOutline(parts.shoulderR, M.outline, ot, 0.068 * s);
+    addOutlineLimb(parts.upperL, M.outline, ot, 0.057 * s); addOutlineLimb(parts.upperR, M.outline, ot, 0.057 * s);
+    addOutlineLimb(parts.foreL, M.outline, ot, 0.042 * s); addOutlineLimb(parts.foreR, M.outline, ot, 0.042 * s);
+    addOutline(parts.elbowL, M.outline, ot, 0.051 * s); addOutline(parts.elbowR, M.outline, ot, 0.051 * s);
+    addOutline(parts.handL, M.outline, ot, 0.045 * s); addOutline(parts.handR, M.outline, ot, 0.045 * s);
+    addOutline(parts.shoulderL, M.outline, ot, 0.064 * s); addOutline(parts.shoulderR, M.outline, ot, 0.064 * s);
 
     // 다리 (스커트면 맨다리 피부, 바지면 바지색)
     var legMat = isSkirt ? M.skin : M.pants;
-    var thighGeo = unitTaperGeo(0.080 * s, 0.058 * s, 10);
-    var shinGeo = unitTaperGeo(0.056 * s, 0.042 * s, 10);
-    var kneeR = isSkirt ? 0.045 * s : 0.057 * s;
+    var thighGeo = unitTaperGeo(0.078 * s, 0.055 * s, 12);
+    var shinGeo = unitTaperGeo(0.052 * s, 0.038 * s, 12);
+    var kneeR = isSkirt ? 0.042 * s : 0.053 * s;
     parts.thighL = new THREE.Mesh(thighGeo, legMat); parts.thighR = new THREE.Mesh(thighGeo, legMat);
     parts.shinL = new THREE.Mesh(shinGeo, legMat); parts.shinR = new THREE.Mesh(shinGeo, legMat);
     parts.kneeL = new THREE.Mesh(sphGeo(kneeR, 10, 8), legMat);
     parts.kneeR = new THREE.Mesh(sphGeo(kneeR, 10, 8), legMat);
     [parts.thighL, parts.thighR, parts.shinL, parts.shinR, parts.kneeL, parts.kneeR].forEach(function (m) { m.userData.role = 'leg'; root.add(m); });
-    addOutlineLimb(parts.thighL, M.outline, ot, 0.080 * s); addOutlineLimb(parts.thighR, M.outline, ot, 0.080 * s);
-    addOutlineLimb(parts.shinL, M.outline, ot, 0.056 * s); addOutlineLimb(parts.shinR, M.outline, ot, 0.056 * s);
+    addOutlineLimb(parts.thighL, M.outline, ot, 0.078 * s); addOutlineLimb(parts.thighR, M.outline, ot, 0.078 * s);
+    addOutlineLimb(parts.shinL, M.outline, ot, 0.052 * s); addOutlineLimb(parts.shinR, M.outline, ot, 0.052 * s);
     addOutline(parts.kneeL, M.outline, ot, kneeR); addOutline(parts.kneeR, M.outline, ot, kneeR);
 
     // 신발 (둥근 캡슐형)
@@ -3926,8 +4466,8 @@ img { -webkit-user-drag: none; }
       g.position.set(x, 0.045 * s, 0.03); g.rotation.y = yaw; g.userData.role = 'foot'; root.add(g);
       return g;
     }
-    parts.footL = foot(+0.17 * s, 0.16);
-    parts.footR = foot(-0.17 * s, -0.12);
+    parts.footL = foot(+0.162 * s, 0.16);
+    parts.footR = foot(-0.162 * s, -0.12);
 
     // 클럽 (색상: 헤드·샤프트·포인트·그립)
     var club = new THREE.Group(); root.add(club);
@@ -3962,7 +4502,8 @@ img { -webkit-user-drag: none; }
       bodyStyle: spec.bodyStyle,
       clubHeadHex: '#' + M.clubHead.color.getHexString(), clubShaftHex: '#' + M.clubShaft.color.getHexString(),
       clubAccentHex: '#' + M.clubAccent.color.getHexString(), clubGripHex: '#' + M.clubGrip.color.getHexString(),
-      style: 'toon', faceTexture: !!faceTex, outline: true
+      style: 'toon', faceTexture: !!faceTex, outline: true,
+      hairHi: true, clothShading: true, contactShadow: 3, proportions: 'v2-slim'
     };
     root.userData.modelInfo = g.modelInfo;
 
@@ -4049,10 +4590,10 @@ img { -webkit-user-drag: none; }
 
       // 다리 IK (발 고정)
       var hipJointY = hipY - 0.05 * s;
-      var hipL = new THREE.Vector3(+0.10 * s, hipJointY, 0);
-      var hipR = new THREE.Vector3(-0.10 * s, hipJointY, 0);
-      var ankL = new THREE.Vector3(+0.17 * s, 0.13 * s, 0.02);
-      var ankR = new THREE.Vector3(-0.17 * s, 0.13 * s, 0.02);
+      var hipL = new THREE.Vector3(+0.094 * s, hipJointY, 0);
+      var hipR = new THREE.Vector3(-0.094 * s, hipJointY, 0);
+      var ankL = new THREE.Vector3(+0.162 * s, 0.13 * s, 0.02);
+      var ankR = new THREE.Vector3(-0.162 * s, 0.13 * s, 0.02);
       var tl = 0.42 * s, sl = 0.41 * s;
       var kL = new THREE.Vector3(), kR = new THREE.Vector3();
       solveTwoBone(hipL, ankL, tl, sl, new THREE.Vector3(0.15, 0.1, 1), kL);
@@ -4060,8 +4601,8 @@ img { -webkit-user-drag: none; }
       orientSegment(parts.thighL, hipL, kL); orientSegment(parts.thighR, hipR, kR);
       orientSegment(parts.shinL, kL, ankL); orientSegment(parts.shinR, kR, ankR);
       parts.kneeL.position.copy(kL); parts.kneeR.position.copy(kR);
-      parts.footL.position.set(+0.17 * s, 0.045 * s, 0.03);
-      parts.footR.position.set(-0.17 * s, 0.045 * s, 0.03);
+      parts.footL.position.set(+0.162 * s, 0.045 * s, 0.03);
+      parts.footR.position.set(-0.162 * s, 0.045 * s, 0.03);
     };
     g.updatePose({ sw: 0, fin: 0, phase: 'address', t: 0 });
     return g;
@@ -4138,7 +4679,7 @@ img { -webkit-user-drag: none; }
     container.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xD9EEF0, 50, 480);
+    scene.fog = new THREE.Fog(0xD9EEF0, 42, 540);
     var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
     camera.position.set(0, 5.2, 6.0);
 
@@ -4150,6 +4691,13 @@ img { -webkit-user-drag: none; }
     var playerLight = new THREE.PointLight(0xFFE4AE, 0, 26);
     playerLight.position.set(0, 3.2, 0);
     scene.add(playerLight);
+    // v2.0: 골퍼·필드 실루엣을 살려주는 림라이트(뒤쪽 위 골드) + 쿨톤 보조광
+    var rimLight = new THREE.DirectionalLight(0xFFE9C0, 0.55);
+    rimLight.position.set(-36, 28, 46);
+    scene.add(rimLight);
+    var fillLight = new THREE.DirectionalLight(0xCFE8FF, 0.18);
+    fillLight.position.set(32, 14, 40);
+    scene.add(fillLight);
 
     // ---- 하늘 돔 (정점 색 그라데이션) ----
     var skyGeo = new THREE.SphereGeometry(430, 24, 12);
@@ -4197,6 +4745,7 @@ img { -webkit-user-drag: none; }
         cg.add(puff);
       }
       cg.position.set(cp[0], cp[1], cp[2]);
+      cg.userData.baseX = cp[0]; cg.userData.baseY = cp[1]; cg.userData.ph = clouds.children.length * 1.7;
       clouds.add(cg);
     });
     scene.add(clouds);
@@ -4247,6 +4796,18 @@ img { -webkit-user-drag: none; }
     S.trail.frustumCulled = false;
     scene.add(S.trail);
     S.trailArr = trailArr;
+    // v2.0: 빛나는 흰색/골드 잔상 트레일 — 라인 위에 더하는(additive) 골드 글로우 + 화이트 코어 포인트
+    var glowGeo = new THREE.BufferGeometry();
+    var glowArr = new Float32Array(90 * 3);
+    glowGeo.setAttribute('position', new THREE.BufferAttribute(glowArr, 3));
+    glowGeo.setDrawRange(0, 0);
+    var trailGlowMat = new THREE.PointsMaterial({ map: makeDotTexture(), color: 0xFFE27A, size: 0.40, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+    var trailGlow = new THREE.Points(glowGeo, trailGlowMat);
+    trailGlow.frustumCulled = false; scene.add(trailGlow);
+    var trailCoreMat = new THREE.PointsMaterial({ map: makeDotTexture(), color: 0xFFFFFF, size: 0.24, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+    var trailCore = new THREE.Points(glowGeo, trailCoreMat);
+    trailCore.frustumCulled = false; scene.add(trailCore);
+    S.trailGlow = trailGlow; S.trailCore = trailCore; S.trailGlowArr = glowArr;
 
     // 착지 링 + 조준선 + 롤 점선
     var aimGroup = new THREE.Group(); scene.add(aimGroup); S.aimGroup = aimGroup;
@@ -4378,6 +4939,9 @@ img { -webkit-user-drag: none; }
         R.wallMat.color.copy(mix('#F6ECD4', th.tint, th.tintAmt * 0.5));
       }
       playerLight.intensity = th.night ? 1.35 : 0;
+      rimLight.intensity = th.night ? 0.4 : (time === 'sunset' ? 0.72 : 0.55);
+      rimLight.color.copy(th.night ? new THREE.Color(0xBFD8FF) : new THREE.Color(0xFFE9C0));
+      fillLight.intensity = th.night ? 0.1 : 0.18;
     }
 
     /* ---------- 홀 만들기 ---------- */
@@ -4449,6 +5013,51 @@ img { -webkit-user-drag: none; }
       fringe.rotation.x = -PI / 2; fringe.position.set(cup.x, 0.03, cup.z); group.add(fringe);
       refs.fringeMat = fringeMat;
 
+      // ============================================================
+      // v2.0 퍼팅 그리드 — 반투명 에메랄드-네온 격자 + 경사 방향으로 흐르는 빛나는 점
+      // ============================================================
+      var puttG = new THREE.Group(); puttG.name = 'putt-grid'; puttG.visible = false; group.add(puttG);
+      var pgridCv = document.createElement('canvas'); pgridCv.width = 256; pgridCv.height = 256;
+      var pg2 = pgridCv.getContext('2d');
+      pg2.clearRect(0, 0, 256, 256);
+      var cell = 32;
+      for (var gi = 0; gi <= 8; gi++) {
+        var gp = gi * cell;
+        var lineGrad = pg2.createLinearGradient(0, 0, 256, 0);
+        pg2.strokeStyle = 'rgba(124,255,214,0.62)'; pg2.lineWidth = gi % 2 === 0 ? 2.2 : 1.2;
+        pg2.beginPath(); pg2.moveTo(0, gp + 0.5); pg2.lineTo(256, gp + 0.5); pg2.stroke();
+        pg2.beginPath(); pg2.moveTo(gp + 0.5, 0); pg2.lineTo(gp + 0.5, 256); pg2.stroke();
+        pg2.fillStyle = 'rgba(220,255,244,0.85)';
+        for (var gj = 0; gj <= 8; gj++) { pg2.beginPath(); pg2.arc(gp, gj * cell, 2.1, 0, Math.PI * 2); pg2.fill(); }
+      }
+      var pgridTex = new THREE.CanvasTexture(pgridCv);
+      pgridTex.wrapS = THREE.RepeatWrapping; pgridTex.wrapT = THREE.RepeatWrapping;
+      pgridTex.repeat.set(4.5, 4.5); pgridTex.anisotropy = 4;
+      var pgridMat = new THREE.MeshBasicMaterial({ map: pgridTex, color: 0x6CFFC8, transparent: true, opacity: 0.70, depthWrite: false, blending: THREE.AdditiveBlending });
+      var pgrid = new THREE.Mesh(new THREE.CircleGeometry(greenR * 1.38, 52), pgridMat);
+      pgrid.rotation.x = -PI / 2; pgrid.position.set(cup.x, 0.064, cup.z); puttG.add(pgrid);
+      // 흐르는 빛 점(30개) — 경사 방향으로 천천히 이동하며 그린 원 안에서 순환
+      var PDOTN = 30;
+      var pdotArr = new Float32Array(PDOTN * 3), pdotSeed = [];
+      var pdrng = E.makeRng(geom.no * 913 + Math.round(L) * 7 + 31);
+      var pdotPos = [];
+      for (var pdi = 0; pdi < PDOTN; pdi++) {
+        var pa = pdrng() * PI * 2, pr = Math.sqrt(pdrng()) * greenR * 1.18;
+        var px0 = Math.cos(pa) * pr, pz0 = Math.sin(pa) * pr;
+        pdotPos.push({ x: px0, z: pz0, ph: pdrng() * 6.28, sp: 0.7 + pdrng() * 0.7 });
+        pdotArr[pdi * 3] = cup.x + px0; pdotArr[pdi * 3 + 1] = 0.085; pdotArr[pdi * 3 + 2] = cup.z + pz0;
+        pdotSeed.push(pdrng());
+      }
+      var pdotGeo = new THREE.BufferGeometry();
+      pdotGeo.setAttribute('position', new THREE.BufferAttribute(pdotArr, 3));
+      var pdotMat = new THREE.PointsMaterial({ map: makeDotTexture(), color: 0x7CFFD0, size: 0.115, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+      var pdot = new THREE.Points(pdotGeo, pdotMat);
+      pdot.frustumCulled = false; puttG.add(pdot);
+      var puttFlow = { x: -clamp(bend * 0.06, -0.5, 0.5), z: (geom.elev || 0) >= 0 ? 1 : -1 };
+      var pfl = Math.hypot(puttFlow.x, puttFlow.z) || 1; puttFlow.x /= pfl; puttFlow.z /= pfl;
+      S.putt = { group: puttG, mesh: pgrid, mat: pgridMat, tex: pgridTex, dots: pdot, dotGeo: pdotGeo, dotArr: pdotArr, dotPos: pdotPos, flow: puttFlow, R: greenR * 1.18, cx: cup.x, cz: cup.z, speed: 0.32 + 0.3 * clamp(geom.undulation == null ? 0.4 : geom.undulation, 0, 1) };
+      puttG.visible = false;
+
       // ---- 티잉 그라운드 ----
       var teeBoxTex = newGrassTex(256); refs.teeBoxTex = teeBoxTex; refs.teeBoxCv = teeBoxTex.image;
       teeBoxTex.repeat.set(2, 2); teeBoxTex.generateMipmaps = false; teeBoxTex.minFilter = THREE.LinearFilter;
@@ -4459,8 +5068,16 @@ img { -webkit-user-drag: none; }
       var matTex = newGrassTex(128); refs.matTex = matTex; refs.matCv = matTex.image;
       matTex.repeat.set(2.2, 2.2);
       var teeMatMat = new THREE.MeshLambertMaterial({ map: matTex });
-      var tmat = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), teeMatMat);
-      tmat.rotation.x = -PI / 2; tmat.position.set(0, 0.032, -0.25); group.add(tmat);
+      // v2.0 입체 티샷 매트 — 딥에메랄드 고무 베이스 + 미드그린 쿠션 + 인조잔디 상판 + 골드 티 링
+      var tmatBase = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.03, 1.22), new THREE.MeshLambertMaterial({ color: 0x082B1E }));
+      tmatBase.position.set(0, 0.032, -0.25); group.add(tmatBase);
+      var tmatRim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.024, 1.04), new THREE.MeshLambertMaterial({ color: 0x1A5C43 }));
+      tmatRim.position.set(0, 0.048, -0.25); group.add(tmatRim);
+      var tmat = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), teeMatMat);
+      tmat.rotation.x = -PI / 2; tmat.position.set(0, 0.061, -0.25); group.add(tmat);
+      var teeRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 6, 18), new THREE.MeshBasicMaterial({ color: 0xFFE45C }));
+      teeRing.rotation.x = -PI / 2; teeRing.position.set(0, 0.064, -0.2); group.add(teeRing);
+      refs.teeMat3d = tmatBase;
       var markerMat = new THREE.MeshLambertMaterial({ color: 0xD4AF37 });
       [-0.9, 0.9].forEach(function (mx) {
         var mk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.07, 12), markerMat);
@@ -4648,8 +5265,9 @@ img { -webkit-user-drag: none; }
         g.font = '900 86px "Noto Sans CJK KR", "Noto Sans KR", sans-serif'; g.fillText(String(geom.no), w / 2, h / 2 + 4);
       }, 200, 150);
       var flagMat = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide });
-      var cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34, 2, 1), flagMat);
+      var cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34, 8, 4), flagMat);
       cloth.position.set(0.26, 2.08, 0); flagGroup.add(cloth);
+      cloth.userData.base = cloth.geometry.attributes.position.array.slice();
       refs.flagPoleGroup = flagGroup; refs.flagCloth = cloth;
       flagGroup.visible = S.flagOut;
       S.flagGroup = flagGroup;
@@ -5243,6 +5861,8 @@ img { -webkit-user-drag: none; }
         S.trailPts = []; S.trailFade = 0;
         S.trail.material.opacity = 0.0;
         S.trail.geometry.setDrawRange(0, 0);
+        if (S.trailGlow) { S.trailGlow.material.opacity = 0; S.trailGlow.geometry.setDrawRange(0, 0); }
+        if (S.trailCore) { S.trailCore.material.opacity = 0; S.trailCore.geometry.setDrawRange(0, 0); }
         S.ring.group.visible = false; S.aimLine.visible = false; S.rollLine.visible = false;
       });
     }
@@ -5312,7 +5932,16 @@ img { -webkit-user-drag: none; }
       for (var i = 0; i < S.trailPts.length; i++) S.trailArr[i] = S.trailPts[i];
       S.trail.geometry.attributes.position.needsUpdate = true;
       S.trail.geometry.setDrawRange(0, n);
-      S.trail.material.opacity = 0.8;
+      S.trail.material.opacity = 0.82;
+      if (S.trailGlowArr) {
+        for (var j = 0; j < S.trailPts.length; j++) S.trailGlowArr[j] = S.trailPts[j];
+        if (S.trailGlow) {
+          S.trailGlow.geometry.attributes.position.needsUpdate = true;
+          S.trailGlow.geometry.setDrawRange(0, n);
+          S.trailGlow.material.opacity = 0.95;
+        }
+        if (S.trailCore) { S.trailCore.material.opacity = 0.9; }
+      }
     }
 
     /* ---------- 카메라 ---------- */
@@ -5409,8 +6038,42 @@ img { -webkit-user-drag: none; }
       // 심판 미세 움직임
       if (S.ref && S.ref.visible) S.ref.position.y = Math.sin(S.t * 1.4) * 0.012;
 
-      // 깃발 흔들림
-      if (S.refs && S.refs.flagCloth) S.refs.flagCloth.rotation.y = Math.sin(S.t * 3.1) * 0.35;
+      // v2.0 컬러 깃발 흔들림 — 천을 여러 조각 메시로 물결치게(바람에 펄럭)
+      if (S.refs && S.refs.flagCloth) {
+        var fc = S.refs.flagCloth, ba = fc.userData.base, pa = fc.geometry.attributes.position;
+        if (ba && pa) {
+          for (var fi = 0; fi < pa.count; fi++) {
+            var bx0 = ba[fi * 3], by0 = ba[fi * 3 + 1];
+            var kf = clamp01((bx0 + 0.23) / 0.46);
+            pa.setZ(fi, Math.sin(bx0 * 15 - S.t * 5.4 + by0 * 5) * 0.07 * kf + Math.sin(S.t * 2.3 + bx0 * 6) * 0.022 * kf);
+            pa.setY(fi, by0 - kf * kf * 0.035 + Math.sin(bx0 * 9 - S.t * 4.2) * 0.014 * kf);
+          }
+          pa.needsUpdate = true; fc.geometry.computeVertexNormals();
+        }
+        fc.rotation.y = Math.sin(S.t * 1.6) * 0.12;
+      }
+      // v2.0 천천히 흐르는 구름 — 좌우로 완만하게 이동 + 살짝 떠다님
+      clouds.children.forEach(function (c, ci) {
+        if (c.userData.baseX == null) return;
+        c.position.x = c.userData.baseX + Math.sin(S.t * 0.045 + c.userData.ph * 0.4) * 26 + ((ci % 2) ? 1 : -1) * ((S.t * 0.5) % 14);
+        c.position.y = c.userData.baseY + Math.sin(S.t * 0.22 + ci) * 1.2;
+      });
+      // v2.0 퍼팅 그리드: 격자 텍스처가 경사 방향으로 흐르고, 빛나는 점이 굴러 내려간다
+      if (S.putt && S.putt.group.visible) {
+        var pt = S.putt, spd = pt.speed, fl = pt.flow;
+        pt.tex.offset.x -= fl.x * spd * 0.22 * dt;
+        pt.tex.offset.y -= fl.z * spd * 0.22 * dt;
+        pt.mat.opacity = 0.66 + 0.14 * Math.sin(S.t * 2.6);
+        var Rg = pt.R || 5;
+        for (var di = 0; di < pt.dotPos.length; di++) {
+          var dd = pt.dotPos[di];
+          dd.x += fl.x * spd * dd.sp * dt; dd.z += fl.z * spd * dd.sp * dt;
+          if (Math.hypot(dd.x, dd.z) > Rg) { dd.x = -dd.x * 0.2 + (pt.flow.z || 0) * (Math.sin(di * 2.1) * Rg * 0.5); dd.z = -dd.z * 0.2 - (pt.flow.x || 0) * (Math.sin(di * 2.1) * Rg * 0.5); }
+          pt.dotArr[di * 3] = pt.cx + dd.x; pt.dotArr[di * 3 + 1] = 0.085 + 0.02 * Math.sin(S.t * 3 + dd.ph); pt.dotArr[di * 3 + 2] = pt.cz + dd.z;
+        }
+        pt.dotGeo.attributes.position.needsUpdate = true;
+        pt.dots.material.opacity = 0.72 + 0.24 * Math.sin(S.t * 3.4);
+      }
       // 경사 오버레이 은은한 숨쉬기 + 연못 물결 반짝임
       if (S.slopeGroup) S.slopeGroup.children.forEach(function (ch, ci) { if (ch.userData && ch.userData.ripple != null) ch.scale.setScalar(1 + 0.06 * Math.sin(S.t * 1.8 + ci)); });
       if (S.flagGroup) S.flagGroup.visible = S.flagOut;
@@ -5430,8 +6093,13 @@ img { -webkit-user-drag: none; }
       // 트레일 페이드
       if (S.trailFade > 0) {
         S.trailFade = Math.max(0, S.trailFade - dt * 1.4);
-        S.trail.material.opacity = 0.8 * S.trailFade;
-        if (S.trailFade <= 0) { S.trailPts = []; S.trail.geometry.setDrawRange(0, 0); }
+        S.trail.material.opacity = 0.82 * S.trailFade;
+        if (S.trailGlow) S.trailGlow.material.opacity = 0.95 * S.trailFade;
+        if (S.trailCore) S.trailCore.material.opacity = 0.9 * S.trailFade;
+        if (S.trailFade <= 0) {
+          S.trailPts = []; S.trail.geometry.setDrawRange(0, 0);
+          if (S.trailGlow) S.trailGlow.geometry.setDrawRange(0, 0);
+        }
       }
 
       // 파티클
@@ -5506,6 +6174,7 @@ img { -webkit-user-drag: none; }
       setCharge: function (power) { S.tSw = clamp01(power); },
       snapCamera: snapCamera,
       setFlagOut: function (out) { S.flagOut = !!out; },
+      setPuttingMode: function (on) { S.putting = !!on; if (S.putt) S.putt.group.visible = !!on; },
       setBalls: setBalls,
       setActiveBall: setActiveBall,
       setBallPos: function (id, x, z) {
@@ -5546,6 +6215,23 @@ img { -webkit-user-drag: none; }
       },
       debugCourse: function () {
         return { courseId: S.courseId, details: S.detailCounts || null, slopeItems: S.slopeGroup ? S.slopeGroup.children.length : 0, obstacles: (S.obstacles || []).length };
+      },
+      debugPutt: function () {
+        var p = S.putt || null;
+        return {
+          putting: !!S.putting, visible: !!(p && p.group && p.group.visible), dots: p ? p.dotPos.length : 0,
+          flow: p ? [+p.flow.x.toFixed(2), +p.flow.z.toFixed(2)] : null, speed: p ? +p.speed.toFixed(2) : 0,
+          offset: p ? [+p.tex.offset.x.toFixed(3), +p.tex.offset.y.toFixed(3)] : null, opacity: p ? +p.mat.opacity.toFixed(2) : 0
+        };
+      },
+      debugField: function () {
+        var fc = S.refs && S.refs.flagCloth;
+        return {
+          rimLight: +rimLight.intensity.toFixed(2), fogNear: scene.fog.near, fogFar: scene.fog.far,
+          clouds: clouds.children.length, cloudDrift: clouds.children[0] ? +clouds.children[0].position.x.toFixed(2) : 0,
+          flagWave: !!(fc && fc.userData.base), flagSegments: fc ? fc.geometry.attributes.position.count : 0,
+          teeMat3d: !!(S.refs && S.refs.teeMat3d), trailGlow: !!S.trailGlow, trailGlowOpacity: S.trailGlow ? +S.trailGlow.material.opacity.toFixed(2) : 0, flagOut: !!S.flagOut
+        };
       },
       debugBall: function (id) {
         var m = S.ballMeshes[id || S.activeBallId];
@@ -5589,6 +6275,9 @@ img { -webkit-user-drag: none; }
     scene.add(new THREE.HemisphereLight(0xFFF8EA, 0x9CC7AE, 0.68));
     var dir = new THREE.DirectionalLight(0xFFF3DC, 0.58); dir.position.set(1.8, 3.6, 3.0); scene.add(dir);
     var fill = new THREE.DirectionalLight(0xFFF0DA, 0.26); fill.position.set(-2.2, 1.6, 2.4); scene.add(fill);
+    // v2.0: 뒤쪽 림라이트(골드) + 쿨톤 캐치라이트 — 머리·옷감 하이라이트가 또렷하게
+    var rim = new THREE.DirectionalLight(0xFFE4B0, 0.64); rim.position.set(-1.6, 2.5, -2.0); scene.add(rim);
+    var catchL = new THREE.DirectionalLight(0xBFE8FF, 0.22); catchL.position.set(1.2, 0.8, -1.8); scene.add(catchL);
 
     var P = { golfer: null, custom: null, t: 0, raf: 0, disposed: false, running: false };
     function frameFor(g) {
@@ -5674,6 +6363,10 @@ img { -webkit-user-drag: none; }
     glossaryTab: 'terms', glossaryQ: '',
     charge: { holding: false, t0: 0, power: 0, raf: 0 },
     gauge: { dragging: false, pointerId: null },
+    gear: E.loadGear(storage), gearTab: 'club',
+    curve: 0,
+    timing: { pos: 0.5, override: null, raf: 0, last: null },
+    tourIndex: 0,
     weather: 'clear',
     uiLoop: 0,
     timers: {},
@@ -5822,12 +6515,12 @@ img { -webkit-user-drag: none; }
     $('tabbar').classList.toggle('hidden', !showTab);
     doc.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
     if (name === 'lobby') { renderLobby(); if (A.scene) A.scene.pause(); }
-    if (name === 'customize') { initPreview(); renderCustomize(); if (A.scene) A.scene.pause(); }
+    if (name === 'customize') { initPreview(); renderCustomize(); renderGear(); if (A.scene) A.scene.pause(); }
     if (name === 'ranking') { renderRanking(); loadRanking(); if (A.scene) A.scene.pause(); }
     if (name === 'glossary') { renderGlossary(); if (A.scene) A.scene.pause(); }
-    if (name === 'play') { ensureScene(); if (A.scene) A.scene.resume(); startUiLoop(); }
+    if (name === 'play') { ensureScene(); if (A.scene) A.scene.resume(); startUiLoop(); startTimingLoop(); }
     if (name === 'result' || name === 'matching') { if (A.scene) A.scene.pause(); }
-    if (name !== 'play') stopUiLoop();
+    if (name !== 'play') { stopUiLoop(); stopTimingLoop(); }
   }
 
   /* ============================================================
@@ -5863,6 +6556,7 @@ img { -webkit-user-drag: none; }
     if (cs) { cs.textContent = '🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF'); cs.classList.toggle('active', !!A.settings.sfxOn); }
     if (cb) { cb.textContent = '🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF'); cb.classList.toggle('active', !!A.settings.bgmOn); }
     Sound.syncTheme(st.season, st.time);
+    renderTours();
     // 계절/시간 칩 (동적)
     var sbox = $('setSeasonChips');
     if (!sbox.dataset.built) {
@@ -5890,6 +6584,67 @@ img { -webkit-user-drag: none; }
     }
     doc.querySelectorAll('#setSeasonChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.season === A.settings.season); });
     doc.querySelectorAll('#setTimeChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.time === A.settings.time); });
+  }
+
+  /* ============================================================
+     v2.0 로비: 슈퍼크루 투어 캐러셀 · 보상 가방 · 4인 크루 파티 원탭
+     ============================================================ */
+  function gearCardTotal(g) {
+    var n = 0; E.gearItems().forEach(function (it) { n += (g.cards && g.cards[it.key]) || 0; }); return n;
+  }
+  function updateTourDots() {
+    var box = $('tourCarousel'), dots = $('tourDots'); if (!box || !dots) return;
+    var w = box.clientWidth || 360;
+    var cards = box.querySelectorAll('.tour-card').length || 3;
+    var idx = clamp(Math.round(box.scrollLeft / (w * 0.89 + 9)), 0, cards - 1);
+    A.tourIndex = idx;
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === idx); });
+  }
+  function renderTours() {
+    var box = $('tourCarousel'); if (!box) return;
+    var g = A.gear || E.defaultGear();
+    var lc = $('lobbyCoins'), lk = $('lobbyCards');
+    if (lc) lc.textContent = '🪙 ' + g.coins;
+    if (lk) lk.textContent = '🎴 ' + gearCardTotal(g);
+    var list = E.tourStatus(g);
+    box.innerHTML = list.map(function (t) {
+      var bagPct = Math.max(0, Math.min(100, t.bag));
+      return '<div class="tour-card" data-tour="' + t.key + '" style="--tac:' + t.accent + '">' +
+        (t.complete ? '<span class="tc-badge">완주 🏆</span>' : '') +
+        '<div class="tc-top"><div class="tc-icon">' + t.icon + '</div><div class="tc-titles">' +
+        '<div class="tc-name">' + esc(t.name) + ' <span class="tc-course">· ' + esc(t.course) + '</span></div>' +
+        '<div class="tc-desc">' + esc(t.desc) + '</div></div></div>' +
+        '<div class="tc-bars">' +
+        '<div class="tc-bar-row"><span class="lbl">🏆 트로피</span><div class="tc-track"><div class="tc-fill" style="width:' + t.pct + '%"></div></div><span class="tc-val">' + t.trophies + '/' + t.goal + '</span></div>' +
+        '<div class="tc-bar-row"><span class="lbl">🎁 보상 가방</span><div class="tc-track"><div class="tc-fill bag" style="width:' + bagPct + '%"></div></div><span class="tc-val">' + bagPct + '/100</span></div>' +
+        '</div>' +
+        (t.boxes > 0 ? '<div class="tc-actions"><button class="tc-btn box" data-box-open="1">🎁 보상 가방 열기 (' + t.boxes + '개)</button></div>' : '') +
+        '<div class="tc-actions">' +
+        '<button class="tc-btn gold" data-tour-play="' + t.key + '">🏆 ' + esc(t.name) + ' 도전</button>' +
+        '<button class="tc-btn crew" data-crew-party="' + t.key + '">👥 4인 크루 파티</button>' +
+        '</div></div>';
+    }).join('');
+    var dots = $('tourDots');
+    if (dots && !dots.dataset.built) { dots.innerHTML = '<i class="on"></i><i></i><i></i>'; dots.dataset.built = '1'; }
+    updateTourDots();
+  }
+  function bindTours() {
+    var car = $('tourCarousel'); if (!car) return;
+    car.addEventListener('scroll', function () { updateTourDots(); });
+    car.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tour-play],[data-crew-party],[data-box-open]'); if (!b) return;
+      Sound.click();
+      if (b.hasAttribute('data-box-open')) { openRewardBoxModal(); return; }
+      if (b.hasAttribute('data-crew-party')) {
+        var kc = b.dataset.crewParty;
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { course: kc, holes: 9 }));
+        startRound({ mode: 'group', courseKey: kc, holes: 9, crewParty: true });
+        return;
+      }
+      var k = b.dataset.tourPlay;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { course: k, holes: 9 }));
+      startRound({ mode: 'tournament', courseKey: k, holes: 9 });
+    });
   }
 
   function bindLobby() {
@@ -6054,6 +6809,7 @@ img { -webkit-user-drag: none; }
     $('hatTip').textContent = D.EQUIP_TIPS.hat;
     if (A.preview) A.preview.applyCustom(c);
     $('customPreview').setAttribute('data-key', E.portraitKeyOf(c));
+    renderGear();
   }
   function updateCustom(patch, silent) {
     A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch));
@@ -6090,11 +6846,12 @@ img { -webkit-user-drag: none; }
       var b = e.target.closest('[data-pantsc]'); if (!b) return; updateCustom({ pantsColor: Number(b.dataset.pantsc) }, true);
     });
     $('ballSwatches').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-ball]'); if (!b) return; updateCustom({ ball: b.dataset.ball }, true);
+      var b = e.target.closest('[data-ball]'); if (!b) return; updateCustom({ ball: b.dataset.ball }, true); syncGearEquip('ball', b.dataset.ball);
     });
     $('clubGrid').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-club]'); if (!b) return; updateCustom({ club: b.dataset.club }, true);
+      var b = e.target.closest('[data-club]'); if (!b) return; updateCustom({ club: b.dataset.club }, true); syncGearEquip('club', b.dataset.club);
     });
+    bindGear();
     $('segSunglasses').addEventListener('click', function (e) {
       var b = e.target.closest('[data-sung]'); if (!b) return; updateCustom({ sunglasses: b.dataset.sung === '1' }, true);
     });
@@ -6106,6 +6863,145 @@ img { -webkit-user-drag: none; }
     });
     $('inpNick').addEventListener('blur', function () { if (!$('inpNick').value.trim()) { $('inpNick').value = A.custom.nick = '파크골퍼'; updateCustom({ nick: '파크골퍼' }, true); } });
     $('btnCustomSave').onclick = function () { A.custom = E.saveCustom(storage, A.custom); toast('내 골퍼 저장 완료! ✓'); };
+  }
+
+  /* ============================================================
+     v2.0 장비 래커룸 — 클럽 4종 · 공 4종 수집 / Lv.1→Lv.5 강화
+     ============================================================ */
+  function gearPotentialText() {
+    var gb = E.gearBonuses(A.gear);
+    return '파워 +' + gb.power + '% · 정확도 +' + gb.accuracy + '% · 직진성 +' + gb.straight + '% · 굴림 +' + gb.roll + '%';
+  }
+  function gearCardHTML(item, g) {
+    var key = item.key, lv = (g.levels && g.levels[key]) || 1;
+    var st = E.gearItemAt(key, lv);
+    var equipped = item.type === 'club' ? g.equipClub === item.id : g.equipBall === item.id;
+    var cost = E.gearUpgradeCost(key, lv);
+    var cards = (g.cards && g.cards[key]) || 0;
+    var canUp = !!cost && cards >= cost.cards && g.coins >= cost.coins;
+    var bars = (D.GEAR_STATS || []).map(function (s) {
+      var v = st.stats[s.id];
+      return '<div class="gs-row"><span class="gs-lbl">' + s.icon + ' ' + s.label + '</span><span class="gs-bar"><i class="gs-fill" style="width:' + v + '%"></i></span><span class="gs-val">' + v + '</span></div>';
+    }).join('');
+    return '<div class="gear-card' + (equipped ? ' equipped' : '') + '" data-gear="' + key + '">' +
+      '<div class="gc-head"><span class="gc-emblem">' + (item.emblem || '⛳') + '</span><span class="gc-name">' + esc(item.name) + '</span><span class="gc-lv">Lv.' + lv + '</span></div>' +
+      '<div class="gc-desc">' + esc(item.desc) + '</div>' + bars +
+      '<div class="gc-actions">' +
+      '<button class="gc-btn equip' + (equipped ? ' on' : '') + '" data-gear-equip="' + key + '">' + (equipped ? '장착 중 ✓' : '장착') + '</button>' +
+      (cost ? '<button class="gc-btn up" data-gear-up="' + key + '"' + (canUp ? '' : ' disabled') + '>강화 🪙' + cost.coins + ' 🎴' + cost.cards + '</button>'
+        : '<button class="gc-btn up" disabled>MAX Lv.5</button>') +
+      '</div>' +
+      '<div class="gc-desc" style="min-height:0">🎴 카드 ' + cards + '장 보유</div></div>';
+  }
+  function renderGear() {
+    var g = A.gear; if (!g) return;
+    var w = $('gearWallet'); if (w) w.textContent = '🪙 ' + g.coins + ' · 🎴 ' + gearCardTotal(g) + '장';
+    var lc = $('lobbyCoins'); if (lc) lc.textContent = '🪙 ' + g.coins;
+    var lk = $('lobbyCards'); if (lk) lk.textContent = '🎴 ' + gearCardTotal(g);
+    doc.querySelectorAll('#gearTabs .gear-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.geartab === A.gearTab); });
+    var list = A.gearTab === 'ball' ? (D.GEAR_BALLS || []) : (D.GEAR_CLUBS || []);
+    var grid = $('gearGrid'); if (grid) grid.innerHTML = list.map(function (it) { return gearCardHTML(it, g); }).join('');
+  }
+  function syncGearEquip(type, id) {
+    var it = E.gearItemOf(E.gearKeyOf(type, id)); if (!it) return;
+    var patch = type === 'club' ? { equipClub: it.id } : { equipBall: it.id };
+    A.gear = E.saveGear(storage, Object.assign({}, A.gear, patch));
+    renderGear();
+  }
+  function equipGear(key) {
+    var it = E.gearItemOf(key); if (!it) return;
+    if (it.type === 'club') {
+      A.gear = E.saveGear(storage, Object.assign({}, A.gear, { equipClub: it.id }));
+      updateCustom({ club: it.id }, true);
+    } else {
+      A.gear = E.saveGear(storage, Object.assign({}, A.gear, { equipBall: it.id }));
+      updateCustom({ ball: it.id }, true);
+    }
+    renderGear();
+    toast(it.emblem + ' ' + it.name + ' 장착! 3D 미리보기·인게임 반영 ✓', 1300);
+  }
+  function doUpgradeGear(key) {
+    var res = E.upgradeGear(A.gear, key);
+    if (!res.ok) {
+      Sound.click();
+      if (res.reason === 'cards') toast('카드가 부족해요 · 🎴 ' + ((res.cost && res.cost.cards) || 1) + '장 필요');
+      else if (res.reason === 'coins') toast('코인이 부족해요 · 🪙 ' + (res.cost ? res.cost.coins : 0) + ' 필요');
+      else if (res.reason === 'max') toast('이미 최대 레벨(Lv.5)이에요!');
+      else toast('강화할 수 없어요');
+      return res;
+    }
+    A.gear = E.saveGear(storage, res.gear);
+    renderGear(); renderTours();
+    Sound.cheer();
+    openUpgradeModal(res);
+    return res;
+  }
+  function openUpgradeModal(res) {
+    $('upTitle').textContent = '⬆ 장비 강화 완료!';
+    var rows = (D.GEAR_STATS || []).map(function (s) {
+      var b = res.before[s.id], a = res.after[s.id], d = res.deltas[s.id];
+      return '<div class="gs-row"><span class="gs-lbl">' + s.icon + ' ' + s.label + '</span>' +
+        '<span class="gs-bar"><i class="gs-fill" data-from="' + b + '" data-to="' + a + '" style="width:' + b + '%"></i></span>' +
+        '<span class="gs-val" data-from="' + b + '" data-to="' + a + '">' + b + '</span><span class="gs-delta">+' + d + ' ▲</span></div>';
+    }).join('');
+    $('upBody').innerHTML =
+      '<div class="up-hero"><div class="up-emblem">' + (res.emblem || '⬆') + '</div><div class="up-name">' + esc(res.name) + '</div>' +
+      '<div class="up-lvrow"><span class="lv-old">Lv.' + res.fromLv + '</span><span class="arrow">»»</span><span class="lv-new">Lv.' + res.toLv + '</span></div>' +
+      '<div class="up-cost">🪙 ' + res.cost.coins + ' · 🎴 ' + res.cost.cards + '장 사용 · 남은 코인 🪙 ' + res.gear.coins + '</div></div>' +
+      '<div class="up-bars">' + rows + '</div>' +
+      '<div class="opt-list"><button class="opt-btn" id="upOkBtn"><span>✅ 확인<small>강화된 스탯이 다음 샷부터 바로 적용됩니다</small></span><span class="opt-em">닫기 ›</span></button></div>';
+    openSheet('sheetUpgrade');
+    clearTimer('upAnim');
+    A.timers.upAnim = setTimeout(function () {
+      var fills = doc.querySelectorAll('#upBody .gs-fill');
+      Array.prototype.forEach.call(fills, function (el) { el.style.width = el.dataset.to + '%'; });
+      var vals = doc.querySelectorAll('#upBody .gs-val');
+      Array.prototype.forEach.call(vals, function (el) { el.textContent = el.dataset.to; });
+    }, 90);
+    $('upOkBtn').onclick = function () { closeSheet('sheetUpgrade'); Sound.click(); };
+  }
+  function openRewardBoxModal() {
+    var res = E.openRewardBox(A.gear, Math.random);
+    if (!res.ok) { toast('열 수 있는 보상 가방이 없어요'); return null; }
+    A.gear = E.saveGear(storage, res.gear);
+    renderGear(); renderTours();
+    var body = $('boxBody'); if (!body) return res;
+    body.innerHTML = '<div class="box-stage shake" id="boxStage"><div class="box-bag">🎁</div><div class="box-tag">보상 가방을 여는 중…</div></div><div id="boxResult"></div>';
+    openSheet('sheetBox');
+    Sound.cheer();
+    clearTimer('boxReveal');
+    A.timers.boxReveal = setTimeout(function () {
+      var stage = $('boxStage'); if (!stage) return;
+      stage.classList.remove('shake'); stage.classList.add('reveal');
+      stage.innerHTML = '<div class="box-bag">🎉</div><div class="box-tag">보상 획득!</div><div class="box-coinline">🪙 +' + res.reward.coins + ' 코인</div>' +
+        '<div class="box-cards">' + res.reward.cards.map(function (c) {
+          return '<div class="box-card"><span class="bc-em">' + (c.emblem || '🎴') + '</span><b>' + esc(c.name) + '</b><span>' + (c.type === 'club' ? '클럽 카드' : '공 카드') + '</span><span class="bc-n">×' + c.count + '</span></div>';
+        }).join('') + '</div>';
+      var br = $('boxResult');
+      if (br) br.innerHTML = '<p class="pause-note" style="text-align:center">획득한 카드·코인은 <b>내 골퍼 → 장비 래커룸</b>에서 강화에 바로 쓸 수 있어요!</p>' +
+        '<div class="opt-list"><button class="opt-btn" id="boxOkBtn"><span>✅ 확인<small>남은 보상 가방 ' + A.gear.boxes + '개 · 🪙 ' + A.gear.coins + '</small></span><span class="opt-em">닫기 ›</span></button></div>';
+      var ok = $('boxOkBtn'); if (ok) ok.onclick = function () { closeSheet('sheetBox'); Sound.click(); };
+      if (A.screen === 'result') renderResultReward();
+      if (A.screen === 'lobby') renderLobby();
+    }, 800);
+    return res;
+  }
+  var gearBound = false;
+  function bindGear() {
+    if (gearBound) return; gearBound = true;
+    var tabs = $('gearTabs');
+    if (tabs) tabs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-geartab]'); if (!b) return;
+      A.gearTab = b.dataset.geartab === 'ball' ? 'ball' : 'club';
+      Sound.click(); renderGear();
+    });
+    var grid = $('gearGrid');
+    if (grid) grid.addEventListener('click', function (e) {
+      var eq = e.target.closest('[data-gear-equip]');
+      if (eq) { Sound.click(); equipGear(eq.dataset.gearEquip); return; }
+      var up = e.target.closest('[data-gear-up]');
+      if (up && !up.disabled) { doUpgradeGear(up.dataset.gearUp); return; }
+    });
   }
 
   /* ============================================================
@@ -6502,9 +7398,11 @@ img { -webkit-user-drag: none; }
       busy: false, canShoot: false, charging: false, finished: false,
       flagOut: true, aim: 0, aimBase: 0, aimOff: 0, needPower: null, lie: 'tee', maxDist: 105, exp: 1.6,
       shortGame: false, shotMode: 'full', presetPower: 0,
-      theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar,
+      theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar, crewParty: !!opts.crewParty,
+      curve: 0, gear: E.gearBonuses(A.gear),
       startedAt: Date.now(), attempts: 0
     };
+    A.timing.override = null; A.timing.last = null;
     closeAllSheets();
     showScreen('play');
     ensureScene();
@@ -6546,6 +7444,9 @@ img { -webkit-user-drag: none; }
     A.scene.loadHole(geom, hole.courseKey);
     applyThemeToScene();
     A.scene.setFlagOut(true);
+    round.curve = 0; A.curve = 0; A.timing.override = null;
+    updateCurveUI(); updatePuttingUI(false);
+    var tp = $('timingPop'); if (tp) tp.classList.remove('show');
     updateHoleChip(); updateMinimap(); updateRankChip(); updateFlagButtons();
     $('flagTag').classList.remove('show');
     // 티샷 순서 안내
@@ -6602,6 +7503,7 @@ img { -webkit-user-drag: none; }
       A.scene.setGolferCustom(p.custom);
       A.scene.setPhase('address');
       A.scene.placeGolfer(p.x, p.z, aim);
+      updatePuttingUI(E.classifyLie(round.geom, p.x, p.z) === 'green' || E.distToCup(round.geom, p.x, p.z) <= E.SHORT_GAME_DIST_M);
       var reason = turnReason();
       if (reason === 'original') {
         refSay('originalFirst');
@@ -6660,10 +7562,16 @@ img { -webkit-user-drag: none; }
     p.lie = lie; round.lie = lie;
     var distToPin = E.distToCup(geom, p.x, p.z);
     var cfg = shotConfigFor(lie, distToPin);
+    // v2.0: 장착한 클럽·공 레벨 보너스 — 파워→최대 비거리, 정확도→PERFECT 존, 직진성→타이밍 오차, 굴림→런 비율
+    var gb = E.gearBonuses(A.gear);
+    round.gear = gb;
+    if (!cfg.shortGame) cfg = Object.assign({}, cfg, { maxDist: cfg.maxDist * gb.maxDistMul });
     round.maxDist = cfg.maxDist; round.exp = cfg.exp;
     round.shortGame = !!cfg.shortGame; round.shotMode = cfg.mode;
     round.needPower = computeNeedPower(geom, p, cfg);
     round.needPowerRaw = round.needPower;
+    updatePuttingUI(lie === 'green' || !!cfg.shortGame);
+    updateCurveUI();
     round.presetPower = 0;
     var slope = E.slopeLabel(geom, p.x, p.z);
     var slopeSign = slope === '오르막' ? 0.6 : slope === '내리막' ? 1.5 : 1;
@@ -6703,6 +7611,103 @@ img { -webkit-user-drag: none; }
     else if (lie === 'rough') { termBanner('rough'); }
     else if (round.holeIndex === 0 && p.strokes === 0) { termBanner('tee'); }
     if (p.strokes === 0 && round.holeIndex === 0) termBanner('address');
+  }
+
+  /* ---------- v2.0 타이밍 샷 · DRAW/FADE 커브 · 퍼팅 모드 UI ---------- */
+  function timingSweetMul() { return (E.gearBonuses(A.gear) || {}).sweetBandMul || 1; }
+  function currentTimingJudge() {
+    var n = (A.timing && A.timing.override != null) ? A.timing.override : E.timingNeedle(now());
+    var j = E.judgeTiming(n, timingSweetMul());
+    A.timing.last = j; A.timing.pos = n;
+    return j;
+  }
+  function startTimingLoop() {
+    stopTimingLoop();
+    if (!global.requestAnimationFrame) return;
+    A.timing.raf = global.requestAnimationFrame(timingTick);
+  }
+  function stopTimingLoop() {
+    if (A.timing.raf) { try { global.cancelAnimationFrame(A.timing.raf); } catch (e) {} A.timing.raf = 0; }
+  }
+  function timingTick() {
+    if (A.screen !== 'play') { A.timing.raf = 0; return; }
+    A.timing.raf = global.requestAnimationFrame(timingTick);
+    var round = A.round;
+    var n = E.timingNeedle(now());
+    A.timing.pos = n;
+    var needle = $('timingNeedle'); if (needle) needle.style.setProperty('--n', n.toFixed(4));
+    var reading = !!(round && round.turnId === 'me' && round.canShoot && !round.finished);
+    var bar = $('timingBar'); if (bar) bar.style.opacity = reading ? '1' : '0.6';
+    var ro = $('timingReadout');
+    if (ro) {
+      if (reading) {
+        var j = E.judgeTiming(n, timingSweetMul());
+        ro.textContent = j.label + ' · ' + j.ko + (round.curve ? ' · ' + E.curveLabel(round.curve) : '');
+      } else ro.textContent = '상대 차례… 타이밍 준비!';
+    }
+  }
+  function showTimingPop(judge, ev) {
+    var el = $('timingPop'); if (!el || !judge) return;
+    $('timingPopLabel').textContent = judge.label;
+    $('timingPopSub').textContent = judge.ko + (ev && ev.perfect && judge.grade === 'perfect' ? ' · 금색 존 적중!' : '');
+    el.className = 'timing-pop ' + judge.grade;
+    void el.offsetWidth; el.classList.add('show');
+    clearTimer('timingPop');
+    A.timers.timingPop = setTimeout(function () { el.classList.remove('show'); }, 1500);
+  }
+  function updateCurveUI() {
+    var round = A.round; var c = round ? (round.curve || 0) : 0;
+    var draw = $('curveDraw'), fade = $('curveFade'), label = $('curveLabel'), dot = $('curveMeterDot');
+    var pct = Math.round(Math.abs(c) * 100);
+    if (draw) { draw.classList.toggle('on', c < -0.04); draw.textContent = c < -0.04 ? '◀ DRAW ' + pct + '%' : '◀ DRAW'; }
+    if (fade) { fade.classList.toggle('on', c > 0.04); fade.textContent = c > 0.04 ? 'FADE ' + pct + '% ▶' : 'FADE ▶'; }
+    if (label) label.textContent = E.curveLabel(c);
+    if (dot) dot.style.left = (50 + c * 42).toFixed(1) + '%';
+  }
+  function setCurveValue(v, silent) {
+    var round = A.round;
+    var c = clamp(Number(v) || 0, -1, 1);
+    if (Math.abs(c) < 0.05) c = 0;
+    if (round) round.curve = c;
+    A.curve = c;
+    updateCurveUI();
+    if (!silent) Sound.click();
+  }
+  function updatePuttingUI(on) {
+    var hud = $('playHud'); if (hud) hud.classList.toggle('putting', !!on);
+    if (A.scene && A.scene.setPuttingMode) A.scene.setPuttingMode(!!on);
+  }
+  function bindCurveChips() {
+    var ctrl = $('curveCtrl'); if (!ctrl) return;
+    var drag = null;
+    ctrl.addEventListener('pointerdown', function (e) {
+      var chip = e.target.closest('.curve-chip'); if (!chip) return;
+      var round = A.round; if (!round || round.turnId !== 'me' || round.finished) return;
+      e.preventDefault(); e.stopPropagation();
+      var dir = chip.dataset.curveDir === 'fade' ? 1 : -1;
+      var cur = round.curve || 0;
+      var sameDir = Math.abs(cur) > 0.05 && Math.sign(cur) === dir;
+      drag = { pointerId: e.pointerId, x0: e.clientX, dir: dir, moved: false };
+      try { chip.setPointerCapture(e.pointerId); } catch (err) {}
+      // 탭: 45% → (같은 칩 한 번 더) 82% → (한 번 더) 직진 0%
+      var base = sameDir ? (Math.abs(cur) < 0.6 ? 0.82 : 0) : 0.45;
+      drag.base = base;
+      setCurveValue(dir * base, true);
+    });
+    ctrl.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      e.preventDefault();
+      var dx = (e.clientX - drag.x0) * drag.dir;   // 칩 바깥쪽으로 드래그할수록 커브가 세진다
+      if (Math.abs(dx) > 5) drag.moved = true;
+      if (drag.moved) setCurveValue(drag.dir * clamp(0.45 + dx / 70, 0.12, 1), true);
+    });
+    function end(e) {
+      if (!drag) return;
+      if (e && e.pointerId != null && drag.pointerId != null && e.pointerId !== drag.pointerId) return;
+      drag = null; updateCurveUI();
+    }
+    ctrl.addEventListener('pointerup', end);
+    ctrl.addEventListener('pointercancel', end);
   }
 
   /* ---------- 충전 & 샷 ---------- */
@@ -6748,7 +7753,7 @@ img { -webkit-user-drag: none; }
       var preset = clamp(round.presetPower, PRESET_MIN_POWER, 1);
       round.presetPower = 0;
       resetGaugePresetUi();
-      executeMyShot(preset);
+      executeMyShot(preset, currentTimingJudge());
       return;
     }
     // rAF 프레임이 늦어도 떼는 순간의 실제 경과 시간으로 파워 확정
@@ -6772,7 +7777,7 @@ img { -webkit-user-drag: none; }
     }
     round.presetPower = 0;
     resetGaugePresetUi();
-    executeMyShot(power);
+    executeMyShot(power, currentTimingJudge());
   }
 
   /* ---------- v1.1: 오른쪽 세로 파워 게이지 직접 탭·드래그 조절 ---------- */
@@ -6840,7 +7845,8 @@ img { -webkit-user-drag: none; }
       A.scene.playShot({
         id: p.id, fromX: shot.fromX, fromZ: shot.fromZ, toX: shot.toX, toZ: shot.toZ,
         apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac,
-        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame
+        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame, curve: shot.curve || 0,
+        timingGrade: shot.timingGrade || null, errorDeg: shot.errorDeg
       }).then(function () {
         setTimer('afterSwing', function () {
           if (A.round && A.round.turnId === p.id && !A.round.finished) setPhaseBadge(p.id === 'me' ? '어드레스' : '대기', p.id === 'me' ? '' : 'ph-wait');
@@ -6849,11 +7855,13 @@ img { -webkit-user-drag: none; }
       });
     }, 120);
   }
-  function computeShotResult(p, aim, ev, lie, geom) {
+  function computeShotResult(p, aim, ev, lie, geom, curve, gb) {
     var round = A.round;
     var shortGame = !!(round && round.shortGame);
+    var g2 = gb || (round && round.gear) || null;
     var traj = E.shotTrajectory(geom, {
-      fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame
+      fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame,
+      curve: curve || 0, gear: { rollBonus: g2 ? g2.rollBonus : 0 }
     });
     var eff = traj.effDist;
     // v1.2: 실제 파크골프 저탄도·런 물리 — 캐리 22% : 굴림 78%, 최고 높이 ≤1.4m(어프로치 ≤0.25m, 퍼터 ≤0.06m)
@@ -6863,17 +7871,25 @@ img { -webkit-user-drag: none; }
       flightMs: traj.flightMs, rollMs: traj.rollMs, apex: traj.apex, rollBounce: traj.rollBounce,
       carryX: traj.carryX, carryZ: traj.carryZ,
       perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
-      fromLie: lie, shortGame: shortGame, bounced: traj.bounced
+      fromLie: lie, shortGame: shortGame, bounced: traj.bounced,
+      curve: traj.curve || 0, timingGrade: ev.timingGrade || null
     };
   }
-  function executeMyShot(power) {
+  function executeMyShot(power, judge) {
     var round = A.round, p = myPlayer(), geom = round.geom;
     round.canShoot = false; round.busy = true;
     p.strokes += 1; p.teedOff = true;
     var cfg = { maxDist: round.maxDist, exp: round.exp };
-    var ev = E.evaluateShot({ power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
-    var shot = computeShotResult(p, round.aim, ev, round.lie, geom);
-    if (ev.perfect) toast(round.shortGame ? '퍼펙트! 금색 존 정확 안착 🎯' : '퍼펙트 스트라이크! 금색 존 정확命中 🎯', 1400);
+    var gb = round.gear || E.gearBonuses(A.gear);
+    if (!judge) judge = currentTimingJudge();
+    var ev = E.evaluateShot({
+      power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random,
+      grade: judge.grade, errorMul: gb.errorMul, shortGame: round.shortGame, sweetBand: gb.sweetBand
+    });
+    var shot = computeShotResult(p, round.aim, ev, round.lie, geom, round.curve || 0, gb);
+    showTimingPop(judge, ev);
+    if (ev.perfect) toast(round.shortGame ? '퍼펙트! 금색 존 정확 안착 🎯' : '퍼펙트 스트라이크! 금색 존 정확 적중 🎯', 1400);
+    else if (judge.grade === 'perfect') toast('PERFECT! 완벽 스트레이트 ✨', 1100);
     updateRankChip();
     swingSequence(p, shot, round.lie === 'green', function () { afterShotLanded(p, shot, false); });
   }
@@ -7223,13 +8239,20 @@ img { -webkit-user-drag: none; }
       var birdies = mePlayer.scores.filter(function (s, i) { return s < holeParList[i]; }).length;
       A.stats = E.recordRound(storage, { holes: round.holeCount, strokes: mePlayer.total, holesInOne: hio, birdies: birdies });
     }
+    // v2.0: 라운딩 완료/입상 보상 — 코인 + 랜덤 클럽·공 카드 + 트로피 + 보상 가방 게이지
+    var reward = null;
+    if (round.mode !== 'practice' && meRes) {
+      var rw = E.awardRoundRewards(A.gear, { mode: round.mode, rank: meRes.rank, courseKey: round.courseKey, rng: Math.random });
+      A.gear = E.saveGear(storage, rw.gear);
+      reward = rw.gain;
+    }
     A.result = {
       mode: round.mode, courseKey: round.courseKey, courseName: courseName, holes: round.holeCount,
       holeCourseKeys: cKeys, pairKeys: pairKeys,
       players: players, rankings: rankings, holeParList: holeParList,
       totalPar: round.totalPar, myTotal: mePlayer ? mePlayer.total : 0, myRank: meRes ? meRes.rank : null,
       date: new Date(), season: round.theme.season, time: round.theme.time, roomCode: round.roomCode,
-      certData: null, certCanvas: null, submitted: null
+      certData: null, certCanvas: null, submitted: null, reward: reward
     };
     // 대회 참가 → 전국 랭킹전 자동 등록
     if (round.mode === 'tournament') {
@@ -7252,6 +8275,7 @@ img { -webkit-user-drag: none; }
     $('resultSub').textContent = R.courseName + ' · ' + R.holes + '홀 · PAR ' + R.totalPar + ' · ' + fmtDate(R.date);
     renderPodium();
     renderResultTrophy();
+    renderResultReward();
     renderResultScorecard();
     // 인증서 그리기
     buildCertificate(R).then(function (out) {
@@ -7259,6 +8283,22 @@ img { -webkit-user-drag: none; }
       R.certData = out.dataUrl; R.certCanvas = out.canvas;
       $('certImg').src = out.dataUrl;
     });
+  }
+  function renderResultReward() {
+    var box = $('resultReward'); if (!box) return;
+    var R = A.result; if (!R || !R.reward) { box.innerHTML = ''; return; }
+    var g = R.reward, g2 = A.gear;
+    var cardsHtml = (g.cards || []).map(function (c) {
+      return '<span class="rr-card">' + (c.emblem || '🎴') + ' ' + esc(c.name) + (c.count > 1 ? ' ×' + c.count : '') + '</span>';
+    }).join('');
+    box.innerHTML = '<div class="rr-head"><span>🎁 라운딩 보상</span><span class="rr-coins">🪙 +' + g.coins + '</span></div>' +
+      '<div class="rr-line">🎴 카드 ' + cardsHtml + '</div>' +
+      '<div class="rr-line">🏆 ' + (g.trophies > 0 ? '트로피 +' + g.trophies + ' (투어 ' + E.courseLabel(g.courseKey) + ')' : '트로피는 3위 이상부터') +
+      ' · 🎁 보상 가방 +' + g.bagGain + '%' + (g.boxesReady > 0 ? ' · 가방 ' + g.boxesReady + '개 완성!' : '') + '</div>' +
+      '<div class="rr-bar-row"><span>보상 가방</span><div class="rr-track"><div class="rr-fill" style="width:' + g2.bag + '%"></div></div><span>' + g2.bag + '/100</span></div>' +
+      (g2.boxes > 0 ? '<button class="rr-boxbtn" id="rrOpenBoxBtn">🎁 보상 가방 열기 (' + g2.boxes + '개)</button>' : '');
+    var btn = $('rrOpenBoxBtn');
+    if (btn) btn.onclick = function () { Sound.click(); openRewardBoxModal(); };
   }
   function renderResultTrophy() {
     var R = A.result; if (!R) return;
@@ -7501,7 +8541,7 @@ img { -webkit-user-drag: none; }
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.3.1 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v2.0.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -7687,7 +8727,7 @@ img { -webkit-user-drag: none; }
     chip.style.display = round.players.length > 1 ? '' : 'none';
     $('rankChipList').innerHTML = rows.map(function (r, i) {
       var p = r.p;
-      return '<li class="' + (p.id === 'me' ? 'me' : '') + '"><span class="rc-no">' + (i + 1) + '</span>' +
+      return '<li class="' + (p.id === 'me' ? 'me' : '') + '"><span class="rc-no' + (i < 3 ? ' r' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
         '<span class="rc-dot" style="background:' + (p.id === 'me' ? hexOfBall(A.custom.ball) : p.color) + '"></span>' +
         '<span class="rc-name">' + esc(p.name) + (p.isAI ? ' <span class="rc-tag">AI</span>' : '') + '</span>' +
         '<span class="rc-st">' + r.total + '</span></li>';
@@ -7697,10 +8737,12 @@ img { -webkit-user-drag: none; }
     var round = A.round; if (!round) return;
     var p = myPlayer();
     var onGreen = p && round.turnId === 'me' && p.lie === 'green' && round.canShoot;
-    $('btnFlag').classList.toggle('dim', !onGreen);
-    $('btnMark').classList.toggle('dim', !onGreen);
-    $('btnFlag').classList.toggle('on', !round.flagOut);
-    $('btnFlagLabel').textContent = round.flagOut ? '뽑음' : '세움';
+    var fb = $('btnFlag');
+    if (fb) { fb.classList.toggle('dim', !onGreen); fb.classList.toggle('on', !round.flagOut); }
+    var mk = $('btnMark'); if (mk) mk.classList.toggle('dim', !onGreen);
+    $('btnFlagLabel').textContent = round.flagOut ? '깃대 뽑기' : '깃대 꽂기';
+    var ico = $('flagToggleIco'); if (ico) ico.textContent = round.flagOut ? '⛳' : '🚩';
+    var tip = $('flagTip'); if (tip) tip.textContent = round.flagOut ? '그린에선 깃대를 뽑고 퍼팅! 안 뽑고 맞으면 +2벌타' : '깃대 뽑음 ✓ · 컵인 후 다음 홀에선 자동으로 다시 꽂혀요';
   }
   function updateMinimap() {
     var round = A.round; if (!round || !round.geom) return;
@@ -7990,6 +9032,7 @@ img { -webkit-user-drag: none; }
   function bindPlay() {
     var btn = $('shotBtn');
     bindPowerGauge();
+    bindCurveChips();
     btn.addEventListener('pointerdown', shotPointerDown);
     btn.addEventListener('pointerup', shotPointerUp);
     btn.addEventListener('pointercancel', shotPointerUp);
@@ -8045,7 +9088,7 @@ img { -webkit-user-drag: none; }
      ============================================================ */
   function init() {
     buildCustomizeStatic();
-    bindLobby(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    bindLobby(); bindTours(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
     // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
     var unlockOnce = function () {
       try { Sound.unlock(); } catch (e) {}
@@ -8055,7 +9098,7 @@ img { -webkit-user-drag: none; }
     doc.addEventListener('pointerdown', unlockOnce, true);
     doc.addEventListener('touchstart', unlockOnce, true);
     $('segSunglasses').innerHTML = '<button class="seg-btn" data-sung="1">😎 착용</button><button class="seg-btn" data-sung="0">🙂 벗음</button>';
-    renderLobby();
+    renderLobby(); renderGear(); updateCurveUI();
     // 초기 해시(개발용 스크린 지정)
     var hash = String(global.location && global.location.hash || '').replace('#', '');
     if (hash === 'customize') showScreen('customize');
@@ -8073,7 +9116,12 @@ img { -webkit-user-drag: none; }
       A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { practiceHole: holeNo || 1 }));
       startRound({ mode: 'practice' });
     },
-    setCustom: function (patch) { A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch)); renderCustomize(); renderLobby(); },
+    setCustom: function (patch) {
+      A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch));
+      if (patch && patch.club) syncGearEquip('club', patch.club);
+      if (patch && patch.ball) syncGearEquip('ball', patch.ball);
+      renderCustomize(); renderLobby();
+    },
     setSettings: function (patch) { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, patch)); renderLobby(); if (A.round) applyRoundThemeFromSettings(); },
     forceCharge: function (power) {
       var round = A.round; if (!round) return;
@@ -8198,7 +9246,34 @@ img { -webkit-user-drag: none; }
     setBgm: function (season, time, weather) { if (AU && AU.setBgm) { if (weather !== undefined) A.weather = weather; return AU.setBgm(season, time, bgmOn(), weather !== undefined ? weather : A.weather); } return null; },
     setWeather: function (weather) { A.weather = weather || 'clear'; if (!AU) return null; if (AU.state && !AU.state().hasCtx) return null; return AU.setWeather ? AU.setWeather(A.weather) : null; },
     closeSheet: function (id) { closeSheet(id); },
-    openSheetById: function (id) { openSheet(id); }
+    openSheetById: function (id) { openSheet(id); },
+    // v2.0 슈퍼크루 dev hooks
+    gear: function () { return JSON.parse(JSON.stringify(A.gear)); },
+    grant: function (coins, cards) {
+      var g = Object.assign({}, A.gear, { coins: Math.max(0, (A.gear.coins || 0) + (Number(coins) || 0)) });
+      g.cards = Object.assign({}, A.gear.cards);
+      if (cards && typeof cards === 'object') Object.keys(cards).forEach(function (k) { g.cards[k] = (g.cards[k] || 0) + (Number(cards[k]) || 0); });
+      A.gear = E.saveGear(storage, g); renderGear(); renderTours();
+      return A.gear;
+    },
+    gearTab: function (t) { A.gearTab = t === 'ball' ? 'ball' : 'club'; renderGear(); return A.gearTab; },
+    equipGear: function (key) { equipGear(key); return A.custom; },
+    upgradeGear: function (key) { var r = doUpgradeGear(key); return { ok: r.ok, reason: r.reason || null, fromLv: r.fromLv, toLv: r.toLv, deltas: r.deltas || null }; },
+    openBox: function () { return openRewardBoxModal(); },
+    grantBox: function (n) { return A.dev.grant(0, null); },
+    tour: function () { return E.tourStatus(A.gear); },
+    gearBonuses: function () { return E.gearBonuses(A.gear); },
+    setCurve: function (v) { setCurveValue(v, true); return A.round ? A.round.curve : A.curve; },
+    timingInfo: function () {
+      var n = A.timing.override != null ? A.timing.override : E.timingNeedle(now());
+      var j = E.judgeTiming(n, timingSweetMul());
+      return { needle: n, override: A.timing.override, judge: j, sweetMul: timingSweetMul(), period: E.TIMING_PERIOD_MS };
+    },
+    setTimingOverride: function (n) { A.timing.override = (n == null) ? null : clamp(Number(n), 0, 1); return A.timing.override; },
+    forceJudge: function (n) { A.timing.override = n; return currentTimingJudge(); },
+    puttInfo: function () { return A.scene && A.scene.debugPutt ? A.scene.debugPutt() : null; },
+    fieldInfo: function () { return A.scene && A.scene.debugField ? A.scene.debugField() : null; },
+    boxAdd: function (n) { var g = Object.assign({}, A.gear, { boxes: (A.gear.boxes || 0) + (n || 1) }); A.gear = E.saveGear(storage, g); renderGear(); renderTours(); return A.gear.boxes; }
   };
 
   global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };

@@ -1,8 +1,8 @@
 {
   "name": "parkgame",
-  "version": "1.3.1",
+  "version": "2.0.0",
   "private": true,
-  "description": "파크게임 · 남녀노소 리얼 파크골프게임 — 캐릭터 꾸미기(남/여 × 아이·청년·중년·어르신 초상화 8종) · 공식 규칙 100%(OB +2벌타·2클럽 후방 반원·오너·원구 우선·마커·깃대·동타 백카운트) · 4인 1조 랜덤 매칭 · 대회 참가 · 전국 랭킹전 (Capacitor Android)",
+  "description": "파크게임 · 남녀노소 리얼 파크골프게임 — v2.0 슈퍼크루 에디션: 타이밍 샷 게이지·DRAW/FADE 커브·퍼팅 경사 격자·장비 래커룸(클럽4·공4 Lv.1~5)·슈퍼크루 투어/보상 가방·3D 캐릭터/필드 최대 고도화 (Capacitor Android)",
   "scripts": {
     "add:android": "cap add android",
     "sync": "cap sync android",

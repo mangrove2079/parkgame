@@ -60,6 +60,17 @@ def main():
         check(fp.exists() and 100_000 < fp.stat().st_size < 1_000_000, "www/audio/" + name + " 내장(경량 MP3)")
     check("audio/parkgame-bgm-sunny.mp3" in html and "audio/parkgame-bgm-evening.mp3" in html, "index.html MP3 BGM 상대경로 참조")
     check("MeshToonMaterial" in html and "bgmMp3Profile" in html, "v1.3 셀셰이딩 3D + 계절·날씨·시간대 MP3 BGM 코드")
+    # v2.0 슈퍼크루 에디션 — 타이밍 샷·커브·퍼팅 그리드·장비·투어·3D 고도화
+    check("v2.0.0" in html and pkg["version"] == "2.0.0", "v2.0.0 버전 표기")
+    check("id=\"timingBar\"" in html and "id=\"timingNeedle\"" in html and "judgeTiming" in html, "v2.0 타이밍 샷 게이지(왕복 바늘·판정)")
+    check("id=\"curveDraw\"" in html and "id=\"curveFade\"" in html and "curveLateral" in html, "v2.0 DRAW/FADE 스핀 커브")
+    check("putt-grid" in html and "setPuttingMode" in html and "id=\"btnFlag\"" in html, "v2.0 퍼팅 경사 격자 + 깃대 뽑기/꽂기 토글")
+    check("GEAR_CLUBS" in html and "GEAR_BALLS" in html and "gearBonuses" in html and "upgradeGear" in html, "v2.0 장비 컬렉션(클럽4·공4)·레벨업")
+    check("id=\"tourCarousel\"" in html and "awardRoundRewards" in html and "openRewardBox" in html, "v2.0 슈퍼크루 투어·보상 가방")
+    check("id=\"sheetUpgrade\"" in html and "id=\"sheetBox\"" in html, "v2.0 강화·보상 가방 모달")
+    check("rimLight" in html and "trailGlow" in html and "hairHi" in html and "tmaBase" not in html and "teeMat3d" in html, "v2.0 3D 캐릭터·필드 고도화")
+    check("var AMBIENCE_ENABLED = false" in html, "v1.3.1 합성 자연음 OFF 유지")
+    check("parkgame-v2.0.0" in (ROOT / "www" / "sw.js").read_text(encoding="utf-8"), "sw.js 캐시 v2.0.0")
     print(f"\n=== verify-package: {OK} PASS / {FAIL} FAIL ===")
     sys.exit(1 if FAIL else 0)
 

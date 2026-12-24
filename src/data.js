@@ -67,10 +67,47 @@
     { id: 'gold',   label: '골드',   hex: '#FFD34D' }
   ];
   var CLUBS = [
-    { id: 'classic', label: '클래식 우드', desc: '천연목(감나무) 헤드', head: '#8B5A2B', shaft: '#6B4A2F', accent: '#D4AF37', grip: '#2E2118' },
-    { id: 'emerald', label: '에메랄드',   desc: '에메랄드 도장 헤드', head: '#0B3D2E', shaft: '#2C2F33', accent: '#D4AF37', grip: '#F8F4E8' },
-    { id: 'gold',    label: '골드',       desc: '골드 메탈 헤드',     head: '#D4AF37', shaft: '#3A3D42', accent: '#FFF1B8', grip: '#2E2118' },
-    { id: 'carbon',  label: '카본',       desc: '카본 샤프트',        head: '#23282E', shaft: '#4A525C', accent: '#C9643F', grip: '#C9643F' }
+    { id: 'classic', label: '클래식 퍼시몬', desc: '천연목(감나무) 헤드', head: '#8B5A2B', shaft: '#6B4A2F', accent: '#D4AF37', grip: '#2E2118' },
+    { id: 'emerald', label: '입문 우드',     desc: '에메랄드 도장 · 가벼운 입문용', head: '#0B3D2E', shaft: '#2C2F33', accent: '#D4AF37', grip: '#F8F4E8' },
+    { id: 'gold',    label: '골드 티타늄',   desc: '골드 메탈 헤드',     head: '#D4AF37', shaft: '#3A3D42', accent: '#FFF1B8', grip: '#2E2118' },
+    { id: 'carbon',  label: '카본 투어',     desc: '카본 샤프트 투어 스펙', head: '#23282E', shaft: '#4A525C', accent: '#C9643F', grip: '#C9643F' }
+  ];
+
+  /* ---------- v2.0 슈퍼크루 에디션: 투어 · 장비 컬렉션 ---------- */
+  var TOURS = [
+    { id: 1, key: 'A', name: '투어 1', course: '초급 코스', icon: '🥉', accent: '#2E8B6A', goal: 3,
+      desc: '넓은 페어웨이 · 첫 트로피를 노려요', rewardCoins: 150 },
+    { id: 2, key: 'B', name: '투어 2', course: '중급 코스', icon: '🥈', accent: '#3A6FA8', goal: 5,
+      desc: '도그레그 · 벙커를 넘어 투어 2로', rewardCoins: 220 },
+    { id: 3, key: 'C', name: '투어 3', course: '고급 코스', icon: '🥇', accent: '#B8892A', goal: 7,
+      desc: '좁은 페어웨이 · 슈퍼크루 챔피언 도전', rewardCoins: 320 }
+  ];
+  /* 클럽 4종 · 공 4종 — 레벨 1~5 강화(코인 + 카드)로 파워/정확도/직진성/굴림이 좋아진다 */
+  var GEAR_CLUBS = [
+    { id: 'classic', key: 'club:classic', type: 'club', name: '클래식 퍼시몬', tier: 1, emblem: '🪵',
+      desc: '천연목 감나무 헤드 · 균형형', stats: { power: 58, accuracy: 64, straight: 62, roll: 60 } },
+    { id: 'emerald', key: 'club:emerald', type: 'club', name: '입문 우드', tier: 1, emblem: '🌿',
+      desc: '가볍고 정확한 입문용', stats: { power: 48, accuracy: 74, straight: 68, roll: 58 } },
+    { id: 'carbon', key: 'club:carbon', type: 'club', name: '카본 투어', tier: 2, emblem: '⚫',
+      desc: '카본 샤프트 · 직진성 특화', stats: { power: 72, accuracy: 60, straight: 76, roll: 68 } },
+    { id: 'gold', key: 'club:gold', type: 'club', name: '골드 티타늄', tier: 3, emblem: '🏆',
+      desc: '골드 메탈 헤드 · 최대 파워', stats: { power: 82, accuracy: 56, straight: 64, roll: 66 } }
+  ];
+  var GEAR_BALLS = [
+    { id: 'white', key: 'ball:white', type: 'ball', name: '화이트 솔리드', tier: 1, emblem: '⚪', hex: '#FFFFFF',
+      desc: '기본 합성수지 · 표준', stats: { power: 50, accuracy: 66, straight: 66, roll: 60 } },
+    { id: 'mint', key: 'ball:mint', type: 'ball', name: '에메랄드 우레탄', tier: 2, emblem: '🟢', hex: '#9BE8D2',
+      desc: '우레탄 커버 · 잘 굴러가요', stats: { power: 56, accuracy: 60, straight: 70, roll: 74 } },
+    { id: 'gold', key: 'ball:gold', type: 'ball', name: '골드 펄', tier: 2, emblem: '🟡', hex: '#FFD34D',
+      desc: '펄 코팅 · 파워와 균형', stats: { power: 64, accuracy: 62, straight: 60, roll: 66 } },
+    { id: 'pink', key: 'ball:pink', type: 'ball', name: '핑크 투어', tier: 2, emblem: '🌸', hex: '#FF9FB2',
+      desc: '투어용 소프트 · 정확도 특화', stats: { power: 52, accuracy: 74, straight: 64, roll: 64 } }
+  ];
+  var GEAR_STATS = [
+    { id: 'power', label: '파워', icon: '💥' },
+    { id: 'accuracy', label: '정확도', icon: '🎯' },
+    { id: 'straight', label: '직진성', icon: '📏' },
+    { id: 'roll', label: '굴림', icon: '🌀' }
   ];
   var EQUIP_SPEC = {
     club: ['길이 ≤ 86cm', '무게 ≤ 600g', '헤드 천연목(감나무)'],
@@ -294,7 +331,7 @@
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '1.2.0';
+  var VERSION = '2.0.0';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',
@@ -307,6 +344,7 @@
     PORTRAITS: PORTRAITS, GENDERS: GENDERS, AGES: AGES,
     HAT_TYPES: HAT_TYPES, HAT_COLORS: HAT_COLORS, VEST_COLORS: VEST_COLORS,
     PANTS_COLORS: PANTS_COLORS, BALL_COLORS: BALL_COLORS, CLUBS: CLUBS,
+    TOURS: TOURS, GEAR_CLUBS: GEAR_CLUBS, GEAR_BALLS: GEAR_BALLS, GEAR_STATS: GEAR_STATS,
     EQUIP_SPEC: EQUIP_SPEC, EQUIP_TIPS: EQUIP_TIPS,
     COURSES: COURSES, COURSE_ORDER: COURSE_ORDER, CLUBHOUSE: CLUBHOUSE,
     SEASONS: SEASONS, TIMES: TIMES,

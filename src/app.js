@@ -29,6 +29,10 @@
     glossaryTab: 'terms', glossaryQ: '',
     charge: { holding: false, t0: 0, power: 0, raf: 0 },
     gauge: { dragging: false, pointerId: null },
+    gear: E.loadGear(storage), gearTab: 'club',
+    curve: 0,
+    timing: { pos: 0.5, override: null, raf: 0, last: null },
+    tourIndex: 0,
     weather: 'clear',
     uiLoop: 0,
     timers: {},
@@ -177,12 +181,12 @@
     $('tabbar').classList.toggle('hidden', !showTab);
     doc.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
     if (name === 'lobby') { renderLobby(); if (A.scene) A.scene.pause(); }
-    if (name === 'customize') { initPreview(); renderCustomize(); if (A.scene) A.scene.pause(); }
+    if (name === 'customize') { initPreview(); renderCustomize(); renderGear(); if (A.scene) A.scene.pause(); }
     if (name === 'ranking') { renderRanking(); loadRanking(); if (A.scene) A.scene.pause(); }
     if (name === 'glossary') { renderGlossary(); if (A.scene) A.scene.pause(); }
-    if (name === 'play') { ensureScene(); if (A.scene) A.scene.resume(); startUiLoop(); }
+    if (name === 'play') { ensureScene(); if (A.scene) A.scene.resume(); startUiLoop(); startTimingLoop(); }
     if (name === 'result' || name === 'matching') { if (A.scene) A.scene.pause(); }
-    if (name !== 'play') stopUiLoop();
+    if (name !== 'play') { stopUiLoop(); stopTimingLoop(); }
   }
 
   /* ============================================================
@@ -218,6 +222,7 @@
     if (cs) { cs.textContent = '🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF'); cs.classList.toggle('active', !!A.settings.sfxOn); }
     if (cb) { cb.textContent = '🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF'); cb.classList.toggle('active', !!A.settings.bgmOn); }
     Sound.syncTheme(st.season, st.time);
+    renderTours();
     // 계절/시간 칩 (동적)
     var sbox = $('setSeasonChips');
     if (!sbox.dataset.built) {
@@ -245,6 +250,67 @@
     }
     doc.querySelectorAll('#setSeasonChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.season === A.settings.season); });
     doc.querySelectorAll('#setTimeChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.time === A.settings.time); });
+  }
+
+  /* ============================================================
+     v2.0 로비: 슈퍼크루 투어 캐러셀 · 보상 가방 · 4인 크루 파티 원탭
+     ============================================================ */
+  function gearCardTotal(g) {
+    var n = 0; E.gearItems().forEach(function (it) { n += (g.cards && g.cards[it.key]) || 0; }); return n;
+  }
+  function updateTourDots() {
+    var box = $('tourCarousel'), dots = $('tourDots'); if (!box || !dots) return;
+    var w = box.clientWidth || 360;
+    var cards = box.querySelectorAll('.tour-card').length || 3;
+    var idx = clamp(Math.round(box.scrollLeft / (w * 0.89 + 9)), 0, cards - 1);
+    A.tourIndex = idx;
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === idx); });
+  }
+  function renderTours() {
+    var box = $('tourCarousel'); if (!box) return;
+    var g = A.gear || E.defaultGear();
+    var lc = $('lobbyCoins'), lk = $('lobbyCards');
+    if (lc) lc.textContent = '🪙 ' + g.coins;
+    if (lk) lk.textContent = '🎴 ' + gearCardTotal(g);
+    var list = E.tourStatus(g);
+    box.innerHTML = list.map(function (t) {
+      var bagPct = Math.max(0, Math.min(100, t.bag));
+      return '<div class="tour-card" data-tour="' + t.key + '" style="--tac:' + t.accent + '">' +
+        (t.complete ? '<span class="tc-badge">완주 🏆</span>' : '') +
+        '<div class="tc-top"><div class="tc-icon">' + t.icon + '</div><div class="tc-titles">' +
+        '<div class="tc-name">' + esc(t.name) + ' <span class="tc-course">· ' + esc(t.course) + '</span></div>' +
+        '<div class="tc-desc">' + esc(t.desc) + '</div></div></div>' +
+        '<div class="tc-bars">' +
+        '<div class="tc-bar-row"><span class="lbl">🏆 트로피</span><div class="tc-track"><div class="tc-fill" style="width:' + t.pct + '%"></div></div><span class="tc-val">' + t.trophies + '/' + t.goal + '</span></div>' +
+        '<div class="tc-bar-row"><span class="lbl">🎁 보상 가방</span><div class="tc-track"><div class="tc-fill bag" style="width:' + bagPct + '%"></div></div><span class="tc-val">' + bagPct + '/100</span></div>' +
+        '</div>' +
+        (t.boxes > 0 ? '<div class="tc-actions"><button class="tc-btn box" data-box-open="1">🎁 보상 가방 열기 (' + t.boxes + '개)</button></div>' : '') +
+        '<div class="tc-actions">' +
+        '<button class="tc-btn gold" data-tour-play="' + t.key + '">🏆 ' + esc(t.name) + ' 도전</button>' +
+        '<button class="tc-btn crew" data-crew-party="' + t.key + '">👥 4인 크루 파티</button>' +
+        '</div></div>';
+    }).join('');
+    var dots = $('tourDots');
+    if (dots && !dots.dataset.built) { dots.innerHTML = '<i class="on"></i><i></i><i></i>'; dots.dataset.built = '1'; }
+    updateTourDots();
+  }
+  function bindTours() {
+    var car = $('tourCarousel'); if (!car) return;
+    car.addEventListener('scroll', function () { updateTourDots(); });
+    car.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tour-play],[data-crew-party],[data-box-open]'); if (!b) return;
+      Sound.click();
+      if (b.hasAttribute('data-box-open')) { openRewardBoxModal(); return; }
+      if (b.hasAttribute('data-crew-party')) {
+        var kc = b.dataset.crewParty;
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { course: kc, holes: 9 }));
+        startRound({ mode: 'group', courseKey: kc, holes: 9, crewParty: true });
+        return;
+      }
+      var k = b.dataset.tourPlay;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { course: k, holes: 9 }));
+      startRound({ mode: 'tournament', courseKey: k, holes: 9 });
+    });
   }
 
   function bindLobby() {
@@ -409,6 +475,7 @@
     $('hatTip').textContent = D.EQUIP_TIPS.hat;
     if (A.preview) A.preview.applyCustom(c);
     $('customPreview').setAttribute('data-key', E.portraitKeyOf(c));
+    renderGear();
   }
   function updateCustom(patch, silent) {
     A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch));
@@ -445,11 +512,12 @@
       var b = e.target.closest('[data-pantsc]'); if (!b) return; updateCustom({ pantsColor: Number(b.dataset.pantsc) }, true);
     });
     $('ballSwatches').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-ball]'); if (!b) return; updateCustom({ ball: b.dataset.ball }, true);
+      var b = e.target.closest('[data-ball]'); if (!b) return; updateCustom({ ball: b.dataset.ball }, true); syncGearEquip('ball', b.dataset.ball);
     });
     $('clubGrid').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-club]'); if (!b) return; updateCustom({ club: b.dataset.club }, true);
+      var b = e.target.closest('[data-club]'); if (!b) return; updateCustom({ club: b.dataset.club }, true); syncGearEquip('club', b.dataset.club);
     });
+    bindGear();
     $('segSunglasses').addEventListener('click', function (e) {
       var b = e.target.closest('[data-sung]'); if (!b) return; updateCustom({ sunglasses: b.dataset.sung === '1' }, true);
     });
@@ -461,6 +529,145 @@
     });
     $('inpNick').addEventListener('blur', function () { if (!$('inpNick').value.trim()) { $('inpNick').value = A.custom.nick = '파크골퍼'; updateCustom({ nick: '파크골퍼' }, true); } });
     $('btnCustomSave').onclick = function () { A.custom = E.saveCustom(storage, A.custom); toast('내 골퍼 저장 완료! ✓'); };
+  }
+
+  /* ============================================================
+     v2.0 장비 래커룸 — 클럽 4종 · 공 4종 수집 / Lv.1→Lv.5 강화
+     ============================================================ */
+  function gearPotentialText() {
+    var gb = E.gearBonuses(A.gear);
+    return '파워 +' + gb.power + '% · 정확도 +' + gb.accuracy + '% · 직진성 +' + gb.straight + '% · 굴림 +' + gb.roll + '%';
+  }
+  function gearCardHTML(item, g) {
+    var key = item.key, lv = (g.levels && g.levels[key]) || 1;
+    var st = E.gearItemAt(key, lv);
+    var equipped = item.type === 'club' ? g.equipClub === item.id : g.equipBall === item.id;
+    var cost = E.gearUpgradeCost(key, lv);
+    var cards = (g.cards && g.cards[key]) || 0;
+    var canUp = !!cost && cards >= cost.cards && g.coins >= cost.coins;
+    var bars = (D.GEAR_STATS || []).map(function (s) {
+      var v = st.stats[s.id];
+      return '<div class="gs-row"><span class="gs-lbl">' + s.icon + ' ' + s.label + '</span><span class="gs-bar"><i class="gs-fill" style="width:' + v + '%"></i></span><span class="gs-val">' + v + '</span></div>';
+    }).join('');
+    return '<div class="gear-card' + (equipped ? ' equipped' : '') + '" data-gear="' + key + '">' +
+      '<div class="gc-head"><span class="gc-emblem">' + (item.emblem || '⛳') + '</span><span class="gc-name">' + esc(item.name) + '</span><span class="gc-lv">Lv.' + lv + '</span></div>' +
+      '<div class="gc-desc">' + esc(item.desc) + '</div>' + bars +
+      '<div class="gc-actions">' +
+      '<button class="gc-btn equip' + (equipped ? ' on' : '') + '" data-gear-equip="' + key + '">' + (equipped ? '장착 중 ✓' : '장착') + '</button>' +
+      (cost ? '<button class="gc-btn up" data-gear-up="' + key + '"' + (canUp ? '' : ' disabled') + '>강화 🪙' + cost.coins + ' 🎴' + cost.cards + '</button>'
+        : '<button class="gc-btn up" disabled>MAX Lv.5</button>') +
+      '</div>' +
+      '<div class="gc-desc" style="min-height:0">🎴 카드 ' + cards + '장 보유</div></div>';
+  }
+  function renderGear() {
+    var g = A.gear; if (!g) return;
+    var w = $('gearWallet'); if (w) w.textContent = '🪙 ' + g.coins + ' · 🎴 ' + gearCardTotal(g) + '장';
+    var lc = $('lobbyCoins'); if (lc) lc.textContent = '🪙 ' + g.coins;
+    var lk = $('lobbyCards'); if (lk) lk.textContent = '🎴 ' + gearCardTotal(g);
+    doc.querySelectorAll('#gearTabs .gear-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.geartab === A.gearTab); });
+    var list = A.gearTab === 'ball' ? (D.GEAR_BALLS || []) : (D.GEAR_CLUBS || []);
+    var grid = $('gearGrid'); if (grid) grid.innerHTML = list.map(function (it) { return gearCardHTML(it, g); }).join('');
+  }
+  function syncGearEquip(type, id) {
+    var it = E.gearItemOf(E.gearKeyOf(type, id)); if (!it) return;
+    var patch = type === 'club' ? { equipClub: it.id } : { equipBall: it.id };
+    A.gear = E.saveGear(storage, Object.assign({}, A.gear, patch));
+    renderGear();
+  }
+  function equipGear(key) {
+    var it = E.gearItemOf(key); if (!it) return;
+    if (it.type === 'club') {
+      A.gear = E.saveGear(storage, Object.assign({}, A.gear, { equipClub: it.id }));
+      updateCustom({ club: it.id }, true);
+    } else {
+      A.gear = E.saveGear(storage, Object.assign({}, A.gear, { equipBall: it.id }));
+      updateCustom({ ball: it.id }, true);
+    }
+    renderGear();
+    toast(it.emblem + ' ' + it.name + ' 장착! 3D 미리보기·인게임 반영 ✓', 1300);
+  }
+  function doUpgradeGear(key) {
+    var res = E.upgradeGear(A.gear, key);
+    if (!res.ok) {
+      Sound.click();
+      if (res.reason === 'cards') toast('카드가 부족해요 · 🎴 ' + ((res.cost && res.cost.cards) || 1) + '장 필요');
+      else if (res.reason === 'coins') toast('코인이 부족해요 · 🪙 ' + (res.cost ? res.cost.coins : 0) + ' 필요');
+      else if (res.reason === 'max') toast('이미 최대 레벨(Lv.5)이에요!');
+      else toast('강화할 수 없어요');
+      return res;
+    }
+    A.gear = E.saveGear(storage, res.gear);
+    renderGear(); renderTours();
+    Sound.cheer();
+    openUpgradeModal(res);
+    return res;
+  }
+  function openUpgradeModal(res) {
+    $('upTitle').textContent = '⬆ 장비 강화 완료!';
+    var rows = (D.GEAR_STATS || []).map(function (s) {
+      var b = res.before[s.id], a = res.after[s.id], d = res.deltas[s.id];
+      return '<div class="gs-row"><span class="gs-lbl">' + s.icon + ' ' + s.label + '</span>' +
+        '<span class="gs-bar"><i class="gs-fill" data-from="' + b + '" data-to="' + a + '" style="width:' + b + '%"></i></span>' +
+        '<span class="gs-val" data-from="' + b + '" data-to="' + a + '">' + b + '</span><span class="gs-delta">+' + d + ' ▲</span></div>';
+    }).join('');
+    $('upBody').innerHTML =
+      '<div class="up-hero"><div class="up-emblem">' + (res.emblem || '⬆') + '</div><div class="up-name">' + esc(res.name) + '</div>' +
+      '<div class="up-lvrow"><span class="lv-old">Lv.' + res.fromLv + '</span><span class="arrow">»»</span><span class="lv-new">Lv.' + res.toLv + '</span></div>' +
+      '<div class="up-cost">🪙 ' + res.cost.coins + ' · 🎴 ' + res.cost.cards + '장 사용 · 남은 코인 🪙 ' + res.gear.coins + '</div></div>' +
+      '<div class="up-bars">' + rows + '</div>' +
+      '<div class="opt-list"><button class="opt-btn" id="upOkBtn"><span>✅ 확인<small>강화된 스탯이 다음 샷부터 바로 적용됩니다</small></span><span class="opt-em">닫기 ›</span></button></div>';
+    openSheet('sheetUpgrade');
+    clearTimer('upAnim');
+    A.timers.upAnim = setTimeout(function () {
+      var fills = doc.querySelectorAll('#upBody .gs-fill');
+      Array.prototype.forEach.call(fills, function (el) { el.style.width = el.dataset.to + '%'; });
+      var vals = doc.querySelectorAll('#upBody .gs-val');
+      Array.prototype.forEach.call(vals, function (el) { el.textContent = el.dataset.to; });
+    }, 90);
+    $('upOkBtn').onclick = function () { closeSheet('sheetUpgrade'); Sound.click(); };
+  }
+  function openRewardBoxModal() {
+    var res = E.openRewardBox(A.gear, Math.random);
+    if (!res.ok) { toast('열 수 있는 보상 가방이 없어요'); return null; }
+    A.gear = E.saveGear(storage, res.gear);
+    renderGear(); renderTours();
+    var body = $('boxBody'); if (!body) return res;
+    body.innerHTML = '<div class="box-stage shake" id="boxStage"><div class="box-bag">🎁</div><div class="box-tag">보상 가방을 여는 중…</div></div><div id="boxResult"></div>';
+    openSheet('sheetBox');
+    Sound.cheer();
+    clearTimer('boxReveal');
+    A.timers.boxReveal = setTimeout(function () {
+      var stage = $('boxStage'); if (!stage) return;
+      stage.classList.remove('shake'); stage.classList.add('reveal');
+      stage.innerHTML = '<div class="box-bag">🎉</div><div class="box-tag">보상 획득!</div><div class="box-coinline">🪙 +' + res.reward.coins + ' 코인</div>' +
+        '<div class="box-cards">' + res.reward.cards.map(function (c) {
+          return '<div class="box-card"><span class="bc-em">' + (c.emblem || '🎴') + '</span><b>' + esc(c.name) + '</b><span>' + (c.type === 'club' ? '클럽 카드' : '공 카드') + '</span><span class="bc-n">×' + c.count + '</span></div>';
+        }).join('') + '</div>';
+      var br = $('boxResult');
+      if (br) br.innerHTML = '<p class="pause-note" style="text-align:center">획득한 카드·코인은 <b>내 골퍼 → 장비 래커룸</b>에서 강화에 바로 쓸 수 있어요!</p>' +
+        '<div class="opt-list"><button class="opt-btn" id="boxOkBtn"><span>✅ 확인<small>남은 보상 가방 ' + A.gear.boxes + '개 · 🪙 ' + A.gear.coins + '</small></span><span class="opt-em">닫기 ›</span></button></div>';
+      var ok = $('boxOkBtn'); if (ok) ok.onclick = function () { closeSheet('sheetBox'); Sound.click(); };
+      if (A.screen === 'result') renderResultReward();
+      if (A.screen === 'lobby') renderLobby();
+    }, 800);
+    return res;
+  }
+  var gearBound = false;
+  function bindGear() {
+    if (gearBound) return; gearBound = true;
+    var tabs = $('gearTabs');
+    if (tabs) tabs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-geartab]'); if (!b) return;
+      A.gearTab = b.dataset.geartab === 'ball' ? 'ball' : 'club';
+      Sound.click(); renderGear();
+    });
+    var grid = $('gearGrid');
+    if (grid) grid.addEventListener('click', function (e) {
+      var eq = e.target.closest('[data-gear-equip]');
+      if (eq) { Sound.click(); equipGear(eq.dataset.gearEquip); return; }
+      var up = e.target.closest('[data-gear-up]');
+      if (up && !up.disabled) { doUpgradeGear(up.dataset.gearUp); return; }
+    });
   }
 
   /* ============================================================
@@ -857,9 +1064,11 @@
       busy: false, canShoot: false, charging: false, finished: false,
       flagOut: true, aim: 0, aimBase: 0, aimOff: 0, needPower: null, lie: 'tee', maxDist: 105, exp: 1.6,
       shortGame: false, shotMode: 'full', presetPower: 0,
-      theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar,
+      theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar, crewParty: !!opts.crewParty,
+      curve: 0, gear: E.gearBonuses(A.gear),
       startedAt: Date.now(), attempts: 0
     };
+    A.timing.override = null; A.timing.last = null;
     closeAllSheets();
     showScreen('play');
     ensureScene();
@@ -901,6 +1110,9 @@
     A.scene.loadHole(geom, hole.courseKey);
     applyThemeToScene();
     A.scene.setFlagOut(true);
+    round.curve = 0; A.curve = 0; A.timing.override = null;
+    updateCurveUI(); updatePuttingUI(false);
+    var tp = $('timingPop'); if (tp) tp.classList.remove('show');
     updateHoleChip(); updateMinimap(); updateRankChip(); updateFlagButtons();
     $('flagTag').classList.remove('show');
     // 티샷 순서 안내
@@ -957,6 +1169,7 @@
       A.scene.setGolferCustom(p.custom);
       A.scene.setPhase('address');
       A.scene.placeGolfer(p.x, p.z, aim);
+      updatePuttingUI(E.classifyLie(round.geom, p.x, p.z) === 'green' || E.distToCup(round.geom, p.x, p.z) <= E.SHORT_GAME_DIST_M);
       var reason = turnReason();
       if (reason === 'original') {
         refSay('originalFirst');
@@ -1015,10 +1228,16 @@
     p.lie = lie; round.lie = lie;
     var distToPin = E.distToCup(geom, p.x, p.z);
     var cfg = shotConfigFor(lie, distToPin);
+    // v2.0: 장착한 클럽·공 레벨 보너스 — 파워→최대 비거리, 정확도→PERFECT 존, 직진성→타이밍 오차, 굴림→런 비율
+    var gb = E.gearBonuses(A.gear);
+    round.gear = gb;
+    if (!cfg.shortGame) cfg = Object.assign({}, cfg, { maxDist: cfg.maxDist * gb.maxDistMul });
     round.maxDist = cfg.maxDist; round.exp = cfg.exp;
     round.shortGame = !!cfg.shortGame; round.shotMode = cfg.mode;
     round.needPower = computeNeedPower(geom, p, cfg);
     round.needPowerRaw = round.needPower;
+    updatePuttingUI(lie === 'green' || !!cfg.shortGame);
+    updateCurveUI();
     round.presetPower = 0;
     var slope = E.slopeLabel(geom, p.x, p.z);
     var slopeSign = slope === '오르막' ? 0.6 : slope === '내리막' ? 1.5 : 1;
@@ -1058,6 +1277,103 @@
     else if (lie === 'rough') { termBanner('rough'); }
     else if (round.holeIndex === 0 && p.strokes === 0) { termBanner('tee'); }
     if (p.strokes === 0 && round.holeIndex === 0) termBanner('address');
+  }
+
+  /* ---------- v2.0 타이밍 샷 · DRAW/FADE 커브 · 퍼팅 모드 UI ---------- */
+  function timingSweetMul() { return (E.gearBonuses(A.gear) || {}).sweetBandMul || 1; }
+  function currentTimingJudge() {
+    var n = (A.timing && A.timing.override != null) ? A.timing.override : E.timingNeedle(now());
+    var j = E.judgeTiming(n, timingSweetMul());
+    A.timing.last = j; A.timing.pos = n;
+    return j;
+  }
+  function startTimingLoop() {
+    stopTimingLoop();
+    if (!global.requestAnimationFrame) return;
+    A.timing.raf = global.requestAnimationFrame(timingTick);
+  }
+  function stopTimingLoop() {
+    if (A.timing.raf) { try { global.cancelAnimationFrame(A.timing.raf); } catch (e) {} A.timing.raf = 0; }
+  }
+  function timingTick() {
+    if (A.screen !== 'play') { A.timing.raf = 0; return; }
+    A.timing.raf = global.requestAnimationFrame(timingTick);
+    var round = A.round;
+    var n = E.timingNeedle(now());
+    A.timing.pos = n;
+    var needle = $('timingNeedle'); if (needle) needle.style.setProperty('--n', n.toFixed(4));
+    var reading = !!(round && round.turnId === 'me' && round.canShoot && !round.finished);
+    var bar = $('timingBar'); if (bar) bar.style.opacity = reading ? '1' : '0.6';
+    var ro = $('timingReadout');
+    if (ro) {
+      if (reading) {
+        var j = E.judgeTiming(n, timingSweetMul());
+        ro.textContent = j.label + ' · ' + j.ko + (round.curve ? ' · ' + E.curveLabel(round.curve) : '');
+      } else ro.textContent = '상대 차례… 타이밍 준비!';
+    }
+  }
+  function showTimingPop(judge, ev) {
+    var el = $('timingPop'); if (!el || !judge) return;
+    $('timingPopLabel').textContent = judge.label;
+    $('timingPopSub').textContent = judge.ko + (ev && ev.perfect && judge.grade === 'perfect' ? ' · 금색 존 적중!' : '');
+    el.className = 'timing-pop ' + judge.grade;
+    void el.offsetWidth; el.classList.add('show');
+    clearTimer('timingPop');
+    A.timers.timingPop = setTimeout(function () { el.classList.remove('show'); }, 1500);
+  }
+  function updateCurveUI() {
+    var round = A.round; var c = round ? (round.curve || 0) : 0;
+    var draw = $('curveDraw'), fade = $('curveFade'), label = $('curveLabel'), dot = $('curveMeterDot');
+    var pct = Math.round(Math.abs(c) * 100);
+    if (draw) { draw.classList.toggle('on', c < -0.04); draw.textContent = c < -0.04 ? '◀ DRAW ' + pct + '%' : '◀ DRAW'; }
+    if (fade) { fade.classList.toggle('on', c > 0.04); fade.textContent = c > 0.04 ? 'FADE ' + pct + '% ▶' : 'FADE ▶'; }
+    if (label) label.textContent = E.curveLabel(c);
+    if (dot) dot.style.left = (50 + c * 42).toFixed(1) + '%';
+  }
+  function setCurveValue(v, silent) {
+    var round = A.round;
+    var c = clamp(Number(v) || 0, -1, 1);
+    if (Math.abs(c) < 0.05) c = 0;
+    if (round) round.curve = c;
+    A.curve = c;
+    updateCurveUI();
+    if (!silent) Sound.click();
+  }
+  function updatePuttingUI(on) {
+    var hud = $('playHud'); if (hud) hud.classList.toggle('putting', !!on);
+    if (A.scene && A.scene.setPuttingMode) A.scene.setPuttingMode(!!on);
+  }
+  function bindCurveChips() {
+    var ctrl = $('curveCtrl'); if (!ctrl) return;
+    var drag = null;
+    ctrl.addEventListener('pointerdown', function (e) {
+      var chip = e.target.closest('.curve-chip'); if (!chip) return;
+      var round = A.round; if (!round || round.turnId !== 'me' || round.finished) return;
+      e.preventDefault(); e.stopPropagation();
+      var dir = chip.dataset.curveDir === 'fade' ? 1 : -1;
+      var cur = round.curve || 0;
+      var sameDir = Math.abs(cur) > 0.05 && Math.sign(cur) === dir;
+      drag = { pointerId: e.pointerId, x0: e.clientX, dir: dir, moved: false };
+      try { chip.setPointerCapture(e.pointerId); } catch (err) {}
+      // 탭: 45% → (같은 칩 한 번 더) 82% → (한 번 더) 직진 0%
+      var base = sameDir ? (Math.abs(cur) < 0.6 ? 0.82 : 0) : 0.45;
+      drag.base = base;
+      setCurveValue(dir * base, true);
+    });
+    ctrl.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      e.preventDefault();
+      var dx = (e.clientX - drag.x0) * drag.dir;   // 칩 바깥쪽으로 드래그할수록 커브가 세진다
+      if (Math.abs(dx) > 5) drag.moved = true;
+      if (drag.moved) setCurveValue(drag.dir * clamp(0.45 + dx / 70, 0.12, 1), true);
+    });
+    function end(e) {
+      if (!drag) return;
+      if (e && e.pointerId != null && drag.pointerId != null && e.pointerId !== drag.pointerId) return;
+      drag = null; updateCurveUI();
+    }
+    ctrl.addEventListener('pointerup', end);
+    ctrl.addEventListener('pointercancel', end);
   }
 
   /* ---------- 충전 & 샷 ---------- */
@@ -1103,7 +1419,7 @@
       var preset = clamp(round.presetPower, PRESET_MIN_POWER, 1);
       round.presetPower = 0;
       resetGaugePresetUi();
-      executeMyShot(preset);
+      executeMyShot(preset, currentTimingJudge());
       return;
     }
     // rAF 프레임이 늦어도 떼는 순간의 실제 경과 시간으로 파워 확정
@@ -1127,7 +1443,7 @@
     }
     round.presetPower = 0;
     resetGaugePresetUi();
-    executeMyShot(power);
+    executeMyShot(power, currentTimingJudge());
   }
 
   /* ---------- v1.1: 오른쪽 세로 파워 게이지 직접 탭·드래그 조절 ---------- */
@@ -1195,7 +1511,8 @@
       A.scene.playShot({
         id: p.id, fromX: shot.fromX, fromZ: shot.fromZ, toX: shot.toX, toZ: shot.toZ,
         apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac,
-        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame
+        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame, curve: shot.curve || 0,
+        timingGrade: shot.timingGrade || null, errorDeg: shot.errorDeg
       }).then(function () {
         setTimer('afterSwing', function () {
           if (A.round && A.round.turnId === p.id && !A.round.finished) setPhaseBadge(p.id === 'me' ? '어드레스' : '대기', p.id === 'me' ? '' : 'ph-wait');
@@ -1204,11 +1521,13 @@
       });
     }, 120);
   }
-  function computeShotResult(p, aim, ev, lie, geom) {
+  function computeShotResult(p, aim, ev, lie, geom, curve, gb) {
     var round = A.round;
     var shortGame = !!(round && round.shortGame);
+    var g2 = gb || (round && round.gear) || null;
     var traj = E.shotTrajectory(geom, {
-      fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame
+      fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame,
+      curve: curve || 0, gear: { rollBonus: g2 ? g2.rollBonus : 0 }
     });
     var eff = traj.effDist;
     // v1.2: 실제 파크골프 저탄도·런 물리 — 캐리 22% : 굴림 78%, 최고 높이 ≤1.4m(어프로치 ≤0.25m, 퍼터 ≤0.06m)
@@ -1218,17 +1537,25 @@
       flightMs: traj.flightMs, rollMs: traj.rollMs, apex: traj.apex, rollBounce: traj.rollBounce,
       carryX: traj.carryX, carryZ: traj.carryZ,
       perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
-      fromLie: lie, shortGame: shortGame, bounced: traj.bounced
+      fromLie: lie, shortGame: shortGame, bounced: traj.bounced,
+      curve: traj.curve || 0, timingGrade: ev.timingGrade || null
     };
   }
-  function executeMyShot(power) {
+  function executeMyShot(power, judge) {
     var round = A.round, p = myPlayer(), geom = round.geom;
     round.canShoot = false; round.busy = true;
     p.strokes += 1; p.teedOff = true;
     var cfg = { maxDist: round.maxDist, exp: round.exp };
-    var ev = E.evaluateShot({ power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
-    var shot = computeShotResult(p, round.aim, ev, round.lie, geom);
-    if (ev.perfect) toast(round.shortGame ? '퍼펙트! 금색 존 정확 안착 🎯' : '퍼펙트 스트라이크! 금색 존 정확命中 🎯', 1400);
+    var gb = round.gear || E.gearBonuses(A.gear);
+    if (!judge) judge = currentTimingJudge();
+    var ev = E.evaluateShot({
+      power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random,
+      grade: judge.grade, errorMul: gb.errorMul, shortGame: round.shortGame, sweetBand: gb.sweetBand
+    });
+    var shot = computeShotResult(p, round.aim, ev, round.lie, geom, round.curve || 0, gb);
+    showTimingPop(judge, ev);
+    if (ev.perfect) toast(round.shortGame ? '퍼펙트! 금색 존 정확 안착 🎯' : '퍼펙트 스트라이크! 금색 존 정확 적중 🎯', 1400);
+    else if (judge.grade === 'perfect') toast('PERFECT! 완벽 스트레이트 ✨', 1100);
     updateRankChip();
     swingSequence(p, shot, round.lie === 'green', function () { afterShotLanded(p, shot, false); });
   }
@@ -1578,13 +1905,20 @@
       var birdies = mePlayer.scores.filter(function (s, i) { return s < holeParList[i]; }).length;
       A.stats = E.recordRound(storage, { holes: round.holeCount, strokes: mePlayer.total, holesInOne: hio, birdies: birdies });
     }
+    // v2.0: 라운딩 완료/입상 보상 — 코인 + 랜덤 클럽·공 카드 + 트로피 + 보상 가방 게이지
+    var reward = null;
+    if (round.mode !== 'practice' && meRes) {
+      var rw = E.awardRoundRewards(A.gear, { mode: round.mode, rank: meRes.rank, courseKey: round.courseKey, rng: Math.random });
+      A.gear = E.saveGear(storage, rw.gear);
+      reward = rw.gain;
+    }
     A.result = {
       mode: round.mode, courseKey: round.courseKey, courseName: courseName, holes: round.holeCount,
       holeCourseKeys: cKeys, pairKeys: pairKeys,
       players: players, rankings: rankings, holeParList: holeParList,
       totalPar: round.totalPar, myTotal: mePlayer ? mePlayer.total : 0, myRank: meRes ? meRes.rank : null,
       date: new Date(), season: round.theme.season, time: round.theme.time, roomCode: round.roomCode,
-      certData: null, certCanvas: null, submitted: null
+      certData: null, certCanvas: null, submitted: null, reward: reward
     };
     // 대회 참가 → 전국 랭킹전 자동 등록
     if (round.mode === 'tournament') {
@@ -1607,6 +1941,7 @@
     $('resultSub').textContent = R.courseName + ' · ' + R.holes + '홀 · PAR ' + R.totalPar + ' · ' + fmtDate(R.date);
     renderPodium();
     renderResultTrophy();
+    renderResultReward();
     renderResultScorecard();
     // 인증서 그리기
     buildCertificate(R).then(function (out) {
@@ -1614,6 +1949,22 @@
       R.certData = out.dataUrl; R.certCanvas = out.canvas;
       $('certImg').src = out.dataUrl;
     });
+  }
+  function renderResultReward() {
+    var box = $('resultReward'); if (!box) return;
+    var R = A.result; if (!R || !R.reward) { box.innerHTML = ''; return; }
+    var g = R.reward, g2 = A.gear;
+    var cardsHtml = (g.cards || []).map(function (c) {
+      return '<span class="rr-card">' + (c.emblem || '🎴') + ' ' + esc(c.name) + (c.count > 1 ? ' ×' + c.count : '') + '</span>';
+    }).join('');
+    box.innerHTML = '<div class="rr-head"><span>🎁 라운딩 보상</span><span class="rr-coins">🪙 +' + g.coins + '</span></div>' +
+      '<div class="rr-line">🎴 카드 ' + cardsHtml + '</div>' +
+      '<div class="rr-line">🏆 ' + (g.trophies > 0 ? '트로피 +' + g.trophies + ' (투어 ' + E.courseLabel(g.courseKey) + ')' : '트로피는 3위 이상부터') +
+      ' · 🎁 보상 가방 +' + g.bagGain + '%' + (g.boxesReady > 0 ? ' · 가방 ' + g.boxesReady + '개 완성!' : '') + '</div>' +
+      '<div class="rr-bar-row"><span>보상 가방</span><div class="rr-track"><div class="rr-fill" style="width:' + g2.bag + '%"></div></div><span>' + g2.bag + '/100</span></div>' +
+      (g2.boxes > 0 ? '<button class="rr-boxbtn" id="rrOpenBoxBtn">🎁 보상 가방 열기 (' + g2.boxes + '개)</button>' : '');
+    var btn = $('rrOpenBoxBtn');
+    if (btn) btn.onclick = function () { Sound.click(); openRewardBoxModal(); };
   }
   function renderResultTrophy() {
     var R = A.result; if (!R) return;
@@ -1856,7 +2207,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.3.1 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v2.0.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -2042,7 +2393,7 @@
     chip.style.display = round.players.length > 1 ? '' : 'none';
     $('rankChipList').innerHTML = rows.map(function (r, i) {
       var p = r.p;
-      return '<li class="' + (p.id === 'me' ? 'me' : '') + '"><span class="rc-no">' + (i + 1) + '</span>' +
+      return '<li class="' + (p.id === 'me' ? 'me' : '') + '"><span class="rc-no' + (i < 3 ? ' r' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
         '<span class="rc-dot" style="background:' + (p.id === 'me' ? hexOfBall(A.custom.ball) : p.color) + '"></span>' +
         '<span class="rc-name">' + esc(p.name) + (p.isAI ? ' <span class="rc-tag">AI</span>' : '') + '</span>' +
         '<span class="rc-st">' + r.total + '</span></li>';
@@ -2052,10 +2403,12 @@
     var round = A.round; if (!round) return;
     var p = myPlayer();
     var onGreen = p && round.turnId === 'me' && p.lie === 'green' && round.canShoot;
-    $('btnFlag').classList.toggle('dim', !onGreen);
-    $('btnMark').classList.toggle('dim', !onGreen);
-    $('btnFlag').classList.toggle('on', !round.flagOut);
-    $('btnFlagLabel').textContent = round.flagOut ? '뽑음' : '세움';
+    var fb = $('btnFlag');
+    if (fb) { fb.classList.toggle('dim', !onGreen); fb.classList.toggle('on', !round.flagOut); }
+    var mk = $('btnMark'); if (mk) mk.classList.toggle('dim', !onGreen);
+    $('btnFlagLabel').textContent = round.flagOut ? '깃대 뽑기' : '깃대 꽂기';
+    var ico = $('flagToggleIco'); if (ico) ico.textContent = round.flagOut ? '⛳' : '🚩';
+    var tip = $('flagTip'); if (tip) tip.textContent = round.flagOut ? '그린에선 깃대를 뽑고 퍼팅! 안 뽑고 맞으면 +2벌타' : '깃대 뽑음 ✓ · 컵인 후 다음 홀에선 자동으로 다시 꽂혀요';
   }
   function updateMinimap() {
     var round = A.round; if (!round || !round.geom) return;
@@ -2345,6 +2698,7 @@
   function bindPlay() {
     var btn = $('shotBtn');
     bindPowerGauge();
+    bindCurveChips();
     btn.addEventListener('pointerdown', shotPointerDown);
     btn.addEventListener('pointerup', shotPointerUp);
     btn.addEventListener('pointercancel', shotPointerUp);
@@ -2400,7 +2754,7 @@
      ============================================================ */
   function init() {
     buildCustomizeStatic();
-    bindLobby(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    bindLobby(); bindTours(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
     // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
     var unlockOnce = function () {
       try { Sound.unlock(); } catch (e) {}
@@ -2410,7 +2764,7 @@
     doc.addEventListener('pointerdown', unlockOnce, true);
     doc.addEventListener('touchstart', unlockOnce, true);
     $('segSunglasses').innerHTML = '<button class="seg-btn" data-sung="1">😎 착용</button><button class="seg-btn" data-sung="0">🙂 벗음</button>';
-    renderLobby();
+    renderLobby(); renderGear(); updateCurveUI();
     // 초기 해시(개발용 스크린 지정)
     var hash = String(global.location && global.location.hash || '').replace('#', '');
     if (hash === 'customize') showScreen('customize');
@@ -2428,7 +2782,12 @@
       A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { practiceHole: holeNo || 1 }));
       startRound({ mode: 'practice' });
     },
-    setCustom: function (patch) { A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch)); renderCustomize(); renderLobby(); },
+    setCustom: function (patch) {
+      A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch));
+      if (patch && patch.club) syncGearEquip('club', patch.club);
+      if (patch && patch.ball) syncGearEquip('ball', patch.ball);
+      renderCustomize(); renderLobby();
+    },
     setSettings: function (patch) { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, patch)); renderLobby(); if (A.round) applyRoundThemeFromSettings(); },
     forceCharge: function (power) {
       var round = A.round; if (!round) return;
@@ -2553,7 +2912,34 @@
     setBgm: function (season, time, weather) { if (AU && AU.setBgm) { if (weather !== undefined) A.weather = weather; return AU.setBgm(season, time, bgmOn(), weather !== undefined ? weather : A.weather); } return null; },
     setWeather: function (weather) { A.weather = weather || 'clear'; if (!AU) return null; if (AU.state && !AU.state().hasCtx) return null; return AU.setWeather ? AU.setWeather(A.weather) : null; },
     closeSheet: function (id) { closeSheet(id); },
-    openSheetById: function (id) { openSheet(id); }
+    openSheetById: function (id) { openSheet(id); },
+    // v2.0 슈퍼크루 dev hooks
+    gear: function () { return JSON.parse(JSON.stringify(A.gear)); },
+    grant: function (coins, cards) {
+      var g = Object.assign({}, A.gear, { coins: Math.max(0, (A.gear.coins || 0) + (Number(coins) || 0)) });
+      g.cards = Object.assign({}, A.gear.cards);
+      if (cards && typeof cards === 'object') Object.keys(cards).forEach(function (k) { g.cards[k] = (g.cards[k] || 0) + (Number(cards[k]) || 0); });
+      A.gear = E.saveGear(storage, g); renderGear(); renderTours();
+      return A.gear;
+    },
+    gearTab: function (t) { A.gearTab = t === 'ball' ? 'ball' : 'club'; renderGear(); return A.gearTab; },
+    equipGear: function (key) { equipGear(key); return A.custom; },
+    upgradeGear: function (key) { var r = doUpgradeGear(key); return { ok: r.ok, reason: r.reason || null, fromLv: r.fromLv, toLv: r.toLv, deltas: r.deltas || null }; },
+    openBox: function () { return openRewardBoxModal(); },
+    grantBox: function (n) { return A.dev.grant(0, null); },
+    tour: function () { return E.tourStatus(A.gear); },
+    gearBonuses: function () { return E.gearBonuses(A.gear); },
+    setCurve: function (v) { setCurveValue(v, true); return A.round ? A.round.curve : A.curve; },
+    timingInfo: function () {
+      var n = A.timing.override != null ? A.timing.override : E.timingNeedle(now());
+      var j = E.judgeTiming(n, timingSweetMul());
+      return { needle: n, override: A.timing.override, judge: j, sweetMul: timingSweetMul(), period: E.TIMING_PERIOD_MS };
+    },
+    setTimingOverride: function (n) { A.timing.override = (n == null) ? null : clamp(Number(n), 0, 1); return A.timing.override; },
+    forceJudge: function (n) { A.timing.override = n; return currentTimingJudge(); },
+    puttInfo: function () { return A.scene && A.scene.debugPutt ? A.scene.debugPutt() : null; },
+    fieldInfo: function () { return A.scene && A.scene.debugField ? A.scene.debugField() : null; },
+    boxAdd: function (n) { var g = Object.assign({}, A.gear, { boxes: (A.gear.boxes || 0) + (n || 1) }); A.gear = E.saveGear(storage, g); renderGear(); renderTours(); return A.gear.boxes; }
   };
 
   global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };
