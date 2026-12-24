@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0B3D2E">
+<meta name="description" content="파크게임 · 남녀노소 리얼 파크골프게임 — 캐릭터 꾸미기, 공식 규칙 100%, 4인 1조 랜덤 매칭, 대회 참가, 전국 랭킹전">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>파크게임 · 남녀노소 리얼 파크골프게임</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 로비 ================= -->
+  <section class="screen active" id="scr-lobby">
+    <div class="lobby-scroll">
+      <div class="lobby-hero" id="lobbyHero">
+        <img id="lobbyHeroImg" alt="부주산 파크골프장 일러스트" draggable="false">
+        <div class="hero-shade"></div>
+        <div class="hero-top">
+          <div class="brand">
+            <div class="brand-mark">⛳</div>
+            <div>
+              <div class="brand-title">파크게임</div>
+              <div class="brand-sub">남녀노소 리얼 파크골프게임</div>
+            </div>
+          </div>
+          <button class="icon-btn glass" id="btnMuteLobby" aria-label="소리 켜기/끄기">🔊</button>
+        </div>
+        <div class="hero-caption">
+          <span class="hero-pill" id="lobbyWeatherPill">🌸 봄 · ☀️ 낮</span>
+          <span class="hero-pill">목포 부주산 A·B코스</span>
+        </div>
+      </div>
+
+      <div class="lobby-body">
+        <div class="profile-card" id="lobbyProfileCard">
+          <div class="portrait-ring sm">
+            <img id="lobbyPortrait" alt="내 캐릭터" draggable="false">
+          </div>
+          <div class="profile-meta">
+            <div class="profile-name"><span id="lobbyNick">파크주연</span><span class="tag" id="lobbyTag">여 · 청년</span></div>
+            <div class="profile-note" id="lobbyNote">오늘도 시원한 샷 한 번!</div>
+          </div>
+          <button class="pill-btn gold" id="btnGoCustomize">꾸미기 ›</button>
+        </div>
+
+        <div class="stats-strip" id="lobbyStats">
+          <div class="stat"><b id="statRounds">0</b><span>라운딩</span></div>
+          <div class="stat"><b id="statBest9">-</b><span>베스트 9홀</span></div>
+          <div class="stat"><b id="statHio">0</b><span>홀인원</span></div>
+        </div>
+
+        <div class="mode-cards">
+          <button class="mode-card mc-practice" id="btnModePractice">
+            <div class="mc-icon">🎯</div>
+            <div class="mc-text">
+              <b>연습하기</b>
+              <span>자유 1홀 반복 · 바람/계절/시간대 즉시 테스트</span>
+            </div>
+            <div class="mc-arrow">›</div>
+          </button>
+          <button class="mode-card mc-match" id="btnModeMatch">
+            <div class="mc-icon">👥</div>
+            <div class="mc-text">
+              <b>4인 1조 · 랜덤 매칭</b>
+              <span>실시간 큐 · 10초 안에 안 차면 AI 골퍼 3명 자동 투입</span>
+            </div>
+            <div class="mc-arrow">›</div>
+          </button>
+          <button class="mode-card mc-tour" id="btnModeTournament">
+            <div class="mc-icon">🏆</div>
+            <div class="mc-text">
+              <b>대회 참가</b>
+              <span>9/18홀 공식 규정 엄격 · 동타 백카운트 · 금/은/동 트로피</span>
+            </div>
+            <div class="mc-arrow">›</div>
+          </button>
+        </div>
+
+        <button class="rank-banner" id="btnOpenRanking">
+          <span class="rb-icon">🏅</span>
+          <span class="rb-text"><b>전국 랭킹전</b><small>대회 참가 기록 · TOP 30</small></span>
+          <span class="rb-arrow">›</span>
+        </button>
+
+        <div class="lobby-settings" id="lobbySettings">
+          <div class="set-row">
+            <span class="set-label">코스</span>
+            <div class="chips" id="setCourseChips">
+              <button class="chip" data-course="A">부주산 A</button>
+              <button class="chip" data-course="B">부주산 B</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">홀 수</span>
+            <div class="chips" id="setHolesChips">
+              <button class="chip" data-holes="9">9홀</button>
+              <button class="chip" data-holes="18">18홀 (A+B)</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">계절</span>
+            <div class="chips scroll" id="setSeasonChips"></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">시간대</span>
+            <div class="chips scroll" id="setTimeChips"></div>
+          </div>
+        </div>
+
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.0.0</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 내 골퍼 ================= -->
+  <section class="screen" id="scr-customize">
+    <header class="page-head">
+      <div>
+        <div class="kicker">MY GOLFER</div>
+        <h1>내 골퍼</h1>
+      </div>
+      <button class="pill-btn" id="btnCustomSave">저장됨 ✓</button>
+    </header>
+    <div class="page-scroll">
+      <div class="custom-top">
+        <div class="portrait-ring lg"><img id="customPortrait" alt="초상화" draggable="false"></div>
+        <div class="custom-preview-wrap">
+          <div class="preview-canvas" id="customPreview"></div>
+          <span class="preview-badge">3D 미리보기</span>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label class="field-label" for="inpNick">닉네임</label>
+        <input class="text-inp" id="inpNick" maxlength="12" placeholder="닉네임 (최대 12자)" autocomplete="off">
+      </div>
+
+      <div class="field-row">
+        <span class="field-label">성별</span>
+        <div class="seg" id="segGender"></div>
+      </div>
+      <div class="field-row">
+        <span class="field-label">연령</span>
+        <div class="seg four" id="segAge"></div>
+      </div>
+
+      <div class="field-row">
+        <span class="field-label">초상화 8종 <small>성별 × 연령대</small></span>
+        <div class="portrait-grid" id="portraitGrid"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>모자 <small id="hatTip" class="tip-line"></small></h3>
+        <div class="chips" id="hatTypeChips"></div>
+        <div class="swatches" id="hatColorSwatches"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>상의 · 조끼</h3>
+        <div class="swatches" id="vestSwatches"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>하의</h3>
+        <div class="swatches" id="pantsSwatches"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>선글라스 <small class="tip-line">강한 햇빛엔 필수!</small></h3>
+        <div class="seg" id="segSunglasses">
+          <button class="seg-btn" data-sung="1">😎 착용</button>
+          <button class="seg-btn" data-sung="0">🙂 벗음</button>
+        </div>
+      </div>
+
+      <div class="cust-section">
+        <h3>클럽 <small class="tip-line" id="clubTip"></small></h3>
+        <div class="card-grid two" id="clubGrid"></div>
+        <div class="spec-strip" id="clubSpec"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>공 <small class="tip-line" id="ballTip"></small></h3>
+        <div class="swatches" id="ballSwatches"></div>
+        <div class="spec-strip" id="ballSpec"></div>
+      </div>
+
+      <div class="cust-section">
+        <h3>용품 팁</h3>
+        <ul class="tip-list">
+          <li id="tipTee"></li>
+          <li id="tipGlove"></li>
+          <li id="tipHat"></li>
+        </ul>
+      </div>
+      <div class="spacer-80"></div>
+    </div>
+  </section>
+
+  <!-- ================= 전국 랭킹전 ================= -->
+  <section class="screen" id="scr-ranking">
+    <header class="page-head">
+      <div>
+        <div class="kicker">NATIONAL RANKING</div>
+        <h1>🏅 전국 랭킹전</h1>
+      </div>
+      <button class="pill-btn" id="btnRankRefresh">↻ 새로고침</button>
+    </header>
+    <div class="page-scroll">
+      <div class="rank-hero">
+        <div class="rank-hero-title">TOP 30</div>
+        <div class="rank-hero-sub" id="rankMeta">대회 참가를 완료하면 자동 등록됩니다</div>
+        <div class="rank-filter chips" id="rankFilterChips">
+          <button class="chip active" data-rf="all">전체</button>
+          <button class="chip" data-rf="9">9홀</button>
+          <button class="chip" data-rf="18">18홀</button>
+        </div>
+      </div>
+      <div class="rank-list" id="rankList"></div>
+      <div class="spacer-80"></div>
+    </div>
+  </section>
+
+  <!-- ================= 도감 ================= -->
+  <section class="screen" id="scr-glossary">
+    <header class="page-head">
+      <div>
+        <div class="kicker">RULES &amp; EQUIPMENT</div>
+        <h1>📖 용어 · 용품 · 규칙 도감</h1>
+      </div>
+    </header>
+    <div class="page-scroll">
+      <div class="glossary-search">
+        <input class="text-inp" id="glossarySearch" type="search" placeholder="용어·규칙·용품 검색 (예: OB, 마커, 백카운트)" autocomplete="off">
+      </div>
+      <div class="subtabs" id="glossaryTabs">
+        <button class="subtab active" data-gt="terms">용어 <small id="cntTerms"></small></button>
+        <button class="subtab" data-gt="rules">규칙 <small id="cntRules"></small></button>
+        <button class="subtab" data-gt="equip">용품 <small id="cntEquip"></small></button>
+      </div>
+      <div id="glossaryBody"></div>
+      <div class="spacer-80"></div>
+    </div>
+  </section>
+
+  <!-- ================= 매칭 큐 ================= -->
+  <section class="screen" id="scr-matching">
+    <header class="page-head">
+      <div>
+        <div class="kicker">RANDOM MATCHING</div>
+        <h1>👥 4인 1조 · 랜덤 매칭</h1>
+      </div>
+      <button class="icon-btn" id="btnMatchClose" aria-label="닫기">✕</button>
+    </header>
+    <div class="page-scroll match-scroll">
+      <div class="match-code-card">
+        <div class="mc-label">방 코드</div>
+        <div class="mc-code" id="matchRoomCode">PGAME-</div>
+        <div class="mc-sub" id="matchRoomSub">같은 코드를 입력하면 친구도 바로 합류!</div>
+        <button class="pill-btn gold" id="btnMatchCopy">코드 복사</button>
+      </div>
+      <div class="match-timer">
+        <div class="mt-ring" id="matchTimerRing"><span id="matchTimerNum">10</span></div>
+        <div class="mt-text">
+          <b id="matchStatusText">매칭 중…</b>
+          <span id="matchSubText">10초 안에 4명이 차지 않으면 AI 골퍼가 자동 투입돼요</span>
+        </div>
+      </div>
+      <div class="match-slots" id="matchSlots"></div>
+      <div class="match-note" id="matchNote">AI 골퍼는 <b>[AI]</b> 배지로 표시됩니다 · 실제 접속자와 AI를 정직하게 구분해요</div>
+      <div class="match-actions">
+        <button class="big-btn emerald" id="btnMatchStartAI">지금 바로 시작 (AI 자동 투입)</button>
+        <button class="big-btn ghost" id="btnMatchCancel">취소</button>
+      </div>
+      <div class="match-friend">
+        <div class="field-label">친구랑 방 코드로 같이 치기</div>
+        <div class="friend-row">
+          <input class="text-inp" id="inpFriendCode" maxlength="6" placeholder="4~6자리 방 코드" autocomplete="off">
+          <button class="pill-btn emerald" id="btnJoinFriend">입장</button>
+        </div>
+      </div>
+      <div class="spacer-24"></div>
+    </div>
+  </section>
+
+  <!-- ================= 플레이 ================= -->
+  <section class="screen" id="scr-play">
+    <div id="game3d"></div>
+    <div class="hud" id="playHud">
+      <!-- 좌상단: 미니맵 + 접이식 4인 순위 칩 -->
+      <div class="hud-tl">
+        <canvas id="hudMinimap" width="172" height="172"></canvas>
+        <div class="hole-chip" id="holeChip">1홀 · PAR 4 · 92m</div>
+        <div class="rank-chip" id="rankChip">
+          <button class="rank-chip-head" id="rankChipToggle"><span>🏆 순위</span><i id="rankChipArrow">▲</i></button>
+          <ol class="rank-chip-list" id="rankChipList"></ol>
+        </div>
+      </div>
+      <!-- 우상단: 바람 나침반 + 아이콘 -->
+      <div class="hud-tr">
+        <div class="wind-badge" id="windBadge"><span class="wind-arrow" id="windArrow">↗</span><span id="windText">1.2m/s</span><i class="wind-sep"></i><span id="slopeText">평지</span></div>
+        <div class="hud-icons">
+          <button class="icon-btn cream" id="btnPlayGlossary" aria-label="용어 도감">📖</button>
+          <button class="icon-btn cream" id="btnPlayScorecard" aria-label="스코어카드">📋</button>
+          <button class="icon-btn cream" id="btnPlayExit" aria-label="일시정지">⏸</button>
+        </div>
+      </div>
+      <!-- 상단 중앙: 스윙 단계 배지 -->
+      <div class="phase-badge" id="phaseBadge">어드레스</div>
+      <!-- 깃대 위 플로팅 거리 태그 -->
+      <div class="flag-tag" id="flagTag">49.0m ↑0.3m</div>
+      <!-- 축하 배너 -->
+      <div class="celebrate" id="celebrate"></div>
+      <!-- 심판 말풍선 -->
+      <div class="ref-bubble" id="refBubble"><span class="ref-avatar">심</span><span id="refText"></span></div>
+      <!-- 용어 배너 -->
+      <div class="term-banner" id="termBanner"><b id="termBannerTerm">어드레스</b><span id="termBannerText">공 뒤 정중앙에 클럽을 정렬한 준비 자세</span></div>
+      <!-- 좌하단 이모지 리액션 -->
+      <div class="emoji-line" id="emojiLine"></div>
+      <!-- 우측 초슬림 파워 게이지 -->
+      <div class="power-gauge" id="powerGauge">
+        <div class="pg-track">
+          <div class="pg-gold" id="pgGold"></div>
+          <div class="pg-fill" id="pgFill"></div>
+          <div class="pg-knob" id="pgKnob"></div>
+        </div>
+        <div class="pg-label" id="pgLabel">0%</div>
+      </div>
+      <!-- 우하단 원형 샷 버튼 -->
+      <button class="shot-btn" id="shotBtn" aria-label="샷 버튼: 꾹 눌러 충전, 떼면 스윙">
+        <span class="sb-ring"></span>
+        <span class="sb-main" id="shotBtnMain">샷</span>
+        <span class="sb-sub" id="shotBtnSub">꾹 눌러 충전</span>
+      </button>
+      <!-- 좌하단 보조 버튼 -->
+      <div class="hud-bl">
+        <button class="mini-round" id="btnRelief" aria-label="구제">🛟<small>구제</small></button>
+        <button class="mini-round" id="btnFlag" aria-label="깃대 뽑기">⛳<small id="btnFlagLabel">깃대</small></button>
+        <button class="mini-round" id="btnMark" aria-label="마커">🔘<small>마커</small></button>
+      </div>
+      <div class="flash" id="flash"></div>
+    </div>
+
+    <!-- 오버레이: 스코어카드 -->
+    <div class="sheet" id="sheetScorecard">
+      <div class="sheet-card wide">
+        <div class="sheet-head"><b>📋 스코어카드</b><button class="icon-btn" data-close-sheet="sheetScorecard">✕</button></div>
+        <div class="sheet-body" id="scorecardBody"></div>
+      </div>
+    </div>
+    <!-- 오버레이: OB / 구제 -->
+    <div class="sheet" id="sheetOb">
+      <div class="sheet-card">
+        <div class="sheet-head"><b id="obTitle">OB! +2벌타</b><button class="icon-btn" data-close-sheet="sheetOb">✕</button></div>
+        <div class="sheet-body" id="obBody"></div>
+      </div>
+    </div>
+    <div class="sheet" id="sheetRelief">
+      <div class="sheet-card">
+        <div class="sheet-head"><b>🛟 구제 선택</b><button class="icon-btn" data-close-sheet="sheetRelief">✕</button></div>
+        <div class="sheet-body" id="reliefBody"></div>
+      </div>
+    </div>
+    <!-- 오버레이: 일시정지 -->
+    <div class="sheet" id="sheetPause">
+      <div class="sheet-card">
+        <div class="sheet-head"><b>⏸ 잠시 멈춤</b><button class="icon-btn" data-close-sheet="sheetPause">✕</button></div>
+        <div class="sheet-body" id="pauseBody"></div>
+      </div>
+    </div>
+    <!-- 오버레이: 홀 완료 -->
+    <div class="sheet" id="sheetHole">
+      <div class="sheet-card">
+        <div class="sheet-head"><b id="holeSheetTitle">홀 완료!</b></div>
+        <div class="sheet-body" id="holeSheetBody"></div>
+      </div>
+    </div>
+    <!-- 오버레이: 용어 빠른 도감 -->
+    <div class="sheet" id="sheetQuickGlossary">
+      <div class="sheet-card wide">
+        <div class="sheet-head"><b>📖 용어 · 규칙 빠른 도감</b><button class="icon-btn" data-close-sheet="sheetQuickGlossary">✕</button></div>
+        <div class="sheet-body" id="quickGlossaryBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <section class="screen" id="scr-result">
+    <div class="page-scroll result-scroll">
+      <div class="result-head">
+        <div class="kicker" id="resultKicker">ROUND COMPLETE</div>
+        <h1 id="resultTitle">라운딩 완료!</h1>
+        <div class="result-sub" id="resultSub">부주산 A코스 · 9홀</div>
+      </div>
+      <div class="podium" id="resultPodium"></div>
+      <div class="trophy-note" id="resultTrophyNote"></div>
+      <div class="cert-wrap">
+        <img id="certImg" alt="라운딩 인증샷" draggable="false">
+        <button class="pill-btn ghost small cert-save-btn" id="btnCertSaveImg">이미지 저장</button>
+      </div>
+      <div class="result-sheet-wrap">
+        <h3>최종 스코어카드</h3>
+        <div id="resultScorecard" class="scorecard-mini"></div>
+      </div>
+      <div class="result-actions">
+        <button class="big-btn gold" id="btnResultShare">📤 공유하기</button>
+        <button class="big-btn emerald" id="btnResultAgain">🔁 다시 치기</button>
+        <button class="big-btn ghost" id="btnResultLobby">🏠 로비로</button>
+      </div>
+      <div class="spacer-40"></div>
+    </div>
+  </section>
+
+  <!-- 공통 하단 탭바 -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="lobby"><span>🏠</span><small>로비</small></button>
+    <button class="tab" data-tab="customize"><span>🧍</span><small>내 골퍼</small></button>
+    <button class="tab" data-tab="ranking"><span>🏅</span><small>랭킹</small></button>
+    <button class="tab" data-tab="glossary"><span>📖</span><small>도감</small></button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+</div>
+<script>/*__THREE__*/</script>
+<script>/*__ASSETS__*/</script>
+<script>/*__DATA__*/</script>
+<script>/*__ENGINE__*/</script>
+<script>/*__SCENE__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

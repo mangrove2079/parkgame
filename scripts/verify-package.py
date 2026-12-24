@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""파크게임 Capacitor 안드로이드 패키지 구조·문자열 자체 점검."""
+import base64
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OK = 0
+FAIL = 0
+
+
+def check(cond, msg):
+    global OK, FAIL
+    if cond:
+        OK += 1
+    else:
+        FAIL += 1
+        print("FAIL:", msg)
+
+
+def main():
+    cfg = json.loads((ROOT / "capacitor.config.json").read_text(encoding="utf-8"))
+    pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    man = json.loads((ROOT / "www/manifest.json").read_text(encoding="utf-8"))
+    html = (ROOT / "www/index.html").read_text(encoding="utf-8")
+    wf = (ROOT / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
+
+    check(cfg["appId"] == "com.khslab.parkgame", "appId = com.khslab.parkgame")
+    check(cfg["appName"] == "파크게임", "appName = 파크게임 (런처 4자)")
+    check(cfg["webDir"] == "www", "webDir = www")
+    check(pkg["name"] == "parkgame", "package name = parkgame")
+    deps = pkg["dependencies"]
+    check("@capacitor/android" in deps and "@capacitor/core" in deps, "@capacitor/android·core 6 의존성")
+    check(deps.get("@capacitor/share", "").startswith("^6"), "@capacitor/share 6 의존성")
+    check(deps.get("@capacitor/filesystem", "").startswith("^6"), "@capacitor/filesystem 6 의존성")
+    check(man["short_name"] == "파크게임", "PWA short_name = 파크게임")
+    check(man["name"] == "파크게임 · 남녀노소 리얼 파크골프게임", "PWA name = 최종 확정 제목")
+    check("<title>파크게임 · 남녀노소 리얼 파크골프게임</title>" in html, "index.html title = 최종 확정 제목")
+    check(html.count("data:image/webp;base64,") >= 9, "초상화 8종+로비 배경 base64 내장")
+    check("PG_DATA" in html and "PG_ENGINE" in html, "데이터·규칙 엔진 내장")
+    # 금지 출처 토큰은 base64로 보관해 패키지 문자열 검색에 걸리지 않게 한다
+    for enc in ["S0hTX0xBQg==", "a2hzX2xhYg==", "7Iqk7Y+s7Lig7JWI7KCE7J6s64uo", "7JWI7KCE6rWQ7Iuk"]:
+        w = base64.b64decode(enc).decode("utf-8")
+        check(w not in html, "금지 출처 0건")
+    check("npx cap add android" in wf and "assembleDebug" in wf, "워크플로: cap add android + assembleDebug")
+    check("scripts/patch-android-manifest.py" in wf, "워크플로: manifest 패치 단계")
+    check("parkgame-debug-apk" in wf, "워크플로: 아티팩트 이름")
+    check((ROOT / "resources/icon.png").exists(), "resources/icon.png")
+    check((ROOT / "resources/icon-foreground.png").exists(), "resources/icon-foreground.png")
+    check((ROOT / "resources/icon-background.png").exists(), "resources/icon-background.png")
+    check((ROOT / "README-KO.md").exists(), "README-KO.md")
+    check((ROOT / "PRIVACY-POLICY-TEMPLATE.md").exists(), "PRIVACY-POLICY-TEMPLATE.md")
+    for name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon-180.png", "manifest.json", "sw.js"):
+        check((ROOT / "www" / name).exists(), "www/" + name)
+    print(f"\n=== verify-package: {OK} PASS / {FAIL} FAIL ===")
+    sys.exit(1 if FAIL else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,2244 @@
+/* ============================================================
+   파크게임 · 리얼 파크골프 — 앱 컨트롤러 (app.js)
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var D = global.PG_DATA, E = global.PG_ENGINE, SC = global.PGScene, AS = global.PG_ASSETS || {};
+  var doc = global.document;
+  var $ = function (id) { return doc.getElementById(id); };
+  var storage = (function () { try { return global.localStorage; } catch (e) { return null; } })();
+
+  var CHARGE_MS = 950;          // 꾹 누르면 0→100% 충전 시간
+  var MIN_POWER = 0.08;         // 너무 짧게 떼면 취소
+  var SINK_R = 0.72;            // 홀컵 컵인 반경(m)
+  var AIM_LIMIT = 58 * Math.PI / 180;
+  var REF_MS = 3400, TERM_MS = 3000, EMOJI_MS = 2600, CELE_MS = 1500;
+
+  var A = {
+    screen: 'lobby',
+    custom: E.loadCustom(storage),
+    settings: E.loadSettings(storage),
+    stats: E.loadStats(storage),
+    scene: null, preview: null,
+    round: null, result: null, matching: null,
+    rank: { rows: [], source: 'local', filter: 'all', loaded: false, busy: false },
+    glossaryTab: 'terms', glossaryQ: '',
+    charge: { holding: false, t0: 0, power: 0, raf: 0 },
+    uiLoop: 0,
+    timers: {},
+    dev: {}
+  };
+
+  /* ---------- 유틸 ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function clamp01(v) { return clamp(v, 0, 1); }
+  function now() { return (global.performance && global.performance.now) ? global.performance.now() : Date.now(); }
+  function setTimer(key, fn, ms) { clearTimeout(A.timers[key]); A.timers[key] = setTimeout(fn, ms); }
+  function clearTimer(key) { clearTimeout(A.timers[key]); A.timers[key] = 0; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtDate(d) {
+    d = d || new Date();
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function ageLabel(age) { for (var i = 0; i < D.AGES.length; i++) if (D.AGES[i].id === age) return D.AGES[i].label; return age; }
+  function genderLabel(g) { return g === 'f' ? '여' : '남'; }
+  function tagOf(gender, age) { return genderLabel(gender) + ' · ' + ageLabel(age); }
+  function portraitFor(key) {
+    return (AS.portraits && (AS.portraits[key] || AS.portraits.f_youth)) || '';
+  }
+  function hexOfBall(ballId) {
+    for (var i = 0; i < D.BALL_COLORS.length; i++) if (D.BALL_COLORS[i].id === ballId) return D.BALL_COLORS[i].hex;
+    return '#FFFFFF';
+  }
+  function findBy(arr, key, val) { for (var i = 0; i < arr.length; i++) if (arr[i][key] === val) return arr[i]; return null; }
+  function toast(msg, ms) {
+    var t = $('toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    setTimer('toast', function () { t.classList.remove('show'); }, ms || 2200);
+  }
+  function openSheet(id) { var n = $(id); if (n) n.classList.add('open'); }
+  function closeSheet(id) { var n = $(id); if (n) n.classList.remove('open'); }
+  function closeAllSheets() { doc.querySelectorAll('.sheet.open').forEach(function (n) { n.classList.remove('open'); }); }
+
+  /* ---------- 사운드 (Web Audio API) ---------- */
+  var Sound = {
+    ctx: null,
+    ensure: function () {
+      if (A.settings.mute) return null;
+      try {
+        if (!this.ctx) {
+          var AC = global.AudioContext || global.webkitAudioContext;
+          if (!AC) return null;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return this.ctx;
+      } catch (e) { return null; }
+    },
+    tone: function (freq, dur, type, gain, delay, slideTo) {
+      var ctx = this.ensure(); if (!ctx) return;
+      try {
+        var t0 = ctx.currentTime + (delay || 0);
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, t0);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+      } catch (e) {}
+    },
+    noise: function (dur, gain, filterFreq, delay) {
+      var ctx = this.ensure(); if (!ctx) return;
+      try {
+        var t0 = ctx.currentTime + (delay || 0);
+        var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var data = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+        var src = ctx.createBufferSource(); src.buffer = buf;
+        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq || 2400;
+        var g = ctx.createGain(); g.gain.value = gain || 0.25;
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start(t0);
+      } catch (e) {}
+    },
+    click: function () { this.tone(720, 0.06, 'sine', 0.06); },
+    hit: function (power) {
+      var p = clamp01(power || 0.6);
+      this.noise(0.09, 0.32 * (0.6 + p * 0.5), 2600 + p * 2200);
+      this.tone(180 - p * 40, 0.14, 'triangle', 0.26, 0, 70);
+      this.tone(980, 0.04, 'square', 0.05);
+    },
+    putt: function () { this.noise(0.05, 0.16, 1500); this.tone(520, 0.08, 'sine', 0.1, 0, 380); },
+    penalty: function () { this.tone(196, 0.2, 'sawtooth', 0.1, 0, 150); this.tone(147, 0.24, 'sawtooth', 0.09, 0.12, 110); },
+    holeOut: function (key) {
+      var self = this;
+      if (key === 'holeinone' || key === 'eagle') {
+        [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { self.tone(f, 0.22, 'triangle', 0.13, i * 0.09); });
+        self.noise(0.5, 0.1, 5000, 0.5);
+      } else if (key === 'birdie') {
+        [523, 659, 784, 1047].forEach(function (f, i) { self.tone(f, 0.2, 'triangle', 0.12, i * 0.1); });
+      } else if (key === 'par') {
+        [523, 659, 784].forEach(function (f, i) { self.tone(f, 0.18, 'sine', 0.1, i * 0.09); });
+      } else {
+        [392, 330].forEach(function (f, i) { self.tone(f, 0.2, 'sine', 0.09, i * 0.12); });
+      }
+    },
+    match: function () { var self = this; [659, 784, 988].forEach(function (f, i) { self.tone(f, 0.16, 'triangle', 0.1, i * 0.09); }); },
+    cheer: function () { this.noise(0.35, 0.08, 4200); }
+  };
+
+  /* ---------- Supabase REST (새 SQL 없이 기존 테이블 사용) ---------- */
+  function sbHeaders(extra) {
+    var h = { apikey: D.SUPABASE.key, Accept: 'application/json' };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function sbReq(path, opts) {
+    opts = opts || {};
+    if (typeof fetch !== 'function') return Promise.reject(new Error('no-fetch'));
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, opts.timeout || 4500) : 0;
+    var headers = sbHeaders(opts.headers);
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.prefer) headers.Prefer = opts.prefer;
+    return fetch(D.SUPABASE.url + '/rest/v1/' + path, {
+      method: opts.method || 'GET', headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      clearTimeout(timer);
+      return res.text().then(function (txt) {
+        var data = null; if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+        if (!res.ok) { var err = new Error((data && (data.message || data.error)) || ('HTTP ' + res.status)); err.status = res.status; err.code = data && data.code; throw err; }
+        return data;
+      });
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  /* ============================================================
+     화면 전환 & 탭바
+     ============================================================ */
+  function showScreen(name) {
+    doc.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'scr-' + name); });
+    A.screen = name;
+    var showTab = ['lobby', 'customize', 'ranking', 'glossary'].indexOf(name) >= 0;
+    $('tabbar').classList.toggle('hidden', !showTab);
+    doc.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
+    if (name === 'lobby') { renderLobby(); if (A.scene) A.scene.pause(); }
+    if (name === 'customize') { initPreview(); renderCustomize(); if (A.scene) A.scene.pause(); }
+    if (name === 'ranking') { renderRanking(); loadRanking(); if (A.scene) A.scene.pause(); }
+    if (name === 'glossary') { renderGlossary(); if (A.scene) A.scene.pause(); }
+    if (name === 'play') { ensureScene(); if (A.scene) A.scene.resume(); startUiLoop(); }
+    if (name === 'result' || name === 'matching') { if (A.scene) A.scene.pause(); }
+    if (name !== 'play') stopUiLoop();
+  }
+
+  /* ============================================================
+     로비
+     ============================================================ */
+  function lobbyTheme() {
+    var st = E.seasonTimeOf(A.settings, new Date());
+    return st;
+  }
+  function renderLobby() {
+    var c = A.custom, st = lobbyTheme();
+    var seasonMeta = findBy(D.SEASONS, 'id', st.season) || D.SEASONS[0];
+    var timeMeta = findBy(D.TIMES, 'id', st.time) || D.TIMES[1];
+    var hero = $('lobbyHero');
+    hero.dataset.season = st.season; hero.dataset.time = st.time;
+    $('lobbyWeatherPill').textContent = seasonMeta.icon + ' ' + seasonMeta.label + ' · ' + timeMeta.icon + ' ' + timeMeta.label + (st.autoSeason || st.autoTime ? ' (자동)' : '');
+    $('lobbyPortrait').src = portraitFor(E.portraitKeyOf(c));
+    $('lobbyNick').textContent = c.nick;
+    $('lobbyTag').textContent = genderLabel(c.gender) + ' · ' + ageLabel(c.age);
+    $('statRounds').textContent = A.stats.rounds || 0;
+    $('statBest9').textContent = A.stats.best9 == null ? '-' : A.stats.best9;
+    $('statHio').textContent = A.stats.holesInOne || 0;
+    $('btnMuteLobby').textContent = A.settings.mute ? '🔇' : '🔊';
+    // 설정 칩
+    doc.querySelectorAll('#setCourseChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.course === A.settings.course); });
+    doc.querySelectorAll('#setHolesChips .chip').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.holes) === A.settings.holes); });
+    // 계절/시간 칩 (동적)
+    var sbox = $('setSeasonChips');
+    if (!sbox.dataset.built) {
+      sbox.innerHTML = '<button class="chip" data-season="auto">자동</button>' + D.SEASONS.map(function (s) {
+        return '<button class="chip" data-season="' + s.id + '">' + s.icon + ' ' + s.label + '</button>';
+      }).join('');
+      sbox.dataset.built = '1';
+      sbox.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-season]'); if (!b) return;
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { season: b.dataset.season }));
+        Sound.click(); renderLobby();
+      });
+    }
+    var tbox = $('setTimeChips');
+    if (!tbox.dataset.built) {
+      tbox.innerHTML = '<button class="chip" data-time="auto">자동</button>' + D.TIMES.map(function (t) {
+        return '<button class="chip" data-time="' + t.id + '">' + t.icon + ' ' + t.label + '</button>';
+      }).join('');
+      tbox.dataset.built = '1';
+      tbox.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-time]'); if (!b) return;
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { time: b.dataset.time }));
+        Sound.click(); renderLobby();
+      });
+    }
+    doc.querySelectorAll('#setSeasonChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.season === A.settings.season); });
+    doc.querySelectorAll('#setTimeChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.time === A.settings.time); });
+  }
+
+  function bindLobby() {
+    $('lobbyHeroImg').src = AS.hero || '';
+    $('btnMuteLobby').onclick = function () {
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { mute: !A.settings.mute }));
+      renderLobby(); toast(A.settings.mute ? '소리를 껐어요 🔇' : '소리를 켰어요 🔊');
+    };
+    $('btnGoCustomize').onclick = function () { Sound.click(); showScreen('customize'); };
+    $('lobbyProfileCard').addEventListener('click', function (e) { if (e.target.closest('button')) return; showScreen('customize'); });
+    $('setCourseChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-course]'); if (!b) return;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { course: b.dataset.course }));
+      Sound.click(); renderLobby();
+    });
+    $('setHolesChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-holes]'); if (!b) return;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { holes: Number(b.dataset.holes) }));
+      Sound.click(); renderLobby();
+    });
+    $('btnModePractice').onclick = function () { Sound.click(); openPracticeSheet(); };
+    $('btnModeMatch').onclick = function () { Sound.click(); startMatching('random'); };
+    $('btnModeTournament').onclick = function () { Sound.click(); openTournamentSheet(); };
+    $('btnOpenRanking').onclick = function () { Sound.click(); showScreen('ranking'); };
+    doc.querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { Sound.click(); showScreen(t.dataset.tab); }; });
+  }
+
+  /* ---------- 모드 선택 시트(연습 / 대회) ---------- */
+  function openPracticeSheet() {
+    // 간단한 시트 재사용: sheetPause 대신 동적 시트 사용
+    showModeSheet('연습하기', 'practice');
+  }
+  function openTournamentSheet() {
+    showModeSheet('대회 참가', 'tournament');
+  }
+  var modeSheetEl = null;
+  function ensureModeSheet() {
+    if (modeSheetEl) return modeSheetEl;
+    modeSheetEl = doc.createElement('div');
+    modeSheetEl.className = 'sheet'; modeSheetEl.id = 'sheetMode';
+    modeSheetEl.innerHTML = '<div class="sheet-card"><div class="sheet-head"><b id="modeSheetTitle"></b><button class="icon-btn" id="modeSheetClose">✕</button></div><div class="sheet-body" id="modeSheetBody"></div></div>';
+    $('app').appendChild(modeSheetEl);
+    $('modeSheetClose').onclick = function () { modeSheetEl.classList.remove('open'); };
+    return modeSheetEl;
+  }
+  function showModeSheet(title, kind) {
+    var el = ensureModeSheet();
+    $('modeSheetTitle').textContent = (kind === 'practice' ? '🎯 ' : '🏆 ') + title;
+    var s = A.settings;
+    var body = $('modeSheetBody');
+    var head = '';
+    if (kind === 'practice') {
+      head = '<p class="sheet-sub">자유 1홀 반복 · 바람/계절/시간대를 즉시 바꿔 시험해요. (경기 기록·랭킹에는 반영되지 않아요)</p>' +
+        '<div class="field-label" style="margin-top:6px">연습할 홀</div><div class="chips" id="prHoleChips" style="margin-top:6px">' +
+        D.COURSES[s.course].holes.map(function (h, i) {
+          var st = findBy(D.SEASONS, 'id', lobbyTheme().season) || D.SEASONS[0];
+          return '<button class="chip' + (s.practiceHole === i + 1 ? ' active' : '') + '" data-phole="' + (i + 1) + '">' + (i + 1) + '홀 · 파' + h[1] + ' · ' + h[0] + 'm</button>';
+        }).join('') + '</div>' +
+        '<div class="opt-list" style="margin-top:12px">' +
+        '<button class="opt-btn" id="prSoloBtn"><span>🎯 자유 1홀 연습 시작<small>' + D.COURSES[s.course].name + ' · 선택한 홀 반복</small></span><span class="opt-em">시작 ›</span></button>' +
+        '<button class="opt-btn" id="prSolo9Btn"><span>🧍 혼자 연습 (9홀)<small>' + D.COURSES[s.course].name + ' · 9홀 한 바퀴</small></span><span class="opt-em">시작 ›</span></button>' +
+        '<button class="opt-btn" id="prGroupBtn"><span>👥 4인 1조 AI 라운딩 (9홀)<small>나 + AI 골퍼 3명 · 공식 타순/원구 우선 그대로</small></span><span class="opt-em">시작 ›</span></button>' +
+        '</div>';
+    } else {
+      head = '<p class="sheet-sub">9/18홀 공식 규정 엄격 적용 · 동타 시 백카운트 · 최종 금/은/동 트로피 시상 &amp; 인증샷 PNG · 전국 랭킹전 자동 등록!</p>' +
+        '<div class="ob-pen" style="background:#FBF2D9;border-color:#E7D7AA;color:#7A5E17">🏆 ' + esc(D.VENUE.name) + ' · ' + s.course + '코스 · ' + (s.holes === 18 ? 'A+B 18홀 (PAR 66)' : '9홀 (PAR 33)') + '</div>' +
+        '<div class="opt-list">' +
+        '<button class="opt-btn" id="tourStartBtn"><span>🏆 대회 참가 시작<small>나 + AI 골퍼 3명 · 4인 1조 대회</small></span><span class="opt-em">입장 ›</span></button>' +
+        '<button class="opt-btn" id="tourRankBtn"><span>🏅 전국 랭킹전 TOP 30<small>대회 참가 기록 순위표 보기</small></span><span class="opt-em">열기 ›</span></button>' +
+        '</div>' +
+        '<p class="pause-note">※ 대회 규정 제9조②: 동타는 백카운트(마지막 홀부터 6·3·1홀)로 순위를 정합니다.</p>';
+    }
+    body.innerHTML = head;
+    if (kind === 'practice') {
+      body.querySelectorAll('[data-phole]').forEach(function (b) {
+        b.onclick = function () {
+          A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { practiceHole: Number(b.dataset.phole) }));
+          Sound.click(); showModeSheet('연습하기', 'practice');
+        };
+      });
+      $('prSoloBtn').onclick = function () { modeSheetEl.classList.remove('open'); startRound({ mode: 'practice' }); };
+      $('prSolo9Btn').onclick = function () { modeSheetEl.classList.remove('open'); startRound({ mode: 'solo', holes: 9 }); };
+      $('prGroupBtn').onclick = function () { modeSheetEl.classList.remove('open'); startRound({ mode: 'group', holes: 9 }); };
+    } else {
+      $('tourStartBtn').onclick = function () { modeSheetEl.classList.remove('open'); startRound({ mode: 'tournament' }); };
+      $('tourRankBtn').onclick = function () { modeSheetEl.classList.remove('open'); showScreen('ranking'); };
+    }
+    el.classList.add('open');
+  }
+
+  /* ============================================================
+     내 골퍼 (커스터마이즈)
+     ============================================================ */
+  function initPreview() {
+    if (A.preview) { A.preview.applyCustom(A.custom); return; }
+    if (!SC || !SC.createPreview) return;
+    A.preview = SC.createPreview($('customPreview'), { custom: A.custom });
+    if (!A.preview) $('customPreview').innerHTML = '<div style="display:grid;place-items:center;height:100%;font-size:44px">🧍</div>';
+  }
+  function buildCustomizeStatic() {
+    // 성별/연령 seg
+    $('segGender').innerHTML = D.GENDERS.map(function (g) { return '<button class="seg-btn" data-gender="' + g.id + '">' + g.icon + ' ' + g.label + '</button>'; }).join('');
+    $('segAge').innerHTML = D.AGES.map(function (a) { return '<button class="seg-btn" data-age="' + a.id + '">' + a.icon + ' ' + a.label + '</button>'; }).join('');
+    $('portraitGrid').innerHTML = D.PORTRAITS.map(function (p) {
+      return '<button class="portrait-cell" data-pkey="' + p.key + '"><img src="' + portraitFor(p.key) + '" alt="' + p.label + '" draggable="false"><span>' + p.label + '</span></button>';
+    }).join('');
+    $('hatTypeChips').innerHTML = D.HAT_TYPES.map(function (h) { return '<button class="chip" data-hat="' + h.id + '">' + h.icon + ' ' + h.label + '</button>'; }).join('');
+    $('hatColorSwatches').innerHTML = D.HAT_COLORS.map(function (c, i) {
+      return '<div class="swatch-wrap"><button class="swatch" data-hatc="' + i + '" style="background:' + c.hex + '" aria-label="' + c.label + '"></button><span class="swatch-label">' + c.label + '</span></div>';
+    }).join('');
+    $('vestSwatches').innerHTML = D.VEST_COLORS.map(function (c, i) {
+      return '<div class="swatch-wrap"><button class="swatch" data-vestc="' + i + '" style="background:' + c.hex + '" aria-label="' + c.label + '"></button><span class="swatch-label">' + c.label + '</span></div>';
+    }).join('');
+    $('pantsSwatches').innerHTML = D.PANTS_COLORS.map(function (c, i) {
+      return '<div class="swatch-wrap"><button class="swatch" data-pantsc="' + i + '" style="background:' + c.hex + '" aria-label="' + c.label + '"></button><span class="swatch-label">' + c.label + '</span></div>';
+    }).join('');
+    $('ballSwatches').innerHTML = D.BALL_COLORS.map(function (c, i) {
+      var border = c.id === 'white' ? 'border:2px solid #ddd;' : '';
+      return '<div class="swatch-wrap"><button class="swatch" data-ball="' + c.id + '" data-ballidx="' + i + '" style="background:' + c.hex + ';' + border + '" aria-label="' + c.label + '"></button><span class="swatch-label">' + c.label + '</span></div>';
+    }).join('');
+    $('clubGrid').innerHTML = D.CLUBS.map(function (cl) {
+      return '<button class="club-card" data-club="' + cl.id + '"><div class="cc-swatch"><i style="background:' + cl.head + '"></i><i style="background:' + cl.shaft + '"></i><i style="background:' + cl.accent + '"></i><i style="background:' + cl.grip + '"></i></div><b>' + cl.label + '</b><span>' + cl.desc + '</span></button>';
+    }).join('');
+    $('clubSpec').innerHTML = D.EQUIP_SPEC.club.map(function (s) { return '<span class="spec-chip">' + s + '</span>'; }).join('');
+    $('ballSpec').innerHTML = D.EQUIP_SPEC.ball.map(function (s) { return '<span class="spec-chip">' + s + '</span>'; }).join('');
+    $('clubTip').textContent = D.EQUIP_TIPS.club;
+    $('ballTip').textContent = D.EQUIP_TIPS.ball;
+    $('tipTee').textContent = '📍 ' + D.EQUIP_TIPS.tee;
+    $('tipGlove').textContent = '🧤 ' + D.EQUIP_TIPS.glove;
+    $('tipHat').textContent = '🧢 ' + D.EQUIP_TIPS.hat;
+  }
+  function renderCustomize() {
+    var c = A.custom;
+    $('inpNick').value = c.nick;
+    $('customPortrait').src = portraitFor(E.portraitKeyOf(c));
+    doc.querySelectorAll('#segGender .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.gender === c.gender); });
+    doc.querySelectorAll('#segAge .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.age === c.age); });
+    doc.querySelectorAll('#portraitGrid .portrait-cell').forEach(function (b) { b.classList.toggle('active', b.dataset.pkey === E.portraitKeyOf(c)); });
+    doc.querySelectorAll('#hatTypeChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.hat === c.hat); });
+    doc.querySelectorAll('[data-hatc]').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.hatc) === c.hatColor); });
+    doc.querySelectorAll('[data-vestc]').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.vestc) === c.vestColor); });
+    doc.querySelectorAll('[data-pantsc]').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.pantsc) === c.pantsColor); });
+    doc.querySelectorAll('#ballSwatches .swatch').forEach(function (b) { b.classList.toggle('active', b.dataset.ball === c.ball); });
+    doc.querySelectorAll('#clubGrid .club-card').forEach(function (b) { b.classList.toggle('active', b.dataset.club === c.club); });
+    doc.querySelectorAll('#segSunglasses .seg-btn').forEach(function (b) { b.classList.toggle('active', (b.dataset.sung === '1') === !!c.sunglasses); });
+    $('hatTip').textContent = D.EQUIP_TIPS.hat;
+    if (A.preview) A.preview.applyCustom(c);
+    $('customPreview').setAttribute('data-key', E.portraitKeyOf(c));
+  }
+  function updateCustom(patch, silent) {
+    A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch));
+    renderCustomize();
+    if (!silent) toast('저장됨 ✓', 900);
+    Sound.click();
+  }
+  function bindCustomize() {
+    $('segGender').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-gender]'); if (!b) return;
+      updateCustom({ gender: b.dataset.gender }, true);
+    });
+    $('segAge').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-age]'); if (!b) return;
+      updateCustom({ age: b.dataset.age }, true);
+    });
+    $('portraitGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pkey]'); if (!b) return;
+      var parts = b.dataset.pkey.split('_');
+      updateCustom({ gender: parts[0], age: parts[1] }, true);
+    });
+    $('hatTypeChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-hat]'); if (!b) return; updateCustom({ hat: b.dataset.hat }, true);
+    });
+    $('hatColorSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-hatc]'); if (!b) return; updateCustom({ hatColor: Number(b.dataset.hatc) }, true);
+    });
+    $('vestSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-vestc]'); if (!b) return; updateCustom({ vestColor: Number(b.dataset.vestc) }, true);
+    });
+    $('pantsSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pantsc]'); if (!b) return; updateCustom({ pantsColor: Number(b.dataset.pantsc) }, true);
+    });
+    $('ballSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ball]'); if (!b) return; updateCustom({ ball: b.dataset.ball }, true);
+    });
+    $('clubGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-club]'); if (!b) return; updateCustom({ club: b.dataset.club }, true);
+    });
+    $('segSunglasses').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sung]'); if (!b) return; updateCustom({ sunglasses: b.dataset.sung === '1' }, true);
+    });
+    $('inpNick').addEventListener('input', function () {
+      var v = $('inpNick').value.trim().slice(0, 12) || '파크골퍼';
+      A.custom = E.saveCustom(storage, Object.assign({}, A.custom, { nick: v }));
+      $('customPortrait').src = portraitFor(E.portraitKeyOf(A.custom));
+      if (A.preview) A.preview.applyCustom(A.custom);
+    });
+    $('inpNick').addEventListener('blur', function () { if (!$('inpNick').value.trim()) { $('inpNick').value = A.custom.nick = '파크골퍼'; updateCustom({ nick: '파크골퍼' }, true); } });
+    $('btnCustomSave').onclick = function () { A.custom = E.saveCustom(storage, A.custom); toast('내 골퍼 저장 완료! ✓'); };
+  }
+
+  /* ============================================================
+     용어 · 규칙 · 용품 도감
+     ============================================================ */
+  function renderGlossary() {
+    $('cntTerms').textContent = D.TERMS.length;
+    $('cntRules').textContent = D.RULES.length;
+    $('cntEquip').textContent = D.EQUIPMENT.length;
+    doc.querySelectorAll('#glossaryTabs .subtab').forEach(function (b) { b.classList.toggle('active', b.dataset.gt === A.glossaryTab); });
+    var q = (A.glossaryQ || '').trim().toLowerCase();
+    function hit() { return Array.prototype.slice.call(arguments).join(' ').toLowerCase().indexOf(q) >= 0; }
+    var html = '';
+    if (A.glossaryTab === 'terms') {
+      var list = D.TERMS.filter(function (t) { return !q || hit(t.term, t.en, t.cat, t.def, t.rule); });
+      html = list.map(function (t) {
+        return '<div class="gloss-card"><div class="gloss-head"><b>' + esc(t.term) + '</b><span class="en">' + esc(t.en) + '</span><span class="cat">' + esc(t.cat) + '</span></div>' +
+          '<div class="gloss-def">' + esc(t.def) + '</div><div class="gloss-rule">' + esc(t.rule) + '</div></div>';
+      }).join('');
+      if (!list.length) html = '<div class="gloss-empty">검색 결과가 없어요.</div>';
+    } else if (A.glossaryTab === 'rules') {
+      var rl = D.RULES.filter(function (r) { return !q || hit(r.title, r.term, r.text, r.ref); });
+      html = rl.map(function (r) {
+        return '<div class="gloss-card"><div class="gloss-head"><b>' + esc(r.title) + '</b><span class="cat">' + esc(r.term) + '</span></div>' +
+          '<div class="gloss-def">' + esc(r.text) + '</div><div class="gloss-rule">' + esc(r.ref) + '</div></div>';
+      }).join('');
+      if (!rl.length) html = '<div class="gloss-empty">검색 결과가 없어요.</div>';
+    } else {
+      var el2 = D.EQUIPMENT.filter(function (e) { return !q || hit(e.name, e.chips.join(' '), e.facts.join(' '), e.ref); });
+      html = el2.map(function (e) {
+        return '<div class="gloss-card equip-card"><div class="gloss-head"><b>' + e.icon + ' ' + esc(e.name) + '</b><span class="cat">' + esc(e.ref) + '</span></div>' +
+          '<div class="gloss-specs">' + e.chips.map(function (c) { return '<span class="spec-chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
+          '<ul class="gloss-facts">' + e.facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
+      }).join('');
+      if (!el2.length) html = '<div class="gloss-empty">검색 결과가 없어요.</div>';
+    }
+    $('glossaryBody').innerHTML = html;
+  }
+  function bindGlossary() {
+    $('glossarySearch').addEventListener('input', function () { A.glossaryQ = $('glossarySearch').value; renderGlossary(); });
+    $('glossaryTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-gt]'); if (!b) return;
+      A.glossaryTab = b.dataset.gt; Sound.click(); renderGlossary();
+    });
+  }
+  function renderQuickGlossary() {
+    var html = '<div class="gloss-card"><div class="gloss-head"><b>📏 용품 공인 규격</b><span class="cat">검정규정 2026.07.14</span></div><div class="gloss-specs">' +
+      D.EQUIP_SPEC.club.concat(D.EQUIP_SPEC.ball).map(function (s) { return '<span class="spec-chip">' + esc(s) + '</span>'; }).join('') + '</div>' +
+      '<ul class="gloss-facts">' + D.EQUIPMENT[0].facts.concat(D.EQUIPMENT[1].facts).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
+    html += D.RULES.map(function (r) {
+      return '<div class="gloss-card"><div class="gloss-head"><b>' + esc(r.title) + '</b><span class="cat">' + esc(r.ref) + '</span></div><div class="gloss-def">' + esc(r.text) + '</div></div>';
+    }).join('');
+    $('quickGlossaryBody').innerHTML = html;
+  }
+
+  /* ============================================================
+     전국 랭킹전 (Supabase tournament_scores · room_code PGMRK1)
+     ============================================================ */
+  function localRankRows() {
+    try { var v = JSON.parse(storage.getItem('pgame_ranking_local_v1') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function saveLocalRankRow(row) {
+    var list = localRankRows().slice();
+    list.unshift(row);
+    list = E.sortRankingRows(list).slice(0, 40);
+    try { storage.setItem('pgame_ranking_local_v1', JSON.stringify(list)); } catch (e) {}
+  }
+  function normalizeServerRankRow(r) {
+    var meta = (r && r.holes_json && typeof r.holes_json === 'object') ? r.holes_json : {};
+    return {
+      player_name: r.player_name || '', group_name: r.group_name || '', total_strokes: Number(r.total_strokes) || 0,
+      holes_done: Number(r.holes_done) || 9, course_name: meta.courseName || r.course_name || '', updated_at: r.updated_at || '',
+      holes_json: meta
+    };
+  }
+  function ensureRankingRoom() {
+    // tournament_scores.room_code → tournament_rooms.code FK 때문에 예약 방이 먼저 있어야 함 (새 SQL 없이 ignore-duplicates)
+    return sbReq('tournament_rooms', {
+      method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+      body: { code: D.SUPABASE.rankingRoom, title: '파크게임 전국 랭킹전', course_name: '전국 랭킹', holes: 18 }
+    }).catch(function () { return null; });
+  }
+  function loadRanking() {
+    if (A.rank.busy) return;
+    A.rank.busy = true;
+    ensureRankingRoom();
+    var local = localRankRows();
+    A.rank.rows = E.mergeRanking(A.rank.rows.filter(function (r) { return r.__local; }), local);
+    A.rank.source = A.rank.source || 'local';
+    renderRanking();
+    sbReq('tournament_scores?room_code=eq.' + D.SUPABASE.rankingRoom + '&select=player_name,group_name,total_strokes,total_par,holes_done,holes_json,updated_at&order=total_strokes.asc&limit=200')
+      .then(function (rows) {
+        var server = (Array.isArray(rows) ? rows : []).map(normalizeServerRankRow).map(function (r) { r.__server = 1; return r; });
+        var merged = E.mergeRanking(server, local);
+        A.rank.rows = merged; A.rank.source = 'server'; A.rank.loaded = true; A.rank.busy = false;
+        renderRanking();
+      }).catch(function () {
+        A.rank.rows = E.mergeRanking([], local); A.rank.source = 'local'; A.rank.loaded = true; A.rank.busy = false;
+        renderRanking();
+      });
+  }
+  function renderRanking() {
+    var rows = (A.rank.rows || []).slice();
+    if (A.rank.filter !== 'all') rows = rows.filter(function (r) { return Number(r.holes_done) === Number(A.rank.filter); });
+    doc.querySelectorAll('#rankFilterChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.rf === A.rank.filter); });
+    $('rankMeta').textContent = (A.rank.source === 'server' ? '실시간 서버 기록' : '오프라인 저장본') + ' · 파크게임 대회 참가 완료 시 자동 등록 · ' + (A.rank.loaded ? rows.length + '명' : '불러오는 중…');
+    var box = $('rankList');
+    if (!rows.length) {
+      box.innerHTML = '<div class="rank-empty">아직 등록된 대회 기록이 없어요.<br>🏆 대회 참가를 완료하면 이곳에 자동으로 올라갑니다!</div>';
+      return;
+    }
+    box.innerHTML = rows.map(function (r, i) {
+      var rank = i + 1;
+      var medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+      var isMe = r.player_name === A.custom.nick;
+      return '<div class="rank-row' + (rank <= 3 ? ' top' + rank : '') + (isMe ? ' me' : '') + '">' +
+        '<div class="rank-no">' + medal + '</div>' +
+        '<div class="rank-info"><div class="rank-name">' + esc(r.player_name) + (r.group_name ? '<span class="tag">' + esc(r.group_name) + '</span>' : '') + '</div>' +
+        '<div class="rank-sub">' + esc(r.course_name || '파크게임 대회') + ' · ' + (Number(r.holes_done) || 9) + '홀' + (r.updated_at ? ' · ' + esc(String(r.updated_at).slice(5, 10).replace('-', '.')) : '') + '</div></div>' +
+        '<div class="rank-score"><b>' + r.total_strokes + '</b><small>타</small></div></div>';
+    }).join('');
+  }
+  function bindRanking() {
+    $('rankFilterChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rf]'); if (!b) return;
+      A.rank.filter = b.dataset.rf; Sound.click(); renderRanking();
+    });
+    $('btnRankRefresh').onclick = function () { Sound.click(); A.rank.busy = false; loadRanking(); toast('랭킹을 다시 불러와요'); };
+  }
+  function submitTournamentRecord(result) {
+    var me = result.players.filter(function (p) { return p.id === 'me'; })[0];
+    if (!me) return Promise.resolve({ ok: false });
+    var rowLocal = {
+      player_name: me.name, group_name: tagOf(me.gender, me.age), total_strokes: me.total, holes_done: result.holes,
+      course_name: result.courseName, updated_at: new Date().toISOString(), __local: 1
+    };
+    saveLocalRankRow(rowLocal);
+    var body = {
+      room_code: D.SUPABASE.rankingRoom, player_name: me.name, group_name: tagOf(me.gender, me.age),
+      total_strokes: me.total, total_par: result.totalPar, holes_done: result.holes,
+      holes_json: { pgame: 1, course: result.courseKey, courseName: result.courseName, scores: me.scores, season: result.season, time: result.time, at: new Date().toISOString() }
+    };
+    return ensureRankingRoom()
+      .then(function () { return sbReq('tournament_scores', { method: 'POST', body: body, prefer: 'return=representation' }); })
+      .then(function () { return { ok: true }; })
+      .catch(function () { return { ok: false }; });
+  }
+
+  /* ============================================================
+     매칭 (랜덤/친구) — Supabase PGAME* 방 + 10초 AI 폴백
+     ============================================================ */
+  function meMatchSlot() {
+    var c = A.custom;
+    return { id: 'me', name: c.nick, gender: c.gender, age: c.age, portraitKey: E.portraitKeyOf(c), isAI: false, color: hexOfBall(c.ball) };
+  }
+  function stopMatchingTimers() {
+    if (A.matching) {
+      clearInterval(A.matching.tickTimer); clearInterval(A.matching.pollTimer);
+      A.matching.tickTimer = 0; A.matching.pollTimer = 0;
+    }
+  }
+  function startMatching(mode, friendCode) {
+    stopMatchingTimers();
+    var me = meMatchSlot();
+    var code = mode === 'friend' ? String(friendCode || '').toUpperCase() : E.generateRoomCode();
+    A.matching = {
+      mode: mode, roomCode: code, joined: [me], startAt: Date.now(),
+      timerExpired: false, completed: false, online: null, aiAdded: 0, preview: false,
+      players: null, pollBusy: false, note: ''
+    };
+    showScreen('matching');
+    renderMatching();
+    if (mode === 'random') $('inpFriendCode').value = '';
+    A.matching.tickTimer = setInterval(matchingTick, 200);
+    matchingInitNetwork();
+  }
+  function matchingInitNetwork() {
+    var M = A.matching; if (!M || M.preview) return;
+    var me = M.joined[0];
+    var course = D.COURSES[A.settings.course];
+    var holes = A.settings.holes;
+    var roomTitle = M.mode === 'friend' ? '파크게임 친구방' : '파크게임 랜덤 매칭';
+    sbReq('tournament_rooms', {
+      method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+      body: { code: M.roomCode, title: roomTitle, course_name: course.name, holes: holes }
+    }).then(function () {
+      return sbReq('tournament_scores', {
+        method: 'POST', prefer: 'return=minimal',
+        body: {
+          room_code: M.roomCode, player_name: me.name, group_name: tagOf(me.gender, me.age),
+          total_strokes: 0, total_par: 0, holes_done: 0,
+          holes_json: { pgame: 1, match: 1, gender: me.gender, age: me.age, color: me.color, at: new Date().toISOString() }
+        }
+      });
+    }).then(function () {
+      if (A.matching !== M) return;
+      M.online = true; renderMatching();
+      M.pollTimer = setInterval(matchingPoll, 1500);
+      matchingPoll();
+    }).catch(function () {
+      if (A.matching !== M) return;
+      M.online = false; M.note = '오프라인 · 서버에 연결하지 못해 AI 골퍼로 진행됩니다'; renderMatching();
+    });
+  }
+  function matchingPoll() {
+    var M = A.matching; if (!M || M.preview || M.completed || M.pollBusy) return;
+    M.pollBusy = true;
+    sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(M.roomCode) + '&total_strokes=eq.0&holes_done=eq.0&select=player_name,group_name,holes_json,updated_at&limit=12')
+      .then(function (rows) {
+        M.pollBusy = false;
+        if (A.matching !== M || M.completed) return;
+        var me = M.joined[0];
+        var others = [];
+        (Array.isArray(rows) ? rows : []).forEach(function (r) {
+          if (!r || !r.player_name) return;
+          if (r.player_name === me.name && r.group_name === tagOf(me.gender, me.age)) return;
+          if (others.length >= 3) return;
+          var meta = (r.holes_json && typeof r.holes_json === 'object') ? r.holes_json : {};
+          var gender = meta.gender || (String(r.group_name || '').indexOf('여') === 0 ? 'f' : 'm');
+          var age = meta.age || (['아이', '청년', '중년', '어르신'].indexOf(String(r.group_name || '').split('·')[1]) >= 0
+            ? ({ '아이': 'child', '청년': 'youth', '중년': 'middle', '어르신': 'senior' })[String(r.group_name).split('·')[1]] : 'youth');
+          others.push({
+            id: 'u_' + r.player_name + '_' + (meta.at || ''),
+            name: r.player_name, gender: gender, age: age, portraitKey: gender + '_' + age,
+            isAI: false, color: meta.color || '#7FD4F5'
+          });
+        });
+        if (others.length) { M.joined = [me].concat(others); renderMatching(); }
+        if (M.joined.length >= 4 && !M.timerExpired) completeMatching(false);
+      }).catch(function () { M.pollBusy = false; });
+  }
+  function matchingTick() {
+    var M = A.matching; if (!M || M.completed) return;
+    var elapsed = (Date.now() - M.startAt) / 1000;
+    var remaining = Math.max(0, 10 - elapsed);
+    var ring = $('matchTimerRing'), num = $('matchTimerNum');
+    if (ring) ring.style.setProperty('--deg', Math.round(remaining / 10 * 360) + 'deg');
+    if (num) num.textContent = Math.ceil(remaining);
+    if (remaining <= 0 && !M.timerExpired) completeMatching(true);
+  }
+  function completeMatching(timerExpired) {
+    var M = A.matching; if (!M || M.completed) return;
+    M.timerExpired = !!timerExpired;
+    var fill = E.matchingFill({ joined: M.joined, timerExpired: M.timerExpired, rng: Math.random, seedSuffix: 'm' + Date.now() });
+    if (fill.needsMore) { renderMatching(); return; }
+    M.players = fill.players; M.aiAdded = fill.aiCount; M.completed = true;
+    stopMatchingTimers();
+    renderMatching();
+    Sound.match();
+    var realCount = M.joined.filter(function (p) { return !p.isAI; }).length;
+    $('matchStatusText').textContent = M.aiAdded > 0 ? '매칭 완료! AI 골퍼 ' + M.aiAdded + '명 자동 투입' : '4명이 모두 모였어요!';
+    $('matchSubText').textContent = '실제 접속자 ' + realCount + '명 · AI 골퍼 ' + M.aiAdded + '명 [AI]';
+    setTimer('matchStart', function () {
+      if (A.matching !== M) return;
+      startRound({
+        mode: M.mode === 'friend' ? 'friend' : 'random',
+        players: M.players, courseKey: A.settings.course, holes: A.settings.holes, roomCode: M.roomCode
+      });
+    }, 1500);
+  }
+  function renderMatching() {
+    var M = A.matching; if (!M) return;
+    $('matchRoomCode').textContent = M.roomCode;
+    $('matchRoomSub').textContent = M.mode === 'friend' ? '친구 방 코드 · 친구가 같은 코드를 입력하면 합류!' : '같은 코드를 입력하면 친구도 바로 합류!';
+    var slots = [];
+    var joined = M.joined || [];
+    for (var i = 0; i < 4; i++) {
+      var p = joined[i];
+      if (p) {
+        slots.push('<div class="m-slot' + (p.id === 'me' ? ' me' : '') + '"><div class="m-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
+          '<div class="m-info"><div class="m-name">' + esc(p.name) + (p.id === 'me' ? ' (나)' : '') + '</div>' +
+          '<div class="m-tag">' + tagOf(p.gender, p.age) + (p.id === 'me' ? ' · 내 캐릭터' : ' · 실제 접속자') + '</div></div></div>');
+      } else if (M.completed && M.players && M.players[i] && M.players[i].isAI) {
+        var ai = M.players[i];
+        slots.push('<div class="m-slot"><div class="m-ava"><img src="' + portraitFor(ai.portraitKey) + '" alt=""></div>' +
+          '<div class="m-info"><div class="m-name">' + esc(ai.name) + ' <span class="tag">[AI]</span></div><div class="m-tag ai">' + tagOf(ai.gender, ai.age) + ' · AI 골퍼</div></div></div>');
+      } else {
+        slots.push('<div class="m-slot empty"><div class="m-ava">?</div><div class="m-info"><div class="m-name">' + (M.completed ? '—' : '친구 찾는 중…') + '</div><div class="m-tag">' + (M.completed && i >= 4 ? '' : '입장 대기') + '</div></div></div>');
+      }
+    }
+    $('matchSlots').innerHTML = slots.join('');
+    if (M.completed) {
+      $('matchTimerNum').textContent = '✓';
+      $('matchTimerRing').style.setProperty('--deg', '360deg');
+      $('matchStatusText').textContent = M.aiAdded > 0 ? '매칭 완료! AI 골퍼 ' + M.aiAdded + '명 자동 투입' : '4명이 모두 모였어요!';
+      $('matchSubText').textContent = '실제 접속자 ' + joined.filter(function (p) { return !p.isAI; }).length + '명 · AI 골퍼 ' + M.aiAdded + '명 [AI]';
+      $('btnMatchStartAI').textContent = '곧 라운딩을 시작합니다…';
+      $('btnMatchStartAI').disabled = true;
+    } else {
+      var remaining = Math.max(0, 10 - (Date.now() - M.startAt) / 1000);
+      $('matchStatusText').textContent = M.online === false ? '오프라인 매칭 중…' : (joined.length > 1 ? joined.length + '명 입장! 친구를 더 기다리는 중…' : '매칭 중… 상대를 찾고 있어요');
+      $('matchSubText').textContent = (M.note || '10초 안에 4명이 차지 않으면 AI 골퍼가 자동 투입돼요') + ' · ' + Math.ceil(remaining) + '초';
+      $('btnMatchStartAI').textContent = '지금 바로 시작 (AI 자동 투입)';
+      $('btnMatchStartAI').disabled = false;
+    }
+    $('matchNote').innerHTML = (M.online === false ? '📴 서버에 연결하지 못했어요 · AI 골퍼로 진행됩니다<br>' : '') +
+      'AI 골퍼는 <b>[AI]</b> 배지로 표시됩니다 · 실제 접속자와 AI를 정직하게 구분해요';
+  }
+  function cancelMatching(goLobby) {
+    var M = A.matching; if (!M) return;
+    stopMatchingTimers();
+    clearTimer('matchStart');
+    // 참고: anon 키에는 DELETE 권한이 없어 방/참가 대기 행은 남습니다 (대기 행은 holes_done=0이라 랭킹/매칭 조회에서 안전하게 무시됨)
+    A.matching = null;
+    if (goLobby !== false) showScreen('lobby');
+  }
+  function bindMatching() {
+    $('btnMatchClose').onclick = function () { cancelMatching(true); };
+    $('btnMatchCancel').onclick = function () { cancelMatching(true); };
+    $('btnMatchCopy').onclick = function () {
+      var code = A.matching ? A.matching.roomCode : '';
+      var done = function () { toast('방 코드 ' + code + ' 복사 완료!'); };
+      try {
+        if (global.navigator && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, done);
+        else { var ta = doc.createElement('textarea'); ta.value = code; doc.body.appendChild(ta); ta.select(); doc.execCommand('copy'); doc.body.removeChild(ta); done(); }
+      } catch (e) { done(); }
+    };
+    $('btnMatchStartAI').onclick = function () { if (A.matching && !A.matching.completed) { Sound.click(); completeMatching(true); } };
+    $('btnJoinFriend').onclick = function () {
+      var code = ($('inpFriendCode').value || '').trim().toUpperCase();
+      if (!E.isFriendCode(code)) { toast('4~6자리 영문·숫자 방 코드를 입력해 주세요'); return; }
+      Sound.click(); startMatching('friend', code);
+    };
+    $('inpFriendCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnJoinFriend').click(); });
+  }
+
+  /* ============================================================
+     라운드 시작 / 홀 진행
+     ============================================================ */
+  function buildHoleList(courseKey, holes, practiceHole) {
+    if (practiceHole) {
+      var c = D.COURSES[courseKey];
+      var h = c.holes[practiceHole - 1];
+      return [{ courseKey: courseKey, courseName: c.name, no: practiceHole, par: h[1], len: h[0], bend: c.bends[practiceHole - 1], elev: c.elevs[practiceHole - 1] }];
+    }
+    var list = [];
+    var keys = holes === 18 ? ['A', 'B'] : [courseKey];
+    keys.forEach(function (k) {
+      var cc = D.COURSES[k];
+      cc.holes.forEach(function (h, i) {
+        list.push({ courseKey: k, courseName: cc.name, no: i + 1, par: h[1], len: h[0], bend: cc.bends[i], elev: cc.elevs[i] });
+      });
+    });
+    return list;
+  }
+  function makePlayerFromProfile(p, idx, isMe) {
+    var custom = isMe ? A.custom : E.sanitizeCustom({
+      nick: p.name, gender: p.gender, age: p.age,
+      hat: idx % 4 === 0 ? 'cap' : idx % 4 === 1 ? 'visor' : idx % 4 === 2 ? 'bucket' : 'cap',
+      hatColor: idx % D.HAT_COLORS.length, vestColor: idx % D.VEST_COLORS.length,
+      pantsColor: idx % D.PANTS_COLORS.length, sunglasses: idx % 2 === 0,
+      club: D.CLUBS[idx % D.CLUBS.length].id, ball: 'white'
+    });
+    return {
+      id: isMe ? 'me' : (p.id || ('ai_' + idx)),
+      name: p.name || custom.nick, isAI: !isMe, gender: p.gender || custom.gender, age: p.age || custom.age,
+      portraitKey: (p.gender || custom.gender) + '_' + (p.age || custom.age),
+      color: p.color || (isMe ? hexOfBall(A.custom.ball) : '#7FD4F5'),
+      skill: p.skill || 0.75, custom: custom,
+      scores: [], strokes: 0, holedOut: false, x: 0, z: 0, lie: 'tee', penalties: 0, teedOff: false
+    };
+  }
+  function startRound(opts) {
+    opts = opts || {};
+    var mode = opts.mode || 'group';
+    var courseKey = opts.courseKey || A.settings.course;
+    var holes = opts.holes || A.settings.holes;
+    var holeList;
+    if (mode === 'practice') holeList = buildHoleList(courseKey, 1, A.settings.practiceHole || 1);
+    else holeList = buildHoleList(courseKey, holes);
+    var players;
+    if (opts.players && opts.players.length) {
+      players = opts.players.map(function (p, i) { return makePlayerFromProfile(p, i, p.id === 'me'); });
+    } else if (mode === 'solo' || mode === 'practice') {
+      players = [makePlayerFromProfile({ id: 'me', name: A.custom.nick, gender: A.custom.gender, age: A.custom.age }, 0, true)];
+    } else {
+      var group = E.makeAIGroup({ name: A.custom.nick, gender: A.custom.gender, age: A.custom.age }, Math.random, 3);
+      players = group.map(function (p, i) { return makePlayerFromProfile(p, i, i === 0); });
+    }
+    // 혹시 내가 없으면 맨 앞에 추가
+    if (!players.some(function (p) { return p.id === 'me'; })) {
+      players.unshift(makePlayerFromProfile({ id: 'me', name: A.custom.nick, gender: A.custom.gender, age: A.custom.age }, 0, true));
+      players = players.slice(0, 4);
+    }
+    var theme = E.seasonTimeOf(A.settings, new Date());
+    var totalPar = holeList.reduce(function (s, h) { return s + h.par; }, 0);
+    A.round = {
+      mode: mode, courseKey: courseKey, holeCount: holeList.length, holeList: holeList,
+      players: players, holeIndex: 0, geom: null, cup: null, teeOrder: [], ownerId: null, turnId: null,
+      busy: false, canShoot: false, charging: false, finished: false,
+      flagOut: true, aim: 0, needPower: null, lie: 'tee', maxDist: 105, exp: 1.6,
+      theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar,
+      startedAt: Date.now(), attempts: 0
+    };
+    closeAllSheets();
+    showScreen('play');
+    ensureScene();
+    if (!A.scene) { toast('이 기기에서는 3D 화면을 열 수 없어요'); return; }
+    applyThemeToScene();
+    startHole(0);
+  }
+  function myPlayer() { return A.round ? A.round.players.filter(function (p) { return p.id === 'me'; })[0] : null; }
+  function playerById(id) { if (!A.round) return null; return A.round.players.filter(function (p) { return p.id === id; })[0] || null; }
+  function applyThemeToScene() {
+    if (!A.scene || !A.round) return;
+    var th = A.round.theme;
+    A.scene.setTheme(th.season, th.time);
+  }
+  var TEE_SPOTS = [{ x: 0.15, z: -0.2 }, { x: -0.75, z: -0.55 }, { x: 0.75, z: -0.55 }, { x: -0.1, z: -1.05 }];
+  function startHole(index) {
+    var round = A.round; if (!round) return;
+    round.holeIndex = index;
+    var hole = round.holeList[index];
+    var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev });
+    round.geom = geom; round.cup = geom.cup;
+    round.players.forEach(function (p, i) {
+      p.strokes = 0; p.holedOut = false; p.teedOff = false;
+      p.lie = 'tee'; p.x = TEE_SPOTS[i % 4].x; p.z = TEE_SPOTS[i % 4].z;
+    });
+    var scores = {};
+    round.players.forEach(function (p) { scores[p.id] = p.scores.slice(); });
+    round.teeOrder = E.computeTeeOrder(round.players, index, scores, Math.random);
+    round.ownerId = round.teeOrder[0];
+    round.flagOut = true; round.needPower = null; round.aim = 0;
+    round.busy = false; round.canShoot = false; round.charging = false;
+
+    A.scene.loadHole(geom, hole.courseKey);
+    applyThemeToScene();
+    A.scene.setFlagOut(true);
+    updateHoleChip(); updateMinimap(); updateRankChip(); updateFlagButtons();
+    $('flagTag').classList.remove('show');
+    // 티샷 순서 안내
+    var owner = playerById(round.ownerId);
+    var ownerName = owner.name + (owner.isAI ? ' [AI]' : '');
+    if (index === 0) {
+      termBannerText('오너', '1번 홀 티샷 순서는 순서 뽑기! ' + ownerName + ' 오너');
+    } else {
+      termBannerText('오너', '전 홀 최저 타수 ' + ownerName + ' 오너' + (hasBackCountTee() ? ' (동타 → 백카운트)' : ''));
+    }
+    setTimer('holeIntro', function () {
+      if (!A.round || A.round.holeIndex !== index) return;
+      setupTurn(round.ownerId);
+    }, 650);
+  }
+  function hasBackCountTee() {
+    var round = A.round; if (!round || round.holeIndex === 0) return false;
+    var prev = round.players.map(function (p) { return p.scores[p.scores.length - 1]; });
+    var min = Math.min.apply(null, prev);
+    return prev.filter(function (v) { return v === min; }).length > 1;
+  }
+
+  /* ---------- 턴 준비 ---------- */
+  function turnReason() {
+    var round = A.round;
+    var notHoled = round.players.filter(function (p) { return !p.holedOut; });
+    var needTee = notHoled.filter(function (p) { return p.strokes === 0; });
+    return needTee.length ? 'tee' : 'original';
+  }
+  function setupTurn(id) {
+    var round = A.round; if (!round || round.finished) return;
+    var p = playerById(id); if (!p) return;
+    round.turnId = id;
+    round.busy = false; round.canShoot = false; round.charging = false;
+    cancelChargeLoop();
+    // 공들 갱신
+    A.scene.setBalls(round.players.map(function (pl) {
+      return { id: pl.id, x: pl.x, z: pl.z, color: pl.id === 'me' ? hexOfBall(A.custom.ball) : pl.color };
+    }));
+    A.scene.setActiveBall(id);
+    // 조준 초기값 = 홀컵 방향
+    var dx = round.cup.x - p.x, dz = round.cup.z - p.z;
+    var aim = clamp(Math.atan2(dx, -dz) || 0, -AIM_LIMIT, AIM_LIMIT);
+    round.aim = aim;
+    updateTurnChip(); updateRankChip(); updateWindBadge(); updateMinimap(); updateFlagButtons();
+
+    if (p.id === 'me') {
+      A.scene.setGolferCustom(A.custom);
+      A.scene.setPhase('address');
+      A.scene.placeGolfer(p.x, p.z, aim);
+      beginPlayerTurn(p);
+    } else {
+      A.scene.setGolferCustom(p.custom);
+      A.scene.setPhase('address');
+      A.scene.placeGolfer(p.x, p.z, aim);
+      var reason = turnReason();
+      if (reason === 'original') {
+        refSay('originalFirst');
+        termBanner('originalFirst');
+      }
+      setPhaseBadge('🤖 ' + p.name + ' 차례', 'ph-wait');
+      $('shotBtn').classList.add('disabled', 'ai-turn');
+      $('shotBtnMain').textContent = '🤖';
+      $('shotBtnSub').textContent = p.name + (p.isAI ? ' [AI]' : '');
+      setTimer('aiTurn', function () {
+        if (!A.round || A.round.turnId !== p.id || A.round.finished) return;
+        aiShoot(p);
+      }, 780);
+    }
+  }
+  function shotConfigFor(lie) {
+    switch (lie) {
+      case 'green': return { lie: lie, maxDist: 15, exp: 1.25 };
+      case 'rough': return { lie: lie, maxDist: 86, exp: 1.6 };
+      case 'bunker': return { lie: lie, maxDist: 68, exp: 1.6 };
+      case 'tee': case 'fairway': return { lie: lie, maxDist: 105, exp: 1.6 };
+      default: return { lie: lie, maxDist: 100, exp: 1.6 };
+    }
+  }
+  function computeNeedPower(geom, p, cfg) {
+    var dist = E.distToCup(geom, p.x, p.z);
+    if (dist > cfg.maxDist * 0.999) return null;
+    return clamp(E.powerForDistance(dist, cfg.maxDist, cfg.exp), 0.1, 1);
+  }
+  function beginPlayerTurn(p) {
+    var round = A.round, geom = round.geom;
+    var lie = E.classifyLie(geom, p.x, p.z);
+    if (lie === 'OB') lie = 'rough';
+    p.lie = lie; round.lie = lie;
+    var cfg = shotConfigFor(lie);
+    round.maxDist = cfg.maxDist; round.exp = cfg.exp;
+    round.needPower = computeNeedPower(geom, p, cfg);
+    round.needPowerRaw = round.needPower;
+    var slope = E.slopeLabel(geom, p.x, p.z);
+    var slopeSign = slope === '오르막' ? 0.6 : slope === '내리막' ? 1.5 : 1;
+    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: round.needPower, slopeSign: slopeSign });
+    A.scene.setPhase('address');
+    A.scene.setAim(round.aim);
+    A.scene.setCharge(0);
+    A.scene.setPower(0, round.needPower);
+    round.busy = false; round.canShoot = true; round.charging = false;
+    $('shotBtn').classList.remove('disabled', 'ai-turn', 'charging');
+    $('shotBtnMain').textContent = '샷';
+    $('shotBtnSub').textContent = '꾹 눌러 충전';
+    setPhaseBadge('어드레스', '');
+    updateGauge(0);
+    updateWindBadge();
+    updateTurnChip();
+    updateFlagButtons();
+    updateMinimap();
+    if (lie === 'green') {
+      termBanner('green'); refSay('green');
+      // 그린 위 동반자 방해 → 마크 안내
+      var blocking = round.players.some(function (o) {
+        if (o.id === p.id || o.holedOut) return false;
+        var dCup = E.distToCup(geom, o.x, o.z);
+        if (dCup > geom.greenR || dCup < 0.8) return false;
+        // 내 공-컵 선분 근처인지
+        var ax = p.x, az = p.z, bx = geom.cup.x, bz = geom.cup.z;
+        var t = ((o.x - ax) * (bx - ax) + (o.z - az) * (bz - az)) / ((bx - ax) * (bx - ax) + (bz - az) * (bz - az) || 1);
+        if (t <= 0.02 || t >= 1) return false;
+        var px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
+        return Math.hypot(o.x - px, o.z - pz) < 1.6;
+      });
+      if (blocking) { setTimer('markHint', function () { if (A.round && A.round.turnId === p.id) { refSay('mark'); termBanner('marker'); } }, 1600); }
+    } else if (lie === 'bunker') { termBanner('bunker'); }
+    else if (lie === 'rough') { termBanner('rough'); }
+    else if (round.holeIndex === 0 && p.strokes === 0) { termBanner('tee'); }
+    if (p.strokes === 0 && round.holeIndex === 0) termBanner('address');
+  }
+
+  /* ---------- 충전 & 샷 ---------- */
+  function cancelChargeLoop() {
+    if (A.charge.raf) { global.cancelAnimationFrame(A.charge.raf); A.charge.raf = 0; }
+    A.charge.holding = false;
+  }
+  function chargeLoop() {
+    if (!A.charge.holding) return;
+    var round = A.round; if (!round) return;
+    var el = now() - A.charge.t0;
+    var power = clamp01(el / CHARGE_MS);
+    A.charge.power = power;
+    A.scene.setCharge(power);
+    A.scene.setPower(power, round.needPower);
+    updateGauge(power);
+    A.charge.raf = global.requestAnimationFrame(chargeLoop);
+  }
+  function shotPointerDown(e) {
+    e.preventDefault();
+    var round = A.round; if (!round || round.finished || !round.canShoot || round.busy || round.charging) return;
+    if (round.turnId !== 'me') return;
+    Sound.ensure();
+    round.charging = true; round.canShoot = false;
+    A.charge.holding = true; A.charge.t0 = now(); A.charge.power = 0;
+    $('shotBtn').classList.add('charging');
+    A.scene.setPhase('backswing');
+    setPhaseBadge('백스윙', 'ph-backswing');
+    termBanner('backswing');
+    A.charge.raf = global.requestAnimationFrame(chargeLoop);
+  }
+  function shotPointerUp(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var round = A.round;
+    if (!round || !round.charging) return;
+    round.charging = false;
+    // rAF 프레임이 늦어도 떼는 순간의 실제 경과 시간으로 파워 확정
+    var power = clamp01((now() - A.charge.t0) / CHARGE_MS);
+    cancelChargeLoop();
+    $('shotBtn').classList.remove('charging');
+    if (power < MIN_POWER) {
+      // 취소 — 스트로크 아님
+      round.canShoot = true;
+      A.scene.setPhase('address'); A.scene.setCharge(0); A.scene.setPower(0, round.needPower);
+      setPhaseBadge('어드레스', '');
+      updateGauge(0);
+      termBanner('address');
+      toast('조금 더 꾹 눌러 충전해 주세요');
+      return;
+    }
+    executeMyShot(power);
+  }
+  function swingSequence(p, shot, isPutt, then) {
+    // 임팩트 → 피니시 → 비행 → then
+    setPhaseBadge('임팩트', 'ph-impact');
+    termBanner('impact');
+    A.scene.setPhase('impact');
+    flashEffect();
+    if (isPutt) Sound.putt(); else Sound.hit(shot.power);
+    setTimer('swingImpact', function () {
+      if (!A.scene) return;
+      setPhaseBadge('피니시', 'ph-finish');
+      termBanner('finish');
+      A.scene.setPhase('finish');
+      A.scene.playShot({
+        id: p.id, fromX: shot.fromX, fromZ: shot.fromZ, toX: shot.toX, toZ: shot.toZ,
+        apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac
+      }).then(function () {
+        setTimer('afterSwing', function () {
+          if (A.round && A.round.turnId === p.id && !A.round.finished) setPhaseBadge(p.id === 'me' ? '어드레스' : '대기', p.id === 'me' ? '' : 'ph-wait');
+          then();
+        }, 260);
+      });
+    }, 120);
+  }
+  function computeShotResult(p, aim, ev, lie, geom) {
+    var errRad = ev.errorDeg * Math.PI / 180;
+    var dirA = aim + errRad;
+    var dx = Math.sin(dirA), dz = -Math.cos(dirA);
+    var rx = Math.cos(aim), rz = Math.sin(aim);
+    var we = E.windEffect(geom.wind, aim, ev.dist);
+    var slope = E.slopeLabel(geom, p.x, p.z);
+    var eff;
+    if (lie === 'green') {
+      eff = Math.max(0.45, ev.dist + we.distAdd * 0.15);
+    } else {
+      var mul = slope === '오르막' ? 0.92 : slope === '내리막' ? 1.08 : 1;
+      eff = Math.max(0.8, (ev.dist + we.distAdd) * mul);
+    }
+    var drift = we.driftX;
+    return {
+      fromX: p.x, fromZ: p.z, toX: p.x + dx * eff + rx * drift, toZ: p.z + dz * eff + rz * drift,
+      effDist: eff, carryFrac: lie === 'green' ? 0.93 : 0.8,
+      flightMs: lie === 'green' ? 360 : clamp(520 + eff * 5.5, 560, 1150),
+      rollMs: lie === 'green' ? clamp(260 + eff * 60, 300, 760) : clamp(320 + eff * 3.5, 340, 820),
+      apex: lie === 'green' ? 0.03 : clamp(0.9 + eff * 0.055, 1.1, 6.8),
+      perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
+      fromLie: lie
+    };
+  }
+  function executeMyShot(power) {
+    var round = A.round, p = myPlayer(), geom = round.geom;
+    round.canShoot = false; round.busy = true;
+    p.strokes += 1; p.teedOff = true;
+    var cfg = shotConfigFor(round.lie);
+    var ev = E.evaluateShot({ power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
+    var shot = computeShotResult(p, round.aim, ev, round.lie, geom);
+    if (ev.perfect) toast('퍼펙트 스트라이크! 금색 존 정확命中 🎯', 1400);
+    updateRankChip();
+    swingSequence(p, shot, round.lie === 'green', function () { afterShotLanded(p, shot, false); });
+  }
+
+  /* ---------- AI 샷 ---------- */
+  function aiShoot(p) {
+    var round = A.round, geom = round.geom; if (!round || round.finished) return;
+    var lie = E.classifyLie(geom, p.x, p.z); if (lie === 'OB') lie = 'rough';
+    p.lie = lie; round.lie = lie;
+    var cfg = shotConfigFor(lie);
+    var dist = E.distToCup(geom, p.x, p.z);
+    var need = clamp(E.powerForDistance(dist, cfg.maxDist, cfg.exp), 0.1, 1);
+    var skill = p.skill || 0.72;
+    var noise = (Math.random() - 0.5) * 2;
+    // 실력이 높을수록 필요 파워에 가깝게
+    var power = clamp(need + noise * (1 - skill) * 0.34 + (Math.random() < 0.25 ? noise * 0.08 : 0), 0.1, 1);
+    var aimTarget = clamp(Math.atan2(geom.cup.x - p.x, -(geom.cup.z - p.z)) || 0, -AIM_LIMIT, AIM_LIMIT);
+    round.aim = aimTarget;
+    A.scene.setAim(aimTarget);
+    A.scene.placeGolfer(p.x, p.z, aimTarget);
+    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: need, slopeSign: 1 });
+    var ev = E.evaluateShot({ power: power, needPower: need, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
+    // AI는 금색 존 아니어도 실력에 따라 오차를 줄임
+    if (!ev.perfect) ev.errorDeg = ev.errorDeg * (0.45 + (1 - skill) * 0.9) + noise * (1 - skill) * 9;
+    var shot = computeShotResult(p, aimTarget, ev, lie, geom);
+    // AI가 초록/페어웨이 밖으로 크게 벗어나지 않도록 약한 보정 (가끔 OB 가능)
+    p.strokes += 1; p.teedOff = true;
+    round.busy = true;
+    updateRankChip();
+    setPhaseBadge('백스윙', 'ph-backswing');
+    termBanner('backswing');
+    A.scene.setPhase('backswing');
+    A.scene.setCharge(Math.min(1, power));
+    A.scene.setPower(power, need);
+    updateGauge(power);
+    setTimer('aiSwing', function () {
+      if (!A.round || A.round.turnId !== p.id || A.round.finished) return;
+      swingSequence(p, shot, lie === 'green', function () { afterShotLanded(p, shot, true); });
+    }, 620);
+  }
+
+  /* ---------- 샷 착지 처리 ---------- */
+  function afterShotLanded(p, shot, isAI) {
+    var round = A.round; if (!round || round.finished) return;
+    var geom = round.geom;
+    p.x = shot.toX; p.z = shot.toZ;
+    A.scene.setBallPos(p.id, p.x, p.z);
+    updateMinimap();
+    var dCup = E.distToCup(geom, p.x, p.z);
+
+    // 1) 깃대 미제거 + 그린 퍼팅이 홀컵 근처 → 깃대 맞음 2벌타
+    if (dCup <= SINK_R && shot.fromLie === 'green' && !round.flagOut) {
+      p.strokes += E.PENALTY_STROKES; p.penalties += E.PENALTY_STROKES;
+      var ang = Math.atan2(p.x - geom.cup.x, -(p.z - geom.cup.z)) || 0;
+      p.x = geom.cup.x + Math.sin(ang) * 1.0; p.z = geom.cup.z - Math.cos(ang) * 1.0;
+      A.scene.setBallPos(p.id, p.x, p.z);
+      refSay('flagIn'); termBanner('flag');
+      Sound.penalty();
+      celebrate('깃대 맞음!', '+2벌타 · 깃대를 뽑고 퍼팅하세요');
+      if (p.id === 'me') toast('깃대를 뽑지 않고 퍼팅해 맞았어요 · +2벌타');
+      else toast(p.name + ' 깃대 맞음 +2벌타');
+      updateRankChip(); updateMinimap();
+      finishShotCommon(p);
+      return;
+    }
+    // 2) 컵인
+    if (dCup <= SINK_R) { holeOut(p, isAI); return; }
+    // 3) OB 판정
+    var lie = E.classifyLie(geom, p.x, p.z);
+    if (lie === 'OB') { handleOB(p, shot, isAI); return; }
+    p.lie = lie;
+    if (lie === 'green') {
+      if (!isAI) { refSay('green'); termBanner('green'); }
+      else if (Math.random() < 0.55) { termBanner('green'); }
+      emojiReact(p, 'nice');
+    } else if (lie === 'bunker') {
+      if (!isAI) termBanner('bunker');
+      else if (Math.random() < 0.4) termBanner('bunker');
+    } else if (lie === 'rough') {
+      if (!isAI) termBanner('rough');
+    }
+    if (!isAI && dCup < 4.5 && dCup > SINK_R) emojiReact(p, 'nice');
+    finishShotCommon(p);
+  }
+  function finishShotCommon(p) {
+    updateRankChip(); updateMinimap(); updateWindBadge();
+    setTimer('nextTurn', function () {
+      if (!A.round || A.round.finished) return;
+      advanceTurn();
+    }, p && p.id === 'me' ? 380 : 320);
+  }
+  function holeOut(p, isAI) {
+    var round = A.round, geom = round.geom;
+    p.holedOut = true; p.lie = 'hole';
+    var sc = p.strokes;
+    var name = E.holeScoreName(sc, geom.par);
+    updateRankChip(); updateMinimap();
+    var prefix = isAI ? (p.name + ' [AI] · ') : '';
+    celebrate(name.en, prefix + name.ko + ' · ' + sc + '타');
+    refSay('holeOut'); termBanner('holeOut');
+    Sound.holeOut(name.key);
+    if (sc <= geom.par - 1 || name.key === 'holeinone') emojiReact(p, 'holeout');
+    else if (isAI) emojiReact(p, 'par');
+    updateRankChip();
+    var allDone = round.players.every(function (pl) { return pl.holedOut; });
+    if (allDone) {
+      setTimer('completeHole', function () {
+        if (A.round && !A.round.finished) completeHole();
+      }, 1750);
+    } else {
+      setTimer('nextTurn', function () {
+        if (A.round && !A.round.finished) advanceTurn();
+      }, 1500);
+    }
+  }
+  function findCrossPoint(geom, fromX, fromZ, toX, toZ) {
+    // from → to 중 마지막으로 코스 안(비-OB)인 지점
+    var lastIn = { x: fromX, z: fromZ };
+    var STEPS = 64;
+    for (var i = 1; i <= STEPS; i++) {
+      var t = i / STEPS;
+      var x = fromX + (toX - fromX) * t, z = fromZ + (toZ - fromZ) * t;
+      if (E.classifyLie(geom, x, z) === 'OB') break;
+      lastIn = { x: x, z: z };
+    }
+    return lastIn;
+  }
+  function handleOB(p, shot, isAI) {
+    var round = A.round, geom = round.geom;
+    p.strokes += E.PENALTY_STROKES; p.penalties += E.PENALTY_STROKES;
+    var cross = findCrossPoint(geom, shot.fromX, shot.fromZ, shot.toX, shot.toZ);
+    var bx = shot.fromX - cross.x, bz = shot.fromZ - cross.z;
+    var bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+    var teePos = { x: TEE_SPOTS[0].x, z: TEE_SPOTS[0].z };
+    updateRankChip(); Sound.penalty();
+    celebrate('OB!', '+2벌타 · 2클럽 후방 반원 구제');
+    refSay('ob'); termBanner('ob');
+    updateMinimap();
+    if (isAI) {
+      var rel = E.reliefPosition({ cross: cross, back: { x: bx, z: bz }, option: 'center' });
+      p.x = rel.x; p.z = rel.z;
+      A.scene.setBallPos(p.id, p.x, p.z); updateMinimap(); updateRankChip();
+      finishShotCommon(p);
+      return;
+    }
+    // 내 차례 → 구제 선택 시트
+    var body = $('obBody');
+    $('obTitle').textContent = 'OB! +2벌타';
+    var opts = ['center', 'left', 'right'].map(function (opt) {
+      var rp = E.reliefPosition({ cross: cross, back: { x: bx, z: bz }, option: opt });
+      var d = E.distToCup(geom, rp.x, rp.z);
+      return { option: opt, x: rp.x, z: rp.z, d: d, label: opt === 'center' ? '중앙 후방' : opt === 'left' ? '왼쪽 후방' : '오른쪽 후방' };
+    });
+    body.innerHTML = '<div class="ob-pen">🚩 OB +2벌타 적용 · 남은 거리와 함께 구제 위치를 고르세요</div>' +
+      '<p>마지막 OB 말뚝·라인을 벗어난 <b>추정 지점</b>에서 <b>2클럽 후방 반원</b>(약 1.72m) 안에 공을 놓습니다.</p>' +
+      '<div class="opt-list">' + opts.map(function (o) {
+        return '<button class="opt-btn" data-ob="' + o.option + '" data-x="' + o.x.toFixed(2) + '" data-z="' + o.z.toFixed(2) + '"><span>2클럽 후방 반원 · ' + o.label + '<small>홀컵까지 ' + o.d.toFixed(1) + 'm</small></span><span class="opt-em">선택 ›</span></button>';
+      }).join('') +
+      '<button class="opt-btn warn" data-ob="tee"><span>OB 티에서 치기<small>티잉 그라운드 · 홀컵까지 ' + E.distToCup(geom, teePos.x, teePos.z).toFixed(1) + 'm</small></span><span class="opt-em">선택 ›</span></button></div>' +
+      '<p class="pause-note">경기규칙 제23조: OB는 2벌타. 2클럽 후방 반원 또는 OB 티에서 다음 샷을 칩니다.</p>';
+    body.querySelectorAll('[data-ob]').forEach(function (b) {
+      b.onclick = function () {
+        var opt = b.dataset.ob;
+        var nx, nz;
+        if (opt === 'tee') { nx = teePos.x; nz = teePos.z; }
+        else { nx = Number(b.dataset.x); nz = Number(b.dataset.z); }
+        closeSheet('sheetOb');
+        p.x = nx; p.z = nz;
+        A.scene.setBallPos(p.id, p.x, p.z);
+        updateMinimap(); updateRankChip();
+        if (opt === 'tee') { refSay('obTee'); toast('OB 티에서 다음 샷!'); }
+        finishShotCommon(p);
+      };
+    });
+    openSheet('sheetOb');
+  }
+  function completeHole() {
+    var round = A.round; if (!round) return;
+    round.players.forEach(function (p) { p.scores.push(p.strokes); });
+    var hole = round.holeList[round.holeIndex], geom = round.geom;
+    var last = round.holeIndex + 1 >= round.holeCount;
+    $('holeSheetTitle').textContent = hole.courseKey + '코스 ' + hole.no + '홀 완료! · PAR ' + hole.par;
+    var rows = round.players.map(function (p) {
+      var sc = p.strokes, nm = E.holeScoreName(sc, hole.par);
+      return '<div class="hole-row"><div class="hr-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
+        '<div class="hr-name">' + esc(p.name) + (p.isAI ? ' <span class="tag">[AI]</span>' : '') + ' <span class="tag">' + nm.ko + '</span></div>' +
+        '<div class="hr-score">' + sc + '타</div></div>';
+    }).join('');
+    var totalRow = '';
+    if (round.mode === 'practice') {
+      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeAgainBtn"><span>🔁 한 번 더 연습<small>같은 홀 다시 치기</small></span><span class="opt-em">시작 ›</span></button>' +
+        '<button class="opt-btn" id="holeLobbyBtn"><span>🏠 로비로<small>연습 종료</small></span><span class="opt-em">›</span></button></div>';
+    } else if (last) {
+      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>🏆 최종 결과 보기<small>스코어카드 · 순위 · 인증샷</small></span><span class="opt-em">결과 ›</span></button></div>';
+    } else {
+      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + round.holeList[round.holeIndex + 1].courseKey + '코스 ' + round.holeList[round.holeIndex + 1].no + '홀 · PAR ' + round.holeList[round.holeIndex + 1].par + ' · ' + round.holeList[round.holeIndex + 1].len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
+    }
+    $('holeSheetBody').innerHTML = rows + totalRow;
+    openSheet('sheetHole');
+    Sound.cheer();
+    var nextBtn = $('holeNextBtn');
+    if (nextBtn) nextBtn.onclick = function () {
+      closeSheet('sheetHole');
+      if (last) finishRound(); else startHole(round.holeIndex + 1);
+    };
+    var againBtn = $('holeAgainBtn');
+    if (againBtn) againBtn.onclick = function () {
+      closeSheet('sheetHole');
+      round.players.forEach(function (p) { p.scores = []; });
+      startHole(0);
+    };
+    var lobbyBtn = $('holeLobbyBtn');
+    if (lobbyBtn) lobbyBtn.onclick = function () { closeSheet('sheetHole'); A.round = null; showScreen('lobby'); };
+  }
+
+  /* ---------- 턴 진행 ---------- */
+  function nextTurnId() {
+    var round = A.round;
+    var notHoled = round.players.filter(function (p) { return !p.holedOut; });
+    if (!notHoled.length) return null;
+    var needTee = notHoled.filter(function (p) { return p.strokes === 0; });
+    if (needTee.length) {
+      for (var i = 0; i < round.teeOrder.length; i++) {
+        var id = round.teeOrder[i];
+        if (needTee.some(function (p) { return p.id === id; })) return id;
+      }
+    }
+    return E.farthestFirst(notHoled, round.geom.cup, round.teeOrder);
+  }
+  function advanceTurn() {
+    var round = A.round; if (!round || round.finished) return;
+    if (round.players.every(function (p) { return p.holedOut; })) { completeHole(); return; }
+    var id = nextTurnId();
+    if (!id) { completeHole(); return; }
+    setupTurn(id);
+  }
+
+  /* ============================================================
+     라운드 종료 / 결과 카드
+     ============================================================ */
+  function finishRound() {
+    var round = A.round; if (!round || round.finished) return;
+    round.finished = true;
+    var players = round.players.map(function (p) {
+      var total = p.scores.reduce(function (s, v) { return s + v; }, 0);
+      return { id: p.id, name: p.name, isAI: p.isAI, gender: p.gender, age: p.age, portraitKey: p.portraitKey, color: p.color, scores: p.scores.slice(), total: total };
+    });
+    var rankings = E.rankPlayers(round.players, round.holeCount);
+    var holeParList = round.holeList.map(function (h) { return h.par; });
+    var courseName = round.holeCount === 18 && round.mode !== 'practice'
+      ? '부주산 A+B코스' : (D.COURSES[round.courseKey].name + (round.mode === 'practice' ? ' ' + round.holeList[0].no + '홀' : ''));
+    if (round.mode === 'practice') courseName = round.holeList[0].courseName + ' ' + round.holeList[0].no + '홀';
+    var meRes = rankings.filter(function (r) { return r.id === 'me'; })[0];
+    var mePlayer = players.filter(function (p) { return p.id === 'me'; })[0];
+    // 스탯 기록 (연습 제외)
+    if (round.mode !== 'practice' && mePlayer) {
+      var hio = mePlayer.scores.filter(function (s) { return s === 1; }).length;
+      var birdies = mePlayer.scores.filter(function (s, i) { return s < holeParList[i]; }).length;
+      A.stats = E.recordRound(storage, { holes: round.holeCount, strokes: mePlayer.total, holesInOne: hio, birdies: birdies });
+    }
+    A.result = {
+      mode: round.mode, courseKey: round.courseKey, courseName: courseName, holes: round.holeCount,
+      players: players, rankings: rankings, holeParList: holeParList,
+      totalPar: round.totalPar, myTotal: mePlayer ? mePlayer.total : 0, myRank: meRes ? meRes.rank : null,
+      date: new Date(), season: round.theme.season, time: round.theme.time, roomCode: round.roomCode,
+      certData: null, certCanvas: null, submitted: null
+    };
+    // 대회 참가 → 전국 랭킹전 자동 등록
+    if (round.mode === 'tournament') {
+      if (A.dev && A.dev.noSubmit) { A.result.submitted = 'offline'; }
+      else {
+        A.result.submitted = 'pending';
+        submitTournamentRecord(A.result).then(function (res) {
+          if (A.result) { A.result.submitted = res.ok ? 'ok' : 'offline'; renderResultTrophy(); }
+        });
+      }
+    }
+    showScreen('result');
+    renderResult();
+  }
+  function renderResult() {
+    var R = A.result; if (!R) return;
+    var modeTitle = R.mode === 'tournament' ? '🏆 대회 참가 완료!' : R.mode === 'random' || R.mode === 'friend' ? '👥 4인 1조 라운딩 완료!' : R.mode === 'solo' ? '🧍 연습 라운딩 완료!' : '라운딩 완료!';
+    $('resultTitle').textContent = modeTitle;
+    $('resultKicker').textContent = R.mode === 'tournament' ? 'TOURNAMENT COMPLETE' : 'ROUND COMPLETE';
+    $('resultSub').textContent = R.courseName + ' · ' + R.holes + '홀 · PAR ' + R.totalPar + ' · ' + fmtDate(R.date);
+    renderPodium();
+    renderResultTrophy();
+    renderResultScorecard();
+    // 인증서 그리기
+    buildCertificate(R).then(function (out) {
+      if (A.result !== R) return;
+      R.certData = out.dataUrl; R.certCanvas = out.canvas;
+      $('certImg').src = out.dataUrl;
+    });
+  }
+  function renderResultTrophy() {
+    var R = A.result; if (!R) return;
+    var notes = [];
+    var anyBack = R.rankings.some(function (r) { return r.backCount; });
+    var anyTied = R.rankings.some(function (r) { return r.tied; });
+    if (R.mode === 'tournament') {
+      var medal = R.myRank === 1 ? '🥇 금 트로피' : R.myRank === 2 ? '🥈 은 트로피' : R.myRank === 3 ? '🥉 동 트로피' : R.myRank + '위';
+      notes.push('🏆 금·은·동 트로피 시상 — 내 순위 ' + medal);
+      if (R.submitted === 'ok') notes.push('🏅 전국 랭킹전 등록 완료!');
+      else if (R.submitted === 'offline') notes.push('📴 오프라인 저장본에 랭킹 기록됨 (서버 연결 시 반영 전까지 로컬 TOP 30)');
+      else if (R.submitted === 'pending') notes.push('🏅 전국 랭킹전 등록 중…');
+    }
+    if (anyBack) notes.push('동타 → 백카운트(마지막 홀부터 6·3·1홀)로 순위 결정');
+    if (anyTied) notes.push('완전 동타는 공동 순위');
+    $('resultTrophyNote').innerHTML = notes.map(esc).join('<br>');
+  }
+  function renderPodium() {
+    var R = A.result;
+    var rankMap = {};
+    R.rankings.forEach(function (r) { rankMap[r.id] = r; });
+    var sorted = R.players.slice().sort(function (a, b) {
+      var ra = rankMap[a.id] ? rankMap[a.id].rank : 99, rb = rankMap[b.id] ? rankMap[b.id].rank : 99;
+      if (ra !== rb) return ra - rb;
+      return a.total - b.total;
+    });
+    function podHtml(p, cls, medal) {
+      var rk = rankMap[p.id] || { rank: 99, tied: false };
+      var diff = p.total - R.totalPar;
+      var sub = 'PAR ' + R.totalPar + ' 대비 ' + (diff > 0 ? '+' + diff : diff === 0 ? '±0' : diff);
+      return '<div class="pod ' + cls + '"><div class="pod-medal">' + medal + '</div>' +
+        '<div class="pod-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
+        '<div class="pod-name">' + esc(p.name) + (p.isAI ? ' <span class="tag">[AI]</span>' : '') + '</div>' +
+        '<div class="pod-score">' + p.total + '타</div><div class="pod-sub">' + (rk.tied ? '공동 ' : '') + rk.rank + '위 · ' + sub + '</div></div>';
+    }
+    var medals = ['🥇', '🥈', '🥉'];
+    // 1~3위 (2-1-3 배치)
+    var top = sorted.slice(0, 3);
+    var order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
+    var cls = top.length >= 3 ? ['p2', 'p1', 'p3'] : top.length === 2 ? ['p2', 'p1'] : ['p1'];
+    var html = order.map(function (p, i) {
+      var actualIdx = sorted.indexOf(p);
+      return podHtml(p, cls[i] || 'p1', medals[Math.min(2, actualIdx)] || actualIdx + 1);
+    }).join('');
+    $('resultPodium').innerHTML = html;
+    var rest = sorted.slice(3);
+    var restBox = $('podiumRest');
+    if (!restBox) { restBox = doc.createElement('div'); restBox.id = 'podiumRest'; restBox.className = 'podium-rest'; $('resultPodium').parentNode.insertBefore(restBox, $('resultPodium').nextSibling); }
+    restBox.innerHTML = rest.map(function (p) { return podHtml(p, 'rest', '🎖️'); }).join('');
+    restBox.style.display = rest.length ? 'flex' : 'none';
+  }
+  function scorecardTableHTML(players, holes, opts) {
+    // players: [{id,name,isAI,scores,color,scoresLive?, strokesLive?}]; holes: [{label, par}] ; holesPlayed count
+    opts = opts || {};
+    var n = holes.length;
+    var cols = players.length;
+    var h = '<table class="sc-table"><thead><tr><th>홀</th><th>PAR</th>' + players.map(function (p) {
+      return '<th>' + esc(p.name.length > 5 ? p.name.slice(0, 5) : p.name) + (p.isAI ? '<br>[AI]' : '') + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    h += '<tr class="row-par"><td>PAR</td><td>' + holes.reduce(function (s, x) { return s + x.par; }, 0) + '</td>' + players.map(function () { return '<td>—</td>'; }).join('') + '</tr>';
+    for (var i = 0; i < n; i++) {
+      h += '<tr><td>' + holes[i].label + '</td><td>' + holes[i].par + '</td>' + players.map(function (p) {
+        var v = p.scores[i];
+        var txt = (v == null || isNaN(v)) ? '-' : v;
+        var cls = '';
+        if (typeof v === 'number') {
+          if (v === 1 || v <= holes[i].par - 2) cls = ' style="color:#C9643F;font-weight:900"';
+          else if (v < holes[i].par) cls = ' style="color:#1F7A4C;font-weight:900"';
+          else if (v > holes[i].par) cls = ' style="color:#B42318"';
+        }
+        return '<td' + cls + '>' + txt + '</td>';
+      }).join('') + '</tr>';
+    }
+    h += '<tr class="row-total"><td>합계</td><td>' + holes.reduce(function (s, x) { return s + x.par; }, 0) + '</td>' + players.map(function (p) {
+      var tot = 0, any = false;
+      for (var k = 0; k < n; k++) { var v = p.scores[k]; if (typeof v === 'number') { tot += v; any = true; } }
+      return '<td>' + (any ? tot : '-') + '</td>';
+    }).join('') + '</tr></tbody></table>';
+    h += '<div class="sc-legend">' + players.map(function (p) { return '<span><i style="background:' + (p.color || '#fff') + '"></i>' + esc(p.name) + (p.isAI ? ' [AI]' : '') + '</span>'; }).join('') + '</div>';
+    h += '<div class="sc-sign">' + players.map(function (p) { return '<div><b></b>' + esc(p.name) + '<br>서명란</div>'; }).join('') + (players.length < 4 ? '<div><b></b>동반자<br>서명란</div>' : '') + '</div>';
+    h += '<div class="sc-note">검정규정 제7조⑤: 경기자 4인의 서명란, 개인별 합계 타수란, 동반자 서명란, 공 색상을 기록합니다.</div>';
+    return h;
+  }
+  function renderResultScorecard() {
+    var R = A.result;
+    var holes = [];
+    var idx = 0;
+    var keys = R.holes === 18 ? ['A', 'B'] : [R.courseKey];
+    keys.forEach(function (k) {
+      var cnt = R.holes === 18 ? 9 : R.holes;
+      for (var i = 0; i < cnt; i++) {
+        holes.push({ label: (R.holes === 18 ? k : '') + (i + 1), par: R.holeParList[idx] });
+        idx++;
+      }
+    });
+    var players = R.players.map(function (p) { return { id: p.id, name: p.name, isAI: p.isAI, scores: p.scores, color: p.color }; });
+    $('resultScorecard').innerHTML = scorecardTableHTML(players, holes, {});
+  }
+  function openLiveScorecard() {
+    var round = A.round; if (!round) return;
+    var holes = round.holeList.map(function (h) { return { label: (round.holeCount === 18 ? h.courseKey : '') + h.no, par: h.par }; });
+    var players = round.players.map(function (p) {
+      var sc = p.scores.slice();
+      // 현재 홀 진행 타수 표시
+      if (round.holeIndex < holes.length && !p.holedOut && sc.length === round.holeIndex) sc.push(p.strokes > 0 ? p.strokes : undefined);
+      return { id: p.id, name: p.name, isAI: p.isAI, scores: sc, color: p.id === 'me' ? hexOfBall(A.custom.ball) : p.color };
+    });
+    $('scorecardBody').innerHTML = scorecardTableHTML(players, holes, {});
+    openSheet('sheetScorecard');
+  }
+
+  /* ---------- 인증서 (1080×1350) ---------- */
+  function loadImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) return resolve(null);
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function buildCertificate(R) {
+    return new Promise(function (resolve) {
+      var W = 1080, H = 1350;
+      var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d');
+      var FONT = '"Pretendard","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+      // 배경
+      var g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#0B3D2E'); g.addColorStop(0.52, '#14543D'); g.addColorStop(1, '#083324');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // 장식 원/선
+      ctx.save(); ctx.globalAlpha = 0.08; ctx.strokeStyle = '#F8F4E8'; ctx.lineWidth = 2;
+      for (var r = 120; r < 900; r += 90) { ctx.beginPath(); ctx.arc(980, 90, r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = '#D4AF37';
+      for (var i = 0; i < 14; i++) { ctx.beginPath(); ctx.moveTo(-50 + i * 110, 0); ctx.lineTo(-180 + i * 110, H); ctx.lineTo(-140 + i * 110, H); ctx.lineTo(-10 + i * 110, 0); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // 금 테두리
+      ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 7; roundRect(ctx, 38, 38, W - 76, H - 76, 44); ctx.stroke();
+      ctx.strokeStyle = 'rgba(248,244,232,.35)'; ctx.lineWidth = 2; roundRect(ctx, 58, 58, W - 116, H - 116, 34); ctx.stroke();
+
+      // 헤더
+      ctx.textAlign = 'center'; ctx.fillStyle = '#F3E4B4'; ctx.font = '800 24px ' + FONT;
+      ctx.fillText('PARKGAME · REAL PARK GOLF', W / 2, 122);
+      ctx.fillStyle = '#FFFDF6'; ctx.font = '900 72px ' + FONT;
+      var title = R.mode === 'tournament' ? '대회 참가 인증서' : '라운딩 인증서';
+      ctx.fillText(title, W / 2, 210);
+      ctx.fillStyle = '#D4AF37'; ctx.fillRect(W / 2 - 70, 232, 140, 4);
+      ctx.fillStyle = '#F8F4E8'; ctx.font = '700 30px ' + FONT;
+      ctx.fillText(R.courseName + ' · ' + R.holes + '홀 · PAR ' + R.totalPar, W / 2, 286);
+      ctx.fillStyle = 'rgba(248,244,232,.72)'; ctx.font = '600 24px ' + FONT;
+      ctx.fillText(fmtDate(R.date) + ' · ' + (findBy(D.SEASONS, 'id', R.season) || { label: '' }).label + ' ' + (findBy(D.TIMES, 'id', R.time) || { label: '' }).label, W / 2, 326);
+
+      // 내 초상화 + 이름
+      var me = R.players.filter(function (p) { return p.id === 'me'; })[0] || R.players[0];
+      var rankInfo = R.rankings.filter(function (x) { return x.id === me.id; })[0] || { rank: R.myRank || 1 };
+      var px = 250, py = 470, pr = 128;
+      loadImage(portraitFor(me.portraitKey)).then(function (img) {
+        // 초상화 원
+        ctx.save(); ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+        ctx.fillStyle = '#EFE8D2'; ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+        if (img) ctx.drawImage(img, px - pr, py - pr, pr * 2, pr * 2);
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.beginPath(); ctx.arc(px, py, pr - 10, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(248,244,232,.6)'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFDF6'; ctx.font = '900 52px ' + FONT;
+        ctx.fillText(me.name, px, py + pr + 70);
+        // 태그 pill
+        var tag = tagOf(me.gender, me.age);
+        ctx.font = '800 26px ' + FONT;
+        var tw = ctx.measureText(tag).width + 44;
+        ctx.fillStyle = 'rgba(212,175,55,.92)'; roundRect(ctx, px - tw / 2, py + pr + 92, tw, 42, 21); ctx.fill();
+        ctx.fillStyle = '#3B2A00'; ctx.fillText(tag, px, py + pr + 121);
+
+        // 점수 블록
+        var sx = 470, sy = 392;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#F3E4B4'; ctx.font = '800 28px ' + FONT;
+        ctx.fillText('총 타수', sx, sy);
+        ctx.fillStyle = '#FFFDF6'; ctx.font = '900 168px ' + FONT;
+        ctx.fillText(String(me.total), sx - 6, sy + 152);
+        var numW = ctx.measureText(String(me.total)).width;
+        ctx.fillStyle = '#D4AF37'; ctx.font = '900 52px ' + FONT;
+        ctx.fillText('타', sx + numW + 8, sy + 150);
+        var diff = me.total - R.totalPar;
+        ctx.fillStyle = '#F8F4E8'; ctx.font = '800 34px ' + FONT;
+        ctx.fillText('PAR ' + R.totalPar + ' 대비 ' + (diff > 0 ? '+' + diff : diff === 0 ? '±0' : diff), sx, sy + 212);
+        // 순위 배지
+        var medal = rankInfo.rank === 1 ? '🥇' : rankInfo.rank === 2 ? '🥈' : rankInfo.rank === 3 ? '🥉' : '🏅';
+        ctx.font = '900 44px ' + FONT; ctx.fillStyle = '#FFF3C8';
+        ctx.fillText(medal + ' ' + rankInfo.rank + '위 / ' + R.players.length + '명', sx, sy + 280);
+
+        // 순위표
+        var ly = 812;
+        ctx.fillStyle = 'rgba(255,253,246,.10)'; roundRect(ctx, 86, ly - 50, W - 172, 56 + R.rankings.length * 54 + 16, 24); ctx.fill();
+        ctx.fillStyle = '#D4AF37'; ctx.font = '800 26px ' + FONT;
+        ctx.fillText('최종 순위', 116, ly - 10);
+        ctx.textAlign = 'right'; ctx.fillText('총 타수', W - 116, ly - 10);
+        ctx.textAlign = 'left';
+        R.rankings.forEach(function (rk, i) {
+          var yy = ly + 48 + i * 54;
+          if (rk.id === me.id) { ctx.fillStyle = 'rgba(212,175,55,.22)'; roundRect(ctx, 100, yy - 36, W - 200, 48, 12); ctx.fill(); }
+          var m = rk.rank === 1 ? '🥇' : rk.rank === 2 ? '🥈' : rk.rank === 3 ? '🥉' : (rk.rank + '.');
+          ctx.fillStyle = '#FFFDF6'; ctx.font = '800 30px ' + FONT;
+          ctx.fillText(m + '  ' + rk.name + (rk.tied ? ' (공동)' : '') + (rk.backCount ? ' · 백카운트' : ''), 126, yy);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#FFE9A8'; ctx.font = '900 30px ' + FONT;
+          ctx.fillText(rk.total + '타', W - 126, yy);
+          ctx.textAlign = 'left';
+        });
+
+        // 홀별 점수
+        var hy = 1082;
+        ctx.fillStyle = '#D4AF37'; ctx.font = '800 24px ' + FONT;
+        ctx.fillText('홀별 타수', 96, hy - 14);
+        var n = R.holes;
+        var bw = Math.floor((W - 192 - (n > 9 ? 8 : 0) * 2) / Math.min(n, 9));
+        var rows = n > 9 ? 2 : 1;
+        var perRow = n > 9 ? 9 : n;
+        for (var j = 0; j < n; j++) {
+          var rr = Math.floor(j / perRow), cc = j % perRow;
+          var bx = 96 + cc * (bw + (rows > 1 ? 2 : 0));
+          var by = hy + rr * 70;
+          ctx.fillStyle = 'rgba(255,253,246,.12)'; roundRect(ctx, bx, by, bw - (rows > 1 ? 2 : 0) - 4, 58, 10); ctx.fill();
+          ctx.fillStyle = 'rgba(248,244,232,.7)'; ctx.font = '700 16px ' + FONT; ctx.textAlign = 'center';
+          ctx.fillText((n > 9 ? (j < 9 ? 'A' : 'B') : '') + ((j % 9) + 1), bx + bw / 2 - 2, by + 20);
+          var v = me.scores[j];
+          var par = R.holeParList[j];
+          ctx.fillStyle = (v <= par - 1) ? '#FFE9A8' : (v > par ? '#FFB39E' : '#FFFDF6');
+          ctx.font = '900 26px ' + FONT;
+          ctx.fillText(v == null ? '-' : String(v), bx + bw / 2 - 2, by + 47);
+        }
+        ctx.textAlign = 'center';
+        // 푸터
+        ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
+        ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
+        ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
+        ctx.fillText('v1.0.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+
+        var dataUrl = cv.toDataURL('image/png');
+        resolve({ dataUrl: dataUrl, canvas: cv });
+      });
+    });
+  }
+  function downloadBlob(blob, filename) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = doc.createElement('a'); a.href = url; a.download = filename; a.style.display = 'none';
+      doc.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      return true;
+    } catch (e) { return false; }
+  }
+  function certBlob() {
+    var cv = A.result && A.result.certCanvas;
+    return new Promise(function (resolve) {
+      if (!cv) return resolve(null);
+      if (cv.toBlob) cv.toBlob(function (b) { resolve(b); }, 'image/png');
+      else resolve(null);
+    });
+  }
+  function shareCertificate() {
+    var R = A.result; if (!R) return Promise.resolve('none');
+    var title = '파크게임 · 남녀노소 리얼 파크골프게임';
+    var text = R.courseName + ' ' + R.holes + '홀 · ' + R.myTotal + '타' + (R.mode === 'tournament' ? ' · 대회 참가' : '');
+    var cv = R.certCanvas;
+    return certBlob().then(function (blob) {
+      // 1) Capacitor 네이티브: @capacitor/filesystem + @capacitor/share
+      var Cap = global.Capacitor;
+      var FS = Cap && Cap.Plugins && (Cap.Plugins.Filesystem || (Cap.registerPlugin && null));
+      var SH = Cap && Cap.Plugins && Cap.Plugins.Share;
+      if (cv && FS && SH && FS.writeFile) {
+        var b64 = cv.toDataURL('image/png').split(',')[1];
+        return FS.writeFile({ path: 'parkgame-certificate-' + Date.now() + '.png', data: b64, directory: 'CACHE' })
+          .then(function (saved) { return SH.share({ title: title, text: text, url: saved.uri, dialogTitle: '파크게임 인증샷 공유' }); })
+          .then(function () { return 'native'; })
+          .catch(function () { return webShareOrDownload(blob, title, text); });
+      }
+      return webShareOrDownload(blob, title, text);
+    });
+  }
+  function webShareOrDownload(blob, title, text) {
+    // 2) Web Share API (파일 공유)
+    try {
+      if (blob && global.navigator && navigator.canShare) {
+        var file = new File([blob], 'parkgame-certificate.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] }) && navigator.share) {
+          return navigator.share({ files: [file], title: title, text: text }).then(function () { return 'web-share'; }).catch(function () {
+            downloadBlob(blob, 'parkgame-certificate.png'); return 'download';
+          });
+        }
+      }
+    } catch (e) {}
+    // 3) 저장(다운로드)
+    if (blob) { downloadBlob(blob, 'parkgame-certificate.png'); return Promise.resolve('download'); }
+    return Promise.resolve('none');
+  }
+  function bindResult() {
+    $('btnResultShare').onclick = function () {
+      Sound.click();
+      shareCertificate().then(function (how) {
+        if (how === 'native') toast('네이티브 공유로 인증샷을 보냈어요! 📤');
+        else if (how === 'web-share') toast('공유 완료! 📤');
+        else if (how === 'download') toast('인증샷 PNG를 저장했어요 💾');
+      });
+    };
+    $('btnCertSaveImg').onclick = function () {
+      certBlob().then(function (blob) { if (blob && downloadBlob(blob, 'parkgame-certificate.png')) toast('인증샷 PNG를 저장했어요 💾'); });
+    };
+    $('btnResultAgain').onclick = function () {
+      var R = A.result; if (!R) return;
+      var opts = { mode: R.mode === 'tournament' ? 'tournament' : R.mode === 'random' || R.mode === 'friend' ? 'group' : R.mode === 'practice' ? 'practice' : 'solo', courseKey: R.courseKey, holes: R.holes };
+      A.result = null; startRound(opts);
+    };
+    $('btnResultLobby').onclick = function () { A.result = null; A.round = null; showScreen('lobby'); };
+  }
+
+  /* ============================================================
+     3D 무대 · HUD · 미니맵 · 입력
+     ============================================================ */
+  function ensureScene() {
+    if (A.scene) return A.scene;
+    if (!SC || !SC.available) { toast('이 브라우저에서는 3D WebGL을 사용할 수 없어요'); return null; }
+    A.scene = SC.create($('game3d'), {});
+    if (!A.scene) { toast('3D 화면을 초기화하지 못했어요'); return null; }
+    bindCanvasDrag(A.scene.renderer.domElement);
+    global.addEventListener('resize', function () {
+      if (A.scene) A.scene.resize();
+      if (A.preview) A.preview.resize();
+    });
+    return A.scene;
+  }
+  function bindCanvasDrag(canvas) {
+    var drag = null;
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', function (e) {
+      var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot || round.busy) return;
+      drag = { id: e.pointerId, x: e.clientX, aim: round.aim };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot) return;
+      var w = canvas.clientWidth || 390;
+      var delta = (e.clientX - drag.x) / (w * 0.5) * AIM_LIMIT * 1.4;
+      round.aim = clamp(drag.aim + delta, -AIM_LIMIT, AIM_LIMIT);
+      A.scene.setAim(round.aim);
+      A.scene.placeGolfer(myPlayer().x, myPlayer().z, round.aim);
+      e.preventDefault();
+    });
+    function end(e) { if (drag && (!e || e.pointerId === drag.id)) { drag = null; } }
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+  function updateHoleChip() {
+    var round = A.round; if (!round) return;
+    var h = round.holeList[round.holeIndex];
+    $('holeChip').textContent = (round.holeCount > 9 || round.mode === 'practice' ? h.courseKey + '코스 ' : '') + h.no + '홀 · PAR ' + h.par + ' · ' + h.len + 'm';
+  }
+  function setPhaseBadge(text, cls) {
+    var b = $('phaseBadge'); b.textContent = text; b.className = 'phase-badge ' + (cls || '');
+  }
+  var updatePhaseBadge = setPhaseBadge;
+  function updateGauge(power) {
+    var p = clamp01(power);
+    var pct = Math.round(p * 100);
+    $('pgFill').style.height = (p * 100).toFixed(1) + '%';
+    $('pgKnob').style.bottom = (p * 100).toFixed(1) + '%';
+    $('pgLabel').textContent = pct + '%';
+    var round = A.round;
+    var gz = $('pgGold');
+    if (round && round.needPower != null) {
+      gz.style.display = 'block';
+      gz.style.bottom = 'calc(' + (round.needPower * 100).toFixed(1) + '% - 4.5px)';
+      var near = Math.abs(p - round.needPower) <= E.SWEET_BAND;
+      gz.style.background = near ? '#FFFBD0' : '#FFE45C';
+      $('shotBtn').style.borderColor = near && round.charging ? '#FFE45C' : '';
+    } else { gz.style.display = 'none'; $('shotBtn').style.borderColor = ''; }
+  }
+  function updateWindBadge() {
+    var round = A.round; if (!round || !round.geom) return;
+    var w = round.geom.wind;
+    var label = E.windLabel(w);
+    $('windArrow').textContent = label.charAt(0);
+    $('windText').textContent = label.slice(1).trim();
+    var who = playerById(round.turnId) || myPlayer();
+    var slope = who ? E.slopeLabel(round.geom, who.x, who.z) : '평지';
+    $('slopeText').textContent = slope;
+    var badge = $('windBadge');
+    badge.classList.toggle('tappable', round.mode === 'practice');
+  }
+  function updateTurnChip() {
+    var round = A.round; if (!round) return;
+    var chip = $('turnChip');
+    if (!chip) {
+      chip = doc.createElement('div'); chip.id = 'turnChip'; chip.className = 'turn-chip';
+      $('holeChip').parentNode.insertBefore(chip, $('rankChip'));
+    }
+    var p = playerById(round.turnId);
+    if (!p) { chip.textContent = ''; chip.style.display = 'none'; return; }
+    chip.style.display = '';
+    if (p.id === 'me') { chip.className = 'turn-chip'; chip.textContent = '🎯 내 차례 · ' + (p.strokes + 1) + '타째'; }
+    else { chip.className = 'turn-chip ai'; chip.textContent = '🤖 ' + p.name + ' [AI] · ' + (p.strokes + 1) + '타째'; }
+  }
+  function updateRankChip() {
+    var round = A.round; if (!round) return;
+    var rows = round.players.map(function (p) {
+      var done = p.holedOut ? p.strokes : p.strokes;
+      var prev = p.scores.reduce(function (s, v) { return s + v; }, 0);
+      // 완료 홀 합 + 현재 홀 타수(아직 scores에 안 들어감)
+      var total = prev + (p.holedOut ? 0 : p.strokes);
+      return { p: p, total: total };
+    });
+    rows.sort(function (a, b) { return a.total - b.total; });
+    var chip = $('rankChip');
+    chip.style.display = round.players.length > 1 ? '' : 'none';
+    $('rankChipList').innerHTML = rows.map(function (r, i) {
+      var p = r.p;
+      return '<li class="' + (p.id === 'me' ? 'me' : '') + '"><span class="rc-no">' + (i + 1) + '</span>' +
+        '<span class="rc-dot" style="background:' + (p.id === 'me' ? hexOfBall(A.custom.ball) : p.color) + '"></span>' +
+        '<span class="rc-name">' + esc(p.name) + (p.isAI ? ' <span class="rc-tag">AI</span>' : '') + '</span>' +
+        '<span class="rc-st">' + r.total + '</span></li>';
+    }).join('');
+  }
+  function updateFlagButtons() {
+    var round = A.round; if (!round) return;
+    var p = myPlayer();
+    var onGreen = p && round.turnId === 'me' && p.lie === 'green' && round.canShoot;
+    $('btnFlag').classList.toggle('dim', !onGreen);
+    $('btnMark').classList.toggle('dim', !onGreen);
+    $('btnFlag').classList.toggle('on', !round.flagOut);
+    $('btnFlagLabel').textContent = round.flagOut ? '뽑음' : '세움';
+  }
+  function updateMinimap() {
+    var round = A.round; if (!round || !round.geom) return;
+    var cv = $('hudMinimap'); if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    var geom = round.geom, L = geom.len, bend = geom.bend;
+    ctx.clearRect(0, 0, W, H);
+    // 배경
+    ctx.fillStyle = 'rgba(7,49,32,.55)'; roundRect(ctx, 0, 0, W, H, 20); ctx.fill();
+    // 좌표 변환: x ∈ [-(obHalf+4), +(obHalf+4)+bend], s ∈ [-2, L+6] → top = far
+    var minX = -(geom.obHalf + 3), maxX = geom.obHalf + 3 + Math.abs(bend);
+    if (bend > 0) minX = -geom.obHalf + bend * 0 - 3; // keep symmetric around center
+    minX = Math.min(-geom.obHalf - 3, bend - geom.obHalf - 3);
+    maxX = Math.max(geom.obHalf + 3, bend + geom.obHalf + 3);
+    var pad = 12;
+    var sx = (W - pad * 2) / (maxX - minX);
+    var sTop = L + 4, sBot = -4;
+    var sy = (H - pad * 2) / (sTop - sBot);
+    var sc = Math.min(sx, sy);
+    var ox = W / 2 - ((minX + maxX) / 2) * sc;
+    var oz = pad - sBot * sc - ((H - pad * 2) - (sTop - sBot) * sc) / 2;
+    function MX(x) { return ox + x * sc; }
+    function MZ(s) { return oz + (sTop - s) * sc; }
+    // 페어웨이 밴드
+    ctx.beginPath();
+    for (var s = 0; s <= L; s += L / 16) { var x = E.centerXOf(L, bend, s); if (s === 0) ctx.moveTo(MX(x - geom.fwHalf), MZ(s)); else ctx.lineTo(MX(x - geom.fwHalf), MZ(s)); }
+    for (var s2 = L; s2 >= 0; s2 -= L / 16) { var x2 = E.centerXOf(L, bend, s2); ctx.lineTo(MX(x2 + geom.fwHalf), MZ(s2)); }
+    ctx.closePath(); ctx.fillStyle = 'rgba(111,183,112,.85)'; ctx.fill();
+    // OB 경계선
+    ctx.strokeStyle = 'rgba(248,244,232,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]);
+    [-1, 1].forEach(function (side) {
+      ctx.beginPath();
+      for (var s3 = 0; s3 <= L; s3 += L / 16) {
+        var x3 = E.centerXOf(L, bend, s3) + side * geom.obHalf;
+        if (s3 === 0) ctx.moveTo(MX(x3), MZ(s3)); else ctx.lineTo(MX(x3), MZ(s3));
+      }
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    // 벙커
+    geom.bunkers.forEach(function (b) {
+      ctx.beginPath(); ctx.ellipse(MX(b.x), MZ(-b.z), b.r * 1.25 * sc, b.r * 0.85 * sc, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#EAD9A8'; ctx.fill();
+    });
+    // 그린
+    ctx.beginPath(); ctx.arc(MX(geom.cup.x), MZ(L), geom.greenR * sc, 0, Math.PI * 2);
+    ctx.fillStyle = '#A8E29C'; ctx.fill();
+    ctx.strokeStyle = '#F8F4E8'; ctx.lineWidth = 2; ctx.stroke();
+    // 깃대
+    var fx = MX(geom.cup.x), fy = MZ(L);
+    ctx.strokeStyle = '#FFF3C8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 15); ctx.stroke();
+    ctx.fillStyle = '#D4AF37'; ctx.beginPath(); ctx.moveTo(fx, fy - 15); ctx.lineTo(fx + 11, fy - 10); ctx.lineTo(fx, fy - 5); ctx.closePath(); ctx.fill();
+    // 티
+    ctx.fillStyle = 'rgba(248,244,232,.55)'; ctx.fillRect(MX(-1.6), MZ(0.8), 3.2 * sc, 3.6 * sc);
+    // 조준선 (내 차례)
+    var me = myPlayer();
+    if (me && round.turnId === 'me' && round.canShoot) {
+      var ad = round.aim;
+      var alen = 22 + (A.charge.power || 0) * 40;
+      ctx.strokeStyle = 'rgba(255,243,200,.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(MX(me.x), MZ(-me.z));
+      var tx = me.x + Math.sin(ad) * alen, tz = me.z - Math.cos(ad) * alen;
+      ctx.lineTo(MX(tx), MZ(-tz)); ctx.stroke();
+    }
+    // 공들
+    round.players.forEach(function (p) {
+      var cx = MX(p.x), cy = MZ(-p.z);
+      ctx.beginPath(); ctx.arc(cx, cy, p.id === 'me' ? 7 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = p.id === 'me' ? hexOfBall(A.custom.ball) : (p.color || '#7FD4F5'); ctx.fill();
+      ctx.lineWidth = p.id === 'me' ? 3 : 2.2; ctx.strokeStyle = p.id === round.turnId ? '#FFE45C' : 'rgba(7,49,32,.85)'; ctx.stroke();
+    });
+  }
+  function termBanner(key) {
+    var b = D.TERM_BANNERS[key]; if (!b) return;
+    termBannerText(b.term, b.text);
+  }
+  function termBannerText(term, text) {
+    $('termBannerTerm').textContent = term;
+    $('termBannerText').textContent = text;
+    var n = $('termBanner'); n.classList.add('show');
+    setTimer('term', function () { n.classList.remove('show'); }, TERM_MS);
+  }
+  function refSay(keyOrText) {
+    var text = D.REF_CALLS[keyOrText] || keyOrText;
+    if (!text) return;
+    $('refText').textContent = text;
+    var n = $('refBubble'); n.classList.add('show');
+    setTimer('ref', function () { n.classList.remove('show'); }, REF_MS);
+  }
+  function celebrate(en, sub) {
+    var n = $('celebrate');
+    n.innerHTML = '<div>' + esc(en) + '</div>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    n.classList.remove('show'); void n.offsetWidth; n.classList.add('show');
+    setTimer('cele', function () { n.classList.remove('show'); }, CELE_MS + 100);
+  }
+  function flashEffect() {
+    var n = $('flash'); n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
+  }
+  var REACTIONS = {
+    nice: ['나이스 샷! 👏', '오~ 좋아요! ✨', '완벽해요! 🎯', '시원한 한 방! ⛳'],
+    good: ['좋아요~ 👍', '느낌 좋은데요? 😎', '한 번 더 가요! 💪'],
+    holeout: ['와 대박!! 🎉', '버디 굿!! 👏', '멋져요~ ✨', '최고예요! 🏆'],
+    par: ['차분하게 파! 👌', '괜찮아요~ 😊', '굿굿! 👍'],
+    ob: ['아이고~ 아깝다 😮', '괜찮아요, 다음 샷! 💪']
+  };
+  function emojiReact(actor, kind) {
+    var round = A.round; if (!round) return;
+    var lines = REACTIONS[kind] || REACTIONS.nice;
+    var text = lines[Math.floor(Math.random() * lines.length)];
+    var others = round.players.filter(function (p) { return p.id !== (actor ? actor.id : 'me'); });
+    var who, line;
+    if (others.length) {
+      var o = others[Math.floor(Math.random() * others.length)];
+      who = o.name + (o.isAI ? ' [AI]' : '');
+      line = text;
+      if (kind === 'holeout' && Math.random() < 0.5) line = '우와, 멋진 샷! 🎉';
+    } else {
+      who = '😊 혼자 연습';
+      line = kind === 'holeout' ? '좋았어요! 다음 홀도 화이팅 ⛳' : '좋은 감각이에요! ✨';
+    }
+    var n = $('emojiLine');
+    n.textContent = '💬 ' + who + ': ' + line;
+    n.classList.add('show');
+    setTimer('emoji', function () { n.classList.remove('show'); }, EMOJI_MS);
+  }
+
+  /* ---------- UI 루프: 깃대 플로팅 태그 ---------- */
+  function startUiLoop() {
+    if (A.uiLoop) return;
+    var last = 0;
+    function tick(ts) {
+      if (A.screen !== 'play') { A.uiLoop = 0; return; }
+      A.uiLoop = global.requestAnimationFrame(tick);
+      if (ts - last < 60) return;
+      last = ts;
+      updateFlagTag();
+    }
+    A.uiLoop = global.requestAnimationFrame(tick);
+  }
+  function stopUiLoop() {
+    if (A.uiLoop) { global.cancelAnimationFrame(A.uiLoop); A.uiLoop = 0; }
+  }
+  function updateFlagTag() {
+    var round = A.round; if (!round || !round.geom || !A.scene) return;
+    var tag = $('flagTag');
+    var geom = round.geom;
+    var who = playerById(round.turnId) || myPlayer();
+    if (!who) { tag.classList.remove('show'); return; }
+    var p = A.scene.project(geom.cup.x, 2.85, geom.cup.z);
+    var w = $('game3d').clientWidth || 390, h = $('game3d').clientHeight || 844;
+    if (!p.visible || p.x < -40 || p.x > w + 40 || p.y < 40 || p.y > h - 120) { tag.classList.remove('show'); return; }
+    tag.classList.add('show');
+    tag.style.left = p.x.toFixed(1) + 'px';
+    tag.style.top = p.y.toFixed(1) + 'px';
+    var d = E.distToCup(geom, who.x, who.z);
+    var dy = E.slopeDelta(geom, who.x, who.z);
+    var dyTxt = Math.abs(dy) < 0.05 ? '평지' : (dy > 0 ? '↑' : '↓') + Math.abs(dy).toFixed(1) + 'm';
+    tag.textContent = d.toFixed(1) + 'm ' + dyTxt;
+  }
+
+  /* ---------- 일시정지 / 퀵 도감 / 시트 버튼 ---------- */
+  function openPause() {
+    var round = A.round; if (!round) return;
+    var st = E.seasonTimeOf(A.settings, new Date());
+    var body = $('pauseBody');
+    var seasonChips = '<button class="chip' + (A.settings.season === 'auto' ? ' active' : '') + '" data-pseason="auto">자동</button>' +
+      D.SEASONS.map(function (s) { return '<button class="chip' + (A.settings.season === s.id ? ' active' : '') + '" data-pseason="' + s.id + '">' + s.icon + ' ' + s.label + '</button>'; }).join('');
+    var timeChips = '<button class="chip' + (A.settings.time === 'auto' ? ' active' : '') + '" data-ptime="auto">자동</button>' +
+      D.TIMES.map(function (t) { return '<button class="chip' + (A.settings.time === t.id ? ' active' : '') + '" data-ptime="' + t.id + '">' + t.icon + ' ' + t.label + '</button>'; }).join('');
+    body.innerHTML =
+      '<div class="sheet-title">' + (round.mode === 'tournament' ? '🏆 대회 참가' : round.mode === 'practice' ? '🎯 연습하기' : round.mode === 'solo' ? '🧍 혼자 연습' : '👥 4인 1조') + '</div>' +
+      '<div class="sheet-sub">' + D.COURSES[round.courseKey].name + ' · ' + round.holeCount + '홀 · ' + round.holeIndex + '/' + round.holeCount + ' 진행 중</div>' +
+      '<div class="field-label">계절</div><div class="chips" id="pauseSeasonChips">' + seasonChips + '</div>' +
+      '<div class="field-label" style="margin-top:9px">시간대</div><div class="chips" id="pauseTimeChips">' + timeChips + '</div>' +
+      (round.mode === 'practice' ? '<div class="field-label" style="margin-top:9px">바람</div><button class="pill-btn gold" id="btnRerollWind" style="margin-top:5px">🌬️ 바람 바꾸기 (' + E.windLabel(round.geom.wind) + ')</button>' : '') +
+      '<div class="pause-grid" style="margin-top:12px">' +
+      '<button class="opt-btn" id="pauseScorecard">📋 스코어카드</button>' +
+      '<button class="opt-btn" id="pauseGlossary">📖 용어·규칙 도감</button>' +
+      '<button class="opt-btn" id="pauseRestart">🔄 이번 홀 다시</button>' +
+      '<button class="opt-btn warn" id="pauseQuit">🏠 그만하기 (로비)</button>' +
+      '</div>' +
+      '<p class="pause-note">밤·계절·바람을 바꿔도 진행 중인 타수는 그대로 유지됩니다.</p>';
+    body.querySelectorAll('[data-pseason]').forEach(function (b) {
+      b.onclick = function () { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { season: b.dataset.pseason })); applyRoundThemeFromSettings(); openPause(); };
+    });
+    body.querySelectorAll('[data-ptime]').forEach(function (b) {
+      b.onclick = function () { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { time: b.dataset.ptime })); applyRoundThemeFromSettings(); openPause(); };
+    });
+    var rw = $('btnRerollWind');
+    if (rw) rw.onclick = function () {
+      round.geom.wind = { dirDeg: Math.round(Math.random() * 360), speed: Math.round((0.4 + Math.random() * 2.8) * 10) / 10 };
+      updateWindBadge(); openPause(); toast('바람을 바꿨어요 ' + E.windLabel(round.geom.wind));
+    };
+    $('pauseScorecard').onclick = function () { closeSheet('sheetPause'); openLiveScorecard(); };
+    $('pauseGlossary').onclick = function () { closeSheet('sheetPause'); renderQuickGlossary(); openSheet('sheetQuickGlossary'); };
+    $('pauseRestart').onclick = function () {
+      closeSheet('sheetPause');
+      if (round.players.every(function (p) { return p.scores.length === round.holeIndex; })) { /* not pushed yet */ }
+      startHole(round.holeIndex);
+      toast('이번 홀을 다시 시작합니다');
+    };
+    $('pauseQuit').onclick = function () { closeSheet('sheetPause'); A.round = null; showScreen('lobby'); };
+    openSheet('sheetPause');
+  }
+  function applyRoundThemeFromSettings() {
+    if (!A.round) return;
+    A.round.theme = E.seasonTimeOf(A.settings, new Date());
+    applyThemeToScene();
+    Sound.click();
+  }
+  function showReliefSheet() {
+    var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot) { toast('내 차례에만 구제를 선언할 수 있어요'); return; }
+    var p = myPlayer(), geom = round.geom;
+    var bx = p.x - geom.cup.x, bz = p.z - geom.cup.z; var bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl; // 홀 반대 방향
+    var body = $('reliefBody');
+    var evL = E.PENALTY_EVENTS.LOST, evU = E.PENALTY_EVENTS.UNPLAYABLE;
+    var opts = ['center', 'left', 'right'].map(function (opt) {
+      var rp = E.reliefPosition({ cross: { x: p.x, z: p.z }, back: { x: bx, z: bz }, option: opt });
+      return { option: opt, x: rp.x, z: rp.z, d: E.distToCup(geom, rp.x, rp.z), label: opt === 'center' ? '중앙 후방' : opt === 'left' ? '왼쪽 후방' : '오른쪽 후방' };
+    });
+    body.innerHTML =
+      '<p class="sheet-sub">공을 찾을 수 없거나 샷이 불가능할 때 선언합니다. 두 경우 모두 <b>+2벌타</b>.</p>' +
+      '<div class="ob-pen">⚠️ 현재 ' + (round.lie === 'bunker' ? '벙커' : round.lie === 'green' ? '그린' : round.lie === 'rough' ? '러프' : '페어웨이') + ' · 홀컵까지 ' + E.distToCup(geom, p.x, p.z).toFixed(1) + 'm</div>' +
+      '<div class="field-label">구제 위치 (2클럽 후방 반원 · 약 1.72m)</div>' +
+      '<div class="opt-list">' + opts.map(function (o) {
+        return '<button class="opt-btn" data-relief="' + o.option + '" data-x="' + o.x.toFixed(2) + '" data-z="' + o.z.toFixed(2) + '"><span>2클럽 후방 반원 · ' + o.label + '<small>홀컵까지 ' + o.d.toFixed(1) + 'm</small></span><span class="opt-em">+2벌타 ›</span></button>';
+      }).join('') +
+      '<button class="opt-btn" data-relief="prev"><span>이전 샷 방향으로 이동<small>샷 불가 지점일 때 · 추가 벌타 없이 이전 샷 방향(게임에서는 후방 2클럽)</small></span><span class="opt-em">이동 ›</span></button></div>' +
+      '<p class="pause-note">분실구: 3분 이내 미발견 +2벌타 · 예비 공 없으면 실격 | 언플레이어블: 정지 지점 2클럽 후방 반원 +2벌타 (경기규칙 제23조·제24조)</p>';
+    body.querySelectorAll('[data-relief]').forEach(function (b) {
+      b.onclick = function () {
+        closeSheet('sheetRelief');
+        var opt = b.dataset.relief;
+        var nx, nz;
+        if (opt === 'prev') { nx = p.x + bx * 3; nz = p.z + bz * 3; }
+        else { nx = Number(b.dataset.x); nz = Number(b.dataset.z); }
+        p.strokes += E.PENALTY_STROKES; p.penalties += E.PENALTY_STROKES;
+        p.x = nx; p.z = nz;
+        A.scene.setBallPos(p.id, p.x, p.z);
+        Sound.penalty();
+        celebrate('구제 +2벌타', opt === 'prev' ? '이전 샷 방향으로 이동' : '2클럽 후방 반원에서 다음 샷');
+        refSay(opt === 'prev' ? 'unplayable' : (round.lie === 'rough' ? 'lost' : 'unplayable'));
+        termBanner('unplayable');
+        round.busy = false; round.canShoot = false;
+        updateRankChip(); updateMinimap();
+        setTimer('reliefRefresh', function () { if (A.round && A.round.turnId === 'me' && !A.round.finished) setupTurn('me'); }, 900);
+      };
+    });
+    openSheet('sheetRelief');
+  }
+  function bindPlay() {
+    var btn = $('shotBtn');
+    btn.addEventListener('pointerdown', shotPointerDown);
+    btn.addEventListener('pointerup', shotPointerUp);
+    btn.addEventListener('pointercancel', shotPointerUp);
+    btn.addEventListener('lostpointercapture', function () { /* handled by pointerup */ });
+    // 컨텍스트 메뉴/드래그 방지
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    $('btnPlayGlossary').onclick = function () { renderQuickGlossary(); openSheet('sheetQuickGlossary'); };
+    $('btnPlayScorecard').onclick = function () { openLiveScorecard(); };
+    $('btnPlayExit').onclick = function () { openPause(); };
+    $('btnRelief').onclick = function () { showReliefSheet(); };
+    $('btnFlag').onclick = function () {
+      var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot) return;
+      if (round.lie !== 'green') { toast('그린 위에서만 깃대를 뽑고 세울 수 있어요'); return; }
+      round.flagOut = !round.flagOut;
+      A.scene.setFlagOut(round.flagOut);
+      Sound.click(); updateFlagButtons();
+      termBanner('flag');
+      refSay(round.flagOut ? 'flagOut' : 'flagIn');
+    };
+    $('btnMark').onclick = function () {
+      var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot) return;
+      if (round.lie !== 'green') { toast('그린 위에서만 마커를 사용해요'); return; }
+      Sound.click(); termBanner('marker'); refSay('mark');
+    };
+    $('rankChipToggle').onclick = function () { $('rankChip').classList.toggle('collapsed'); $('rankChipArrow').textContent = $('rankChip').classList.contains('collapsed') ? '▼' : '▲'; };
+    $('windBadge').addEventListener('click', function () {
+      var round = A.round; if (!round || round.mode !== 'practice' || !round.geom) return;
+      round.geom.wind = { dirDeg: Math.round(Math.random() * 360), speed: Math.round((0.4 + Math.random() * 2.8) * 10) / 10 };
+      updateWindBadge(); toast('바람 변경 ' + E.windLabel(round.geom.wind));
+    });
+    doc.querySelectorAll('[data-close-sheet]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.closeSheet;
+        if (id === 'sheetOb' && A.round && A.round.turnId === 'me' && !A.round.canShoot) return; // OB는 선택 필수
+        closeSheet(id);
+      };
+    });
+  }
+
+  /* ============================================================
+     초기화
+     ============================================================ */
+  function init() {
+    buildCustomizeStatic();
+    bindLobby(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    $('segSunglasses').innerHTML = '<button class="seg-btn" data-sung="1">😎 착용</button><button class="seg-btn" data-sung="0">🙂 벗음</button>';
+    renderLobby();
+    // 초기 해시(개발용 스크린 지정)
+    var hash = String(global.location && global.location.hash || '').replace('#', '');
+    if (hash === 'customize') showScreen('customize');
+    else if (hash === 'glossary') showScreen('glossary');
+    else if (hash === 'ranking') showScreen('ranking');
+  }
+
+  /* ============================================================
+     개발/검증용 훅 (headless 스크린샷 · 자동 점검)
+     ============================================================ */
+  A.dev = {
+    show: function (name) { showScreen(name); },
+    startRound: function (opts) { startRound(opts || {}); },
+    startPractice: function (holeNo) {
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { practiceHole: holeNo || 1 }));
+      startRound({ mode: 'practice' });
+    },
+    setCustom: function (patch) { A.custom = E.saveCustom(storage, Object.assign({}, A.custom, patch)); renderCustomize(); renderLobby(); },
+    setSettings: function (patch) { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, patch)); renderLobby(); if (A.round) applyRoundThemeFromSettings(); },
+    forceCharge: function (power) {
+      var round = A.round; if (!round) return;
+      round.charging = true; round.canShoot = false;
+      A.scene.setPhase('backswing'); A.scene.setCharge(power); A.scene.setPower(power, round.needPower);
+      setPhaseBadge('백스윙', 'ph-backswing'); termBanner('backswing'); updateGauge(power);
+    },
+    forceAim: function (rad) {
+      var round = A.round; if (!round) return;
+      round.aim = clamp(rad, -AIM_LIMIT, AIM_LIMIT);
+      A.scene.setAim(round.aim); A.scene.placeGolfer(myPlayer().x, myPlayer().z, round.aim);
+    },
+    placeMyBall: function (x, z) {
+      var round = A.round, p = myPlayer(); if (!round || !p) return;
+      p.x = x; p.z = z; p.strokes = p.strokes || 1;
+      A.scene.setBallPos('me', x, z);
+      round.lie = E.classifyLie(round.geom, x, z);
+      setupTurn('me');
+    },
+    holeOutAllDemo: function (scoresMap) {
+      // 점수판/스코어카드 스크린샷용: 완료 홀 점수 채움
+      var round = A.round; if (!round) return;
+      round.players.forEach(function (p, i) {
+        var arr = scoresMap && (scoresMap[p.id] || scoresMap[i]);
+        if (arr) p.scores = arr.slice();
+      });
+    },
+    scorecardDemo: function () { openLiveScorecard(); },
+    scorecardFilledDemo: function () {
+      var round = A.round; if (!round) return;
+      var demo = [[4, 5, 3, 4], [4, 4, 5, 4], [5, 5, 4, 5], [3, 6, 4, 4]];
+      round.players.forEach(function (p, i) { p.scores = demo[i % 4].slice(); p.strokes = i === 0 ? 2 : 1; p.holedOut = false; });
+      round.holeIndex = 4;
+      updateRankChip();
+      openLiveScorecard();
+    },
+    glossaryDemo: function () { renderQuickGlossary(); openSheet('sheetQuickGlossary'); },
+    matchingPreview: function () {
+      stopMatchingTimers();
+      var me = meMatchSlot();
+      var friends = [
+        { id: 'u_강에메', name: '강에메', gender: 'f', age: 'youth', portraitKey: 'f_youth', isAI: false, color: '#FF9FB2' }
+      ];
+      A.matching = {
+        mode: 'random', roomCode: 'PGAMEK', joined: [me].concat(friends), startAt: Date.now() - 3200,
+        timerExpired: false, completed: false, online: true, aiAdded: 0, preview: true, players: null, pollBusy: false, note: ''
+      };
+      showScreen('matching');
+      renderMatching();
+      // 타이머 링 표시 (6.8초 남음)
+      $('matchTimerRing').style.setProperty('--deg', Math.round(68 / 100 * 360) + 'deg');
+      $('matchTimerNum').textContent = '7';
+    },
+    matchingFilledPreview: function () {
+      stopMatchingTimers();
+      var me = meMatchSlot();
+      var friends = [{ id: 'u_강에메', name: '강에메', gender: 'f', age: 'youth', portraitKey: 'f_youth', isAI: false, color: '#FF9FB2' }];
+      A.matching = { mode: 'random', roomCode: 'PGAMEK', joined: [me].concat(friends), startAt: Date.now() - 11000, timerExpired: true, completed: false, online: true, aiAdded: 0, preview: true, players: null, pollBusy: false, note: '' };
+      showScreen('matching');
+      var fill = E.matchingFill({ joined: A.matching.joined, timerExpired: true, rng: E.makeRng(7), seedSuffix: 'p' });
+      A.matching.players = fill.players; A.matching.aiAdded = fill.aiCount; A.matching.completed = true;
+      renderMatching();
+    },
+    resultDemo: function (mode) {
+      // 대회 결과 연출용: 짧은 라운드를 끝까지 진행한 것으로 가짜 점수 구성
+      var round = A.round; if (!round) return;
+      var par = round.holeList.map(function (h) { return h.par; });
+      var base = [[4, 5, 3, 4, 4, 5, 3, 4, 4], [4, 4, 4, 3, 5, 4, 4, 5, 4], [5, 5, 4, 4, 4, 5, 4, 4, 5], [3, 5, 4, 5, 4, 4, 5, 4, 4]];
+      round.players.forEach(function (p, i) { p.scores = base[i % 4].slice(0, round.holeCount); });
+      round.holeIndex = round.holeCount - 1;
+      if (mode) round.mode = mode;
+      A.round.finished = false;
+      finishRound();
+    },
+    finishRoundNow: function () { finishRound(); },
+    forceHoleOut: function (strokes) {
+      var round = A.round, p = myPlayer(); if (!round || !p) return;
+      p.strokes = strokes || 3;
+      p.x = round.cup.x; p.z = round.cup.z;
+      A.scene.setBallPos('me', p.x, p.z);
+      holeOut(p, false);
+    },
+    openSheet: openSheet, closeSheet: closeSheet,
+    setFlagOut: function (out) { if (A.round) { A.round.flagOut = !!out; A.scene.setFlagOut(!!out); updateFlagButtons(); } }
+  };
+
+  global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
+  else init();
+})(typeof window !== 'undefined' ? window : globalThis);

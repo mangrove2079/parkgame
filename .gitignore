@@ -1,0 +1,13 @@
+# 의존성 / 빌드 산출물
+node_modules/
+# android/ 는 GitHub Actions 가 실행할 때마다 `npx cap add android` 로 새로 만듭니다.
+android/
+*.iml
+.idea/
+.DS_Store
+
+# 서명 키·비밀번호 — 절대 GitHub에 올리지 마세요!
+*.keystore
+*.jks
+android/key.properties
+keystore.properties
