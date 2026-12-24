@@ -631,7 +631,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v1.3.0') >= 0, 'v1.3 버전 표기');
+  ok(html.indexOf('v1.3.1') >= 0 && html.indexOf('v1.3.0') < 0, 'v1.3.1 버전 표기');
 }
 
 /* ============================================================
@@ -1107,12 +1107,12 @@ function runV12StaticTests() {
   ok(mp.spring_sunset.lowpassHz === 4500 && mp.spring_night.lowpassHz === 2800, 'v1.3 노을 로우패스 4.5kHz · 밤 2.8kHz');
   ok(mp.spring_morning.highShelfDb > mp.spring_day.highShelfDb && mp.spring_morning.reverbWet < mp.spring_day.reverbWet + 0.1, 'v1.3 아침 = 밝은 하이셸프·낮은 리버브');
   ok(mp.spring_night.reverbWet > mp.spring_day.reverbWet, 'v1.3 밤 = 잔향 증가');
-  ok(mp.rain_day.lowpassHz < mp.spring_day.lowpassHz && mp.rain_day.ambience.some(a => a.id === 'rain' && a.gain > 0), 'v1.3 비 = 먹먹한 로우패스 + 빗소리 레이어');
-  ok(mp.windy_day.ambience.some(a => a.id === 'wind' && a.gain > 0), 'v1.3 바람 = 바람결 레이어');
+  ok(mp.rain_day.lowpassHz < mp.spring_day.lowpassHz, 'v1.3.1 비 = 먹먹한 로우패스 유지');
+  ok(mp.windy_day.ambience.length === 0 && mp.rain_day.ambience.length === 0 && mp.cloudy_day.ambience.length === 0, 'v1.3.1 바람·비·흐림 합성 환경음 레이어 0개(OFF)');
   ok(mp.cloudy_day.lowpassHz < mp.spring_day.lowpassHz && mp.cloudy_day.highShelfDb < mp.spring_day.highShelfDb, 'v1.3 흐림 = 차분한 톤');
-  ok(mp.spring_day.ambience.some(a => a.id === 'birds') && mp.summer_day.ambience.some(a => a.id === 'cicada') && mp.autumn_day.ambience.some(a => a.id === 'leaves') && mp.winter_day.ambience.some(a => a.id === 'chime'), 'v1.3 계절 자연환경음(봄 새소리·여름 매미·가을 낙엽·겨울 글로켄슈필)');
-  ok(mp.spring_night.ambience.some(a => a.id === 'cricket'), 'v1.3 밤 밤풀벌레 레이어');
-  ok(mp.spring_day.ambience.every(a => a.gain <= 0.08), 'v1.3 환경음은 아주 은은하게(≤0.08)');
+  ok(mp.spring_day.ambience.length === 0 && mp.summer_day.ambience.length === 0 && mp.autumn_day.ambience.length === 0 && mp.winter_day.ambience.length === 0 && mp.spring_night.ambience.length === 0, 'v1.3.1 계절·밤 합성 자연환경음(새·매미·낙엽·글로켄슈필·밤풀벌레) 완전 OFF');
+  ok(mp.spring_day.layers.join(',') === 'mp3:sunny' && mp.spring_night.layers.join(',') === 'mp3:evening', 'v1.3.1 BGM 레이어는 MP3 음악만');
+  ok(['spring', 'summer', 'autumn', 'winter'].every(se => ['morning', 'day', 'sunset', 'night'].every(ti => ['clear', 'cloudy', 'windy', 'rain'].every(w => AU.bgmMp3Profile(se, ti, w).ambience.length === 0))), 'v1.3.1 64조합 전부 합성 환경음 0개');
   var mpKeys = new Set(['spring', 'summer', 'autumn', 'winter'].flatMap(se => ['morning', 'day', 'sunset', 'night'].map(ti => JSON.stringify([AU.bgmMp3Profile(se, ti, 'clear').track, AU.bgmMp3Profile(se, ti, 'clear').playbackRate, AU.bgmMp3Profile(se, ti, 'clear').lowpassHz]))));
   ok(mpKeys.size >= 10, 'v1.3 16조합이 트랙·속도·로우패스로 서로 다름 (' + mpKeys.size + '가지)');
   (function () {
@@ -1152,7 +1152,8 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('audio/parkgame-bgm-sunny.mp3') >= 0 && builtHtml.indexOf('audio/parkgame-bgm-evening.mp3') >= 0, 'v1.3 MP3 BGM 2곡 상대경로 내장 참조');
   ok(builtHtml.indexOf('decodeAudioData') >= 0 && builtHtml.indexOf('createBufferSource') >= 0 && builtHtml.indexOf('createConvolver') >= 0, 'v1.3 MP3 디코드·루프 재생·리버브 체인');
   ok(builtHtml.indexOf('bgmMp3Profile') >= 0 && builtHtml.indexOf('weatherFromWind') >= 0 && builtHtml.indexOf('setWeather') >= 0, 'v1.3 계절×날씨×시간대 BGM 프로파일/날씨 API');
-  ['birds', 'cicada', 'leaves', 'chime', 'cricket', 'wind', 'rain'].forEach(id => ok(builtHtml.indexOf("'" + id + "'") >= 0, 'v1.3 자연 환경음 레이어: ' + id));
+  ok(builtHtml.indexOf('var AMBIENCE_ENABLED = false') >= 0, 'v1.3.1 합성 자연음 레이어 기본 완전 OFF 플래그');
+  ['birds', 'cicada', 'leaves', 'chime', 'cricket', 'wind', 'rain'].forEach(id => ok(builtHtml.indexOf("layer: '" + id + "'") < 0, 'v1.3.1 합성 자연음 레이어 비활성: ' + id));
   ['parkgame-bgm-sunny.mp3', 'parkgame-bgm-evening.mp3'].forEach(f => {
     const fp = path.join(ROOT, 'assets', 'audio', f);
     const wwwp = path.join(ROOT, 'android-project', 'www', 'audio', f);
@@ -1162,7 +1163,7 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;\n  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%)') >= 0, 'v1.3 미리보기 크림-민트 배경');
   ok(builtHtml.indexOf('preview-badge { position: absolute; right: 8px') >= 0, 'v1.3 3D 미리보기 배지 우측(클럽 가림 방지)');
   ok(builtHtml.indexOf('portraitLook') >= 0, 'v1.3 초상화 클릭 → 모자 동기화');
-  ok(builtHtml.indexOf('v1.3.0') >= 0, 'v1.3 버전 표기');
+  ok(builtHtml.indexOf('v1.3.1') >= 0 && builtHtml.indexOf('v1.3.0') < 0, 'v1.3.1 버전 표기');
   // README-KO.md 부주산 0건 (push 저장소 사본 기준)
   const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
   if (fs.existsSync(readmePath)) {

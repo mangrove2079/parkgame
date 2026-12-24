@@ -561,7 +561,7 @@ img { -webkit-user-drag: none; }
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.3.0</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.3.1</p>
       </div>
     </div>
   </section>
@@ -2135,11 +2135,12 @@ img { -webkit-user-drag: none; }
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* ============================================================
-   파크게임 v1.3 · 오디오 (audio.js)
+   파크게임 v1.3.1 · 오디오 (audio.js)
    - 실제 악기 MP3 BGM 2곡 내장(오프라인/APK): audio/parkgame-bgm-sunny.mp3 · audio/parkgame-bgm-evening.mp3
      · 시간대: morning/day → sunny, sunset/night → evening
      · 계절(재생속도·톤) × 날씨(필터·먹먹함) × 시간대(로우패스·리버브)별로 음악 분위기가 조금씩 달라짐
-     · 자연 환경음 레이어(새소리·매미·낙엽바람·겨울 글로켄슈필·밤풀벌레·빗소리·바람)를 아주 은은하게 합성
+     · v1.3.1: 합성 자연 환경음 레이어(새소리·매미·낙엽바람·겨울 글로켄슈필·밤풀벌레·빗소리·바람)는 기본 완전 OFF
+       (AMBIENCE_ENABLED = false) — 순수한 MP3 음악만 깨끗하고 선명하게 재생. EQ·로우패스·하이셸프·재생속도·리버브는 유지
      · MP3 로드/디코드 실패 시 기존 Web Audio 절차형 BGM으로 안전 폴백
    - Web Audio API 효과음(나무 클럽 타격음 "똑!/탁!") 유지
    - 첫 사용자 터치 후 시작(ctx resume) · 효과음(sfxOn) · 배경음악(bgmOn)은 설정에서 개별 ON/OFF
@@ -2264,23 +2265,26 @@ img { -webkit-user-drag: none; }
     evening: 'audio/parkgame-bgm-evening.mp3'  // 노을·밤용 (차분한 저녁 테마)
   };
   var SEASON_MP3 = {
-    spring: { rate: 1.00, lpMul: 1.06, highAdd: +0.5, lowAdd: 0.0, reverbAdd: 0.01, layer: 'birds', layerGain: 0.050 },
-    summer: { rate: 1.02, lpMul: 1.00, highAdd: +1.5, lowAdd: 0.0, reverbAdd: 0.00, layer: 'cicada', layerGain: 0.014 },
-    autumn: { rate: 0.97, lpMul: 0.90, highAdd: -1.0, lowAdd: +0.5, reverbAdd: 0.02, layer: 'leaves', layerGain: 0.040 },
-    winter: { rate: 0.94, lpMul: 0.82, highAdd: -2.0, lowAdd: +0.5, reverbAdd: 0.05, layer: 'chime', layerGain: 0.042 }
+    // v1.3.1: 합성 자연음 레이어 OFF(layer: null, layerGain: 0) — 속도·톤·리버브만 유지
+    spring: { rate: 1.00, lpMul: 1.06, highAdd: +0.5, lowAdd: 0.0, reverbAdd: 0.01, layer: null, layerGain: 0 },
+    summer: { rate: 1.02, lpMul: 1.00, highAdd: +1.5, lowAdd: 0.0, reverbAdd: 0.00, layer: null, layerGain: 0 },
+    autumn: { rate: 0.97, lpMul: 0.90, highAdd: -1.0, lowAdd: +0.5, reverbAdd: 0.02, layer: null, layerGain: 0 },
+    winter: { rate: 0.94, lpMul: 0.82, highAdd: -2.0, lowAdd: +0.5, reverbAdd: 0.05, layer: null, layerGain: 0 }
   };
   var TIME_MP3 = {
-    morning: { track: 'sunny', rate: 1.01, lowpassHz: 12000, highDb: +3.0, lowDb: 0.0, reverb: 0.05, volume: 0.86, layer: 'birds', layerGain: 0.030 },
+    morning: { track: 'sunny', rate: 1.01, lowpassHz: 12000, highDb: +3.0, lowDb: 0.0, reverb: 0.05, volume: 0.86, layer: null, layerGain: 0 },
     day:     { track: 'sunny', rate: 1.00, lowpassHz: 16000, highDb: +1.0, lowDb: 0.0, reverb: 0.00, volume: 0.80, layer: null, layerGain: 0 },
     sunset:  { track: 'evening', rate: 0.99, lowpassHz: 4500, highDb: -1.0, lowDb: +1.5, reverb: 0.10, volume: 0.85, layer: null, layerGain: 0 },
-    night:   { track: 'evening', rate: 0.94, lowpassHz: 2800, highDb: -3.0, lowDb: +2.5, reverb: 0.20, volume: 0.78, layer: 'cricket', layerGain: 0.022 }
+    night:   { track: 'evening', rate: 0.94, lowpassHz: 2800, highDb: -3.0, lowDb: +2.5, reverb: 0.20, volume: 0.78, layer: null, layerGain: 0 }
   };
   var WEATHER_MP3 = {
     clear:  { lpMul: 1.00, highMul: 1.00, highAdd: 0.0, lowAdd: 0.0, reverbMul: 1.00, volMul: 1.00, layer: null, layerGain: 0 },
     cloudy: { lpMul: 0.84, highMul: 0.45, highAdd: -1.0, lowAdd: +0.3, reverbMul: 1.15, volMul: 0.95, layer: null, layerGain: 0 },
-    windy:  { lpMul: 0.90, highMul: 0.70, highAdd: -0.5, lowAdd: 0.0, reverbMul: 1.00, volMul: 0.95, layer: 'wind', layerGain: 0.045 },
-    rain:   { lpMul: 0.62, highMul: 0.30, highAdd: -2.0, lowAdd: +1.0, reverbMul: 1.10, volMul: 0.95, layer: 'rain', layerGain: 0.075 }
+    windy:  { lpMul: 0.90, highMul: 0.70, highAdd: -0.5, lowAdd: 0.0, reverbMul: 1.00, volMul: 0.95, layer: null, layerGain: 0 },
+    rain:   { lpMul: 0.62, highMul: 0.30, highAdd: -2.0, lowAdd: +1.0, reverbMul: 1.10, volMul: 0.95, layer: null, layerGain: 0 }
   };
+  // v1.3.1: 합성 자연음(매미·귀뚜라미·새·글로켄슈필·바람·빗소리·낙엽) 앰비언트 레이어 마스터 스위치 — 기본 완전 OFF
+  var AMBIENCE_ENABLED = false;
   var WEATHER_IDS = ['clear', 'cloudy', 'windy', 'rain'];
   function normalizeWeather(w) { return WEATHER_IDS.indexOf(w) >= 0 ? w : 'clear'; }
   // 앱에는 별도 날씨 데이터가 없어 라운드 바람(speed m/s)으로 'windy'를 유추한다.
@@ -2305,7 +2309,7 @@ img { -webkit-user-drag: none; }
     addLayer(S.layer, S.layerGain);
     addLayer(T.layer, T.layerGain);
     addLayer(W.layer, W.layerGain);
-    var ambience = Object.keys(layers).map(function (id) { return { id: id, gain: Math.round(layers[id] * 1000) / 1000 }; });
+    var ambience = AMBIENCE_ENABLED ? Object.keys(layers).map(function (id) { return { id: id, gain: Math.round(layers[id] * 1000) / 1000 }; }) : [];
     return {
       season: se, time: ti, weather: we,
       track: T.track, trackSrc: MP3_TRACKS[T.track],
@@ -2596,6 +2600,7 @@ img { -webkit-user-drag: none; }
   /* ---------- v1.3: 자연 환경음 레이어 (절차 합성 — 아주 은은하게) ---------- */
   function ensureAmb() {
     var ctx = A.ctx; if (!ctx) return false;
+    if (!AMBIENCE_ENABLED) return false;   // v1.3.1: 합성 자연음 레이어 완전 OFF
     if (A.amb.ready) return true;
     try {
       A.amb.bus = ctx.createGain(); A.amb.bus.gain.value = 1; A.amb.bus.connect(A.bgmBus);
@@ -2703,6 +2708,8 @@ img { -webkit-user-drag: none; }
   }
   function applyAmbience(pr) {
     var ctx = A.ctx; if (!ctx) return;
+    // v1.3.1: 합성 자연음 레이어 OFF — 노이즈 버퍼·오실레이터·스케줄 타이머를 만들지 않고 기존 레이어도 정지
+    if (!AMBIENCE_ENABLED) { stopAmbience(); return; }
     if (!ensureAmb()) return;
     var want = {};
     (pr.ambience || []).forEach(function (a) { want[a.id] = a.gain; });
@@ -2735,6 +2742,7 @@ img { -webkit-user-drag: none; }
     } catch (e) {}
   }
   function playBirdChirp(g) {
+    if (!AMBIENCE_ENABLED) return;
     var ctx = A.ctx; if (!ctx) return;
     try {
       var base = 2400 + Math.random() * 1700;
@@ -2755,6 +2763,7 @@ img { -webkit-user-drag: none; }
     } catch (e) {}
   }
   function playChime(g) {
+    if (!AMBIENCE_ENABLED) return;
     var ctx = A.ctx; if (!ctx) return;
     try {
       var notes = [1567.98, 2093.00, 2637.02, 2349.32, 1975.53];
@@ -2772,6 +2781,7 @@ img { -webkit-user-drag: none; }
     } catch (e) {}
   }
   function ambTick() {
+    if (!AMBIENCE_ENABLED) return;
     var ctx = A.ctx; if (!ctx || !A.bgmOn || !A.bgm.running) return;
     var now = ctx.currentTime, g = A.amb.gains || {};
     if (g.birds > 0 && now >= A.amb.nextBird) {
@@ -2801,9 +2811,7 @@ img { -webkit-user-drag: none; }
       if (pr.season === 'winter' || pr.season === 'spring') {
         if (A.bgm.step % 4 === 1) tone(ctx, A.bgmFilter, { freq: n.mel * 2, toFreq: n.mel * 2, dur: 1.1, type: 'sine', gain: 0.022 * g, delay: 0.3 });
       }
-      if (pr.layers.indexOf('cricket') >= 0 && A.bgm.step % 4 === 2) {
-        tone(ctx, A.bgmFilter, { freq: 1760, toFreq: 1600, dur: 0.18, type: 'sine', gain: 0.008, delay: 0.4 });
-      }
+      // v1.3.1: 절차형 폴백에서도 밤풀벌레(귀뚜라미) 합성음 제거 — 멜로디·베이스만 재생
     }
     A.bgm.step++;
     if (A.bgm.running) {
@@ -7493,7 +7501,7 @@ img { -webkit-user-drag: none; }
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.3.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v1.3.1 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
