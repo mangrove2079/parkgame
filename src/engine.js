@@ -94,9 +94,16 @@
   function defaultCustom() {
     return {
       nick: '파크주연', gender: 'f', age: 'youth',
-      hat: 'cap', hatColor: 0, vestColor: 0, pantsColor: 0, sunglasses: true,
+      // v1.3: 기본값 = 초상화 '여 청년' 스타일 (크림 선바이저 · 딥에메랄드 조끼 · 크림 하의 · 선글라스 없음)
+      hat: 'visor', hatColor: 1, vestColor: 0, pantsColor: 0, sunglasses: false,
       club: 'classic', ball: 'white'
     };
+  }
+  // v1.3: 초상화 8종에 어울리는 모자(초상화 그림과 같은 종류·색) — 초상화를 누르면 3D도 이 모자로 맞춰진다
+  function portraitLook(gender, age) {
+    if (gender === 'f') return { hat: 'visor', hatColor: 1 };        // 크림 선바이저
+    if (age === 'senior') return { hat: 'bucket', hatColor: 1 };     // 크림 벅거지
+    return { hat: 'cap', hatColor: 0 };                              // 딜그린 볼캡
   }
   function sanitizeCustom(raw) {
     var d = defaultCustom();
@@ -894,7 +901,7 @@
     PENALTY_EVENTS: PENALTY_EVENTS,
     LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
-    defaultCustom: defaultCustom, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
+    defaultCustom: defaultCustom, portraitLook: portraitLook, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
     portraitKeyOf: portraitKeyOf, customizeColors: customizeColors, golferModelSpec: golferModelSpec, mixHex: mixHex,
     courseOf: courseOf, courseLabel: courseLabel, courseName: courseName, coursePairFor: coursePairFor, holeDefOf: holeDefOf,
     defaultSettings: defaultSettings, sanitizeSettings: sanitizeSettings, loadSettings: loadSettings, saveSettings: saveSettings,

@@ -135,9 +135,9 @@ img { -webkit-user-drag: none; }
 /* ---------- 내 골퍼 ---------- */
 .custom-top { display: flex; gap: 12px; align-items: center; margin-top: 2px; }
 .custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #F3EBD6 62%, #E7DAB6 100%); border: 1.5px solid var(--line); }
+  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%); border: 1.5px solid var(--line); }
 .preview-canvas { width: 100%; height: 100%; }
-.preview-badge { position: absolute; left: 8px; top: 8px; font-size: 9.5px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: var(--em); color: var(--cream); }
+.preview-badge { position: absolute; right: 8px; top: 8px; font-size: 9.5px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: var(--em); color: var(--cream); pointer-events: none; }
 .field-row { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .field-label { font-size: 12px; font-weight: 800; color: var(--em-deep); display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .field-label small { font-weight: 700; font-size: 10px; color: var(--muted); }

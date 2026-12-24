@@ -1,6 +1,6 @@
 /* 파크게임 · 남녀노소 리얼 파크골프게임 — 오프라인 캐시 서비스워커 (정적 웹 호스팅용 선택 기능) */
-const CACHE = 'parkgame-v1.2';
-const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE = 'parkgame-v1.3';
+const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './audio/parkgame-bgm-sunny.mp3', './audio/parkgame-bgm-evening.mp3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

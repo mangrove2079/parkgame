@@ -1,10 +1,12 @@
 /* ============================================================
-   파크게임 v1.2 · 오디오 (audio.js)
-   - Web Audio API 초경량·오프라인 효과음 + 은은한 계절·시간대 앰비언트 BGM
-   - 외부 MP3 없음. 첫 사용자 터치 후 시작(ctx resume).
-   - 효과음(sfxOn) · 배경음악(bgmOn)은 설정에서 개별 ON/OFF.
-   - 나무 클럽 타격음: 따뜻하고 묵직한 퍼시몬/단풍나무 헤드 "똑!/탁!" (저중역 220~480Hz)
-     날카로운 고역(2~6kHz) 화투 찰싹 소리 없음.
+   파크게임 v1.3 · 오디오 (audio.js)
+   - 실제 악기 MP3 BGM 2곡 내장(오프라인/APK): audio/parkgame-bgm-sunny.mp3 · audio/parkgame-bgm-evening.mp3
+     · 시간대: morning/day → sunny, sunset/night → evening
+     · 계절(재생속도·톤) × 날씨(필터·먹먹함) × 시간대(로우패스·리버브)별로 음악 분위기가 조금씩 달라짐
+     · 자연 환경음 레이어(새소리·매미·낙엽바람·겨울 글로켄슈필·밤풀벌레·빗소리·바람)를 아주 은은하게 합성
+     · MP3 로드/디코드 실패 시 기존 Web Audio 절차형 BGM으로 안전 폴백
+   - Web Audio API 효과음(나무 클럽 타격음 "똑!/탁!") 유지
+   - 첫 사용자 터치 후 시작(ctx resume) · 효과음(sfxOn) · 배경음악(bgmOn)은 설정에서 개별 ON/OFF
    ============================================================ */
 (function (global) {
   'use strict';
@@ -89,14 +91,14 @@
     return { kind: kind || 'click', gain: 0.08, tones: [], noise: null };
   }
 
-  /* ---------- 계절 × 시간대 BGM 프로파일 (순수 함수 — 16조합) ---------- */
+  /* ---------- 계절 × 시간대 절차형 BGM 프로파일 (v1.2 유지 — MP3 폴백 · 테스트용) ---------- */
   // 반환: { root(Hz), scale(반음 배열), tempo(ms), filterHz(lowpass), wave, reverbish(0~1), layers:[...] }
   function bgmProfile(season, time) {
     var S = {
-      spring: { root: 392.00, scale: [0, 2, 4, 7, 9], wave: 'sine', tempo: 2600, filterHz: 2400, arp: [0, 2, 4, 2], bass: 98.0, layers: ['breeze', 'chime'] },   // 맑은 펜타토닉 플루트+차임
-      summer: { root: 329.63, scale: [0, 2, 4, 5, 7, 9, 11], wave: 'triangle', tempo: 2300, filterHz: 2800, arp: [0, 4, 7, 4], bass: 82.41, layers: ['pad', 'breeze'] }, // 밝은 메이저 패드
-      autumn: { root: 261.63, scale: [0, 2, 4, 5, 7, 9], wave: 'triangle', tempo: 3000, filterHz: 1700, arp: [0, 3, 5, 4], bass: 130.81, layers: ['warm', 'leaves'] },   // 따뜻한 어쿠스틱·노을 화음
-      winter: { root: 440.00, scale: [0, 2, 4, 7, 11], wave: 'sine', tempo: 3200, filterHz: 2100, arp: [0, 4, 7, 11], bass: 110.0, layers: ['bell', 'snow'] }         // 포근한 오르골/벨
+      spring: { root: 392.00, scale: [0, 2, 4, 7, 9], wave: 'sine', tempo: 2600, filterHz: 2400, arp: [0, 2, 4, 2], bass: 98.0, layers: ['breeze', 'chime'] },
+      summer: { root: 329.63, scale: [0, 2, 4, 5, 7, 9, 11], wave: 'triangle', tempo: 2300, filterHz: 2800, arp: [0, 4, 7, 4], bass: 82.41, layers: ['pad', 'breeze'] },
+      autumn: { root: 261.63, scale: [0, 2, 4, 5, 7, 9], wave: 'triangle', tempo: 3000, filterHz: 1700, arp: [0, 3, 5, 4], bass: 130.81, layers: ['warm', 'leaves'] },
+      winter: { root: 440.00, scale: [0, 2, 4, 7, 11], wave: 'sine', tempo: 3200, filterHz: 2100, arp: [0, 4, 7, 11], bass: 110.0, layers: ['bell', 'snow'] }
     }[season] || { root: 392.00, scale: [0, 2, 4, 7, 9], wave: 'sine', tempo: 2600, filterHz: 2200, arp: [0, 2, 4, 2], bass: 98.0, layers: ['breeze'] };
     var T = {
       morning: { tempoMul: 1.05, filterMul: 1.0, gain: 0.07, layers: ['dew'] },
@@ -113,19 +115,97 @@
     };
   }
   function bgmNotes(profile, step) {
-    // 한 스텝의 음 2개(베이스 + 아르페지오) — 부드러운 반복
     var sc = profile.scale;
-    var semi = sc[(profile.arp[step % profile.arp.length] + (step % 8 >= 4 ? 0 : 0)) % sc.length];
+    var semi = sc[(profile.arp[step % profile.arp.length]) % sc.length];
     var mel = profile.root * Math.pow(2, semi / 12);
     var bass = profile.bass * Math.pow(2, (step % 4 === 2 ? 7 : 0) / 12);
     return { mel: mel, bass: bass };
   }
 
+  /* ---------- v1.3: 실제 악기 MP3 BGM + 계절×날씨×시간대 프로파일 (순수 함수) ---------- */
+  var MP3_TRACKS = {
+    sunny: 'audio/parkgame-bgm-sunny.mp3',     // 맑은 낮·아침용 (밝은 어쿠스틱)
+    evening: 'audio/parkgame-bgm-evening.mp3'  // 노을·밤용 (차분한 저녁 테마)
+  };
+  var SEASON_MP3 = {
+    spring: { rate: 1.00, lpMul: 1.06, highAdd: +0.5, lowAdd: 0.0, reverbAdd: 0.01, layer: 'birds', layerGain: 0.050 },
+    summer: { rate: 1.02, lpMul: 1.00, highAdd: +1.5, lowAdd: 0.0, reverbAdd: 0.00, layer: 'cicada', layerGain: 0.014 },
+    autumn: { rate: 0.97, lpMul: 0.90, highAdd: -1.0, lowAdd: +0.5, reverbAdd: 0.02, layer: 'leaves', layerGain: 0.040 },
+    winter: { rate: 0.94, lpMul: 0.82, highAdd: -2.0, lowAdd: +0.5, reverbAdd: 0.05, layer: 'chime', layerGain: 0.042 }
+  };
+  var TIME_MP3 = {
+    morning: { track: 'sunny', rate: 1.01, lowpassHz: 12000, highDb: +3.0, lowDb: 0.0, reverb: 0.05, volume: 0.86, layer: 'birds', layerGain: 0.030 },
+    day:     { track: 'sunny', rate: 1.00, lowpassHz: 16000, highDb: +1.0, lowDb: 0.0, reverb: 0.00, volume: 0.80, layer: null, layerGain: 0 },
+    sunset:  { track: 'evening', rate: 0.99, lowpassHz: 4500, highDb: -1.0, lowDb: +1.5, reverb: 0.10, volume: 0.85, layer: null, layerGain: 0 },
+    night:   { track: 'evening', rate: 0.94, lowpassHz: 2800, highDb: -3.0, lowDb: +2.5, reverb: 0.20, volume: 0.78, layer: 'cricket', layerGain: 0.022 }
+  };
+  var WEATHER_MP3 = {
+    clear:  { lpMul: 1.00, highMul: 1.00, highAdd: 0.0, lowAdd: 0.0, reverbMul: 1.00, volMul: 1.00, layer: null, layerGain: 0 },
+    cloudy: { lpMul: 0.84, highMul: 0.45, highAdd: -1.0, lowAdd: +0.3, reverbMul: 1.15, volMul: 0.95, layer: null, layerGain: 0 },
+    windy:  { lpMul: 0.90, highMul: 0.70, highAdd: -0.5, lowAdd: 0.0, reverbMul: 1.00, volMul: 0.95, layer: 'wind', layerGain: 0.045 },
+    rain:   { lpMul: 0.62, highMul: 0.30, highAdd: -2.0, lowAdd: +1.0, reverbMul: 1.10, volMul: 0.95, layer: 'rain', layerGain: 0.075 }
+  };
+  var WEATHER_IDS = ['clear', 'cloudy', 'windy', 'rain'];
+  function normalizeWeather(w) { return WEATHER_IDS.indexOf(w) >= 0 ? w : 'clear'; }
+  // 앱에는 별도 날씨 데이터가 없어 라운드 바람(speed m/s)으로 'windy'를 유추한다.
+  function weatherFromWind(wind) {
+    var sp = wind && typeof wind === 'object' ? Number(wind.speed) || 0 : 0;
+    return sp >= 2.2 ? 'windy' : 'clear';
+  }
+
+  function bgmMp3Profile(season, time, weather) {
+    var se = SEASON_MP3[season] ? season : 'spring';
+    var ti = TIME_MP3[time] ? time : 'day';
+    var we = normalizeWeather(weather);
+    var S = SEASON_MP3[se], T = TIME_MP3[ti], W = WEATHER_MP3[we];
+    var rate = clamp(T.rate * S.rate, 0.90, 1.08);
+    var lowpassHz = clamp(Math.round(T.lowpassHz * W.lpMul), 1200, 18000);
+    var highShelfDb = clamp(((T.highDb + S.highAdd) * W.highMul) + W.highAdd, -9, 6);
+    var lowShelfDb = clamp(T.lowDb + S.lowAdd + W.lowAdd, -3, 5);
+    var reverb = clamp((T.reverb + S.reverbAdd) * W.reverbMul, 0, 0.36);
+    var volume = clamp(T.volume * W.volMul, 0.6, 0.95);
+    var layers = {};
+    function addLayer(id, g) { if (!id || !(g > 0)) return; layers[id] = Math.max(layers[id] || 0, g); }
+    addLayer(S.layer, S.layerGain);
+    addLayer(T.layer, T.layerGain);
+    addLayer(W.layer, W.layerGain);
+    var ambience = Object.keys(layers).map(function (id) { return { id: id, gain: Math.round(layers[id] * 1000) / 1000 }; });
+    return {
+      season: se, time: ti, weather: we,
+      track: T.track, trackSrc: MP3_TRACKS[T.track],
+      playbackRate: Math.round(rate * 1000) / 1000,
+      lowpassHz: lowpassHz, highShelfDb: Math.round(highShelfDb * 100) / 100, lowShelfDb: Math.round(lowShelfDb * 100) / 100,
+      reverbWet: Math.round(reverb * 1000) / 1000, volume: Math.round(volume * 1000) / 1000,
+      ambience: ambience,
+      layers: ['mp3:' + T.track].concat(ambience.map(function (a) { return a.id; }))
+    };
+  }
+  function sameMp3Profile(a, b) {
+    if (!a || !b) return false;
+    if (a.season !== b.season || a.time !== b.time || a.weather !== b.weather || a.track !== b.track) return false;
+    if (Math.abs(a.playbackRate - b.playbackRate) > 1e-3 || a.lowpassHz !== b.lowpassHz) return false;
+    if (Math.abs(a.highShelfDb - b.highShelfDb) > 1e-3 || Math.abs(a.lowShelfDb - b.lowShelfDb) > 1e-3) return false;
+    if (Math.abs(a.reverbWet - b.reverbWet) > 1e-3 || Math.abs(a.volume - b.volume) > 1e-3) return false;
+    if (a.ambience.length !== b.ambience.length) return false;
+    for (var i = 0; i < a.ambience.length; i++) {
+      if (a.ambience[i].id !== b.ambience[i].id || Math.abs(a.ambience[i].gain - b.ambience[i].gain) > 1e-3) return false;
+    }
+    return true;
+  }
+
   /* ---------- Web Audio 런타임 ---------- */
+  var MP3_GAIN_SCALE = 0.42;   // 전체 배경음량(은은하게)
   var A = {
     ctx: null, master: null, sfxBus: null, bgmBus: null, bgmFilter: null,
     sfxOn: true, bgmOn: true,
-    bgm: { timer: 0, profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day' }
+    weather: 'clear',
+    bgm: { timer: 0, profile: null, mp3Profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day', mode: 'idle' },
+    mp3: {
+      buffer: {}, loading: {}, loaded: {}, failed: {}, mode: 'idle',
+      src: null, srcTrack: null, gain: null, low: null, high: null, lowshelf: null, dry: null, conv: null, wet: null, chainReady: false,
+      playing: false, startedAt: 0
+    },
+    amb: { ready: false, bus: null, gains: {}, nodes: {}, noiseBuf: null, timer: 0, active: false, nextBird: 0, nextChime: 0, activeLayers: [] }
   };
 
   function ensure() {
@@ -198,27 +278,393 @@
 
   function sfxAllowed() { return A.sfxOn; }
 
-  /* ---------- BGM 스케줄러 ---------- */
+  /* ---------- v1.3: MP3 BGM 체인 ---------- */
+  function makeImpulse(ctx, seconds, decay) {
+    // 간단한 잔향 임펄스 (노이즈 감쇠) — 노을/밤의 아늑한 공간감
+    var rate = ctx.sampleRate, len = Math.max(1, Math.floor(rate * seconds));
+    var buf = ctx.createBuffer(2, len, rate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) {
+        var t = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < rate * 0.01 ? 0.15 : 1);
+      }
+    }
+    return buf;
+  }
+  function ensureMp3Chain(ctx) {
+    if (A.mp3.chainReady || !ctx) return;
+    try {
+      A.mp3.gain = ctx.createGain(); A.mp3.gain.gain.value = 0.0001;
+      A.mp3.low = ctx.createBiquadFilter(); A.mp3.low.type = 'lowpass'; A.mp3.low.frequency.value = 16000; A.mp3.low.Q.value = 0.45;
+      A.mp3.high = ctx.createBiquadFilter(); A.mp3.high.type = 'highshelf'; A.mp3.high.frequency.value = 3200; A.mp3.high.gain.value = 1;
+      A.mp3.lowshelf = ctx.createBiquadFilter(); A.mp3.lowshelf.type = 'lowshelf'; A.mp3.lowshelf.frequency.value = 220; A.mp3.lowshelf.gain.value = 0;
+      A.mp3.dry = ctx.createGain(); A.mp3.dry.gain.value = 1;
+      A.mp3.wet = ctx.createGain(); A.mp3.wet.gain.value = 0;
+      A.mp3.gain.connect(A.mp3.low); A.mp3.low.connect(A.mp3.high); A.mp3.high.connect(A.mp3.lowshelf);
+      A.mp3.lowshelf.connect(A.mp3.dry); A.mp3.dry.connect(A.bgmBus);
+      A.mp3.lowshelf.connect(A.mp3.wet); A.mp3.wet.connect(A.bgmBus);
+      if (ctx.createConvolver) {
+        try {
+          A.mp3.conv = ctx.createConvolver();
+          A.mp3.conv.buffer = makeImpulse(ctx, 1.9, 2.6);
+          // wet 경로: lowshelf → convolver → wet → bgmBus
+          try { A.mp3.lowshelf.disconnect(A.mp3.wet); } catch (e1) {}
+          A.mp3.lowshelf.connect(A.mp3.conv); A.mp3.conv.connect(A.mp3.wet); A.mp3.wet.connect(A.bgmBus);
+        } catch (e2) { try { A.mp3.lowshelf.connect(A.mp3.wet); } catch (e3) {} }
+      }
+      A.mp3.chainReady = true;
+    } catch (e) { A.mp3.chainReady = false; }
+  }
+  function setParam(param, value, now, tau) {
+    if (!param) return;
+    try {
+      if (param.setTargetAtTime) param.setTargetAtTime(value, now, tau || 0.12);
+      else param.value = value;
+    } catch (e) { try { param.value = value; } catch (e2) {} }
+  }
+  function setNow(param, value) {
+    if (!param) return;
+    try { param.value = value; } catch (e) {}
+  }
+
+  // file:// 로 단일 HTML을 직접 연 경우(오프라인 브라우저) fetch가 막혀 콘솔 오류가 나므로,
+  // http(s) 환경(Capacitor APK · 로컬 서버 · 웹호스팅)에서만 MP3를 불러오고 file://는 절차형 BGM으로 폴백한다.
+  function mp3Allowed() {
+    try { return !(global.location && global.location.protocol === 'file:'); } catch (e) { return true; }
+  }
+  function loadMp3(track) {
+    var ctx = ensure();
+    if (!ctx) return Promise.reject(new Error('no-audio-context'));
+    if (!mp3Allowed()) return Promise.reject(new Error('file-protocol-synth-fallback'));
+    if (A.mp3.buffer[track]) return Promise.resolve(A.mp3.buffer[track]);
+    if (A.mp3.loading[track]) return A.mp3.loading[track];
+    var url = MP3_TRACKS[track];
+    var p;
+    try {
+      if (typeof fetch !== 'function') throw new Error('no-fetch');
+      p = fetch(url, { cache: 'force-cache' }).then(function (res) {
+        if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+        return res.arrayBuffer();
+      }).then(function (ab) {
+        return new Promise(function (resolve, reject) {
+          var settled = false;
+          function ok(b) { if (!settled) { settled = true; resolve(b); } }
+          function bad(e) { if (!settled) { settled = true; reject(e || new Error('decode-failed')); } }
+          try {
+            var ret = ctx.decodeAudioData(ab, ok, bad);
+            if (ret && typeof ret.then === 'function') ret.then(ok, bad);
+          } catch (e) { bad(e); }
+        });
+      }).then(function (buf) {
+        A.mp3.buffer[track] = buf; A.mp3.loaded[track] = true;
+        delete A.mp3.loading[track];
+        return buf;
+      });
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    p = p.catch(function (err) {
+      A.mp3.failed[track] = String((err && err.message) || err || 'load-failed');
+      delete A.mp3.loading[track];
+      throw err;
+    });
+    A.mp3.loading[track] = p;
+    return p;
+  }
+  function preload() {
+    var ctx = ensure();
+    if (!ctx) return Promise.resolve({ loaded: {}, failed: {} });
+    var ps = ['sunny', 'evening'].map(function (t) { return loadMp3(t).catch(function () { return null; }); });
+    return Promise.all(ps).then(function () { return { loaded: Object.keys(A.mp3.loaded), failed: A.mp3.failed }; });
+  }
+
+  function stopMp3Source() {
+    if (A.mp3.src) {
+      try { A.mp3.src.stop(); } catch (e) {}
+      try { A.mp3.src.disconnect(); } catch (e2) {}
+      A.mp3.src = null;
+    }
+    A.mp3.playing = false;
+  }
+  function applyMp3Chain(pr) {
+    var ctx = A.ctx; if (!ctx || !A.mp3.chainReady) return;
+    var now = ctx.currentTime;
+    setParam(A.mp3.gain.gain, Math.max(0.0002, pr.volume * MP3_GAIN_SCALE), now, 0.18);
+    setParam(A.mp3.low.frequency, pr.lowpassHz, now, 0.25);
+    setParam(A.mp3.high.gain, pr.highShelfDb, now, 0.25);
+    setParam(A.mp3.lowshelf.gain, pr.lowShelfDb, now, 0.25);
+    setParam(A.mp3.wet.gain, pr.reverbWet, now, 0.3);
+    if (A.mp3.src && A.mp3.playing) {
+      try {
+        if (A.mp3.src.playbackRate.setTargetAtTime) A.mp3.src.playbackRate.setTargetAtTime(pr.playbackRate, now, 0.25);
+        else A.mp3.src.playbackRate.value = pr.playbackRate;
+      } catch (e) { try { A.mp3.src.playbackRate.value = pr.playbackRate; } catch (e2) {} }
+    }
+  }
+  function startMp3Source(pr) {
+    var ctx = ensure(); if (!ctx) return false;
+    ensureMp3Chain(ctx);
+    var buf = A.mp3.buffer[pr.track];
+    if (!buf || !A.mp3.chainReady) return false;
+    stopMp3Source();
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      try { src.playbackRate.value = pr.playbackRate; } catch (e) {}
+      src.connect(A.mp3.gain);
+      src.start(0);
+      A.mp3.src = src; A.mp3.srcTrack = pr.track; A.mp3.playing = true; A.mp3.startedAt = Date.now();
+      A.mp3.mode = 'mp3';
+      return true;
+    } catch (e) { A.mp3.playing = false; return false; }
+  }
+  function startMp3Flow(pr) {
+    var ctx = ensure(); if (!ctx) return;
+    if (!mp3Allowed()) { enableSynthFallback(); return; }
+    ensureMp3Chain(ctx);
+    if (A.mp3.buffer[pr.track]) {
+      A.mp3.mode = 'mp3';
+      startMp3Source(pr);
+      applyMp3Chain(pr);
+      return;
+    }
+    if (A.mp3.failed[pr.track] && !A.mp3.loading[pr.track]) {
+      // 이미 실패한 트랙 → 절차형 BGM으로 안전 폴백
+      enableSynthFallback();
+      return;
+    }
+    A.mp3.mode = 'mp3';
+    // 아직 디코드 전: 로드 완료되면 현재 프로파일과 같을 때만 재생 시작
+    loadMp3(pr.track).then(function () {
+      if (!A.bgm.running || !A.bgmOn || !A.bgm.mp3Profile) return;
+      var cur = A.bgm.mp3Profile;
+      if (cur.track !== pr.track) return;   // 이미 다른 트랙으로 바뀜
+      startMp3Source(cur);
+      applyMp3Chain(cur);
+    }).catch(function () {
+      // MP3 실패 → 절차형 BGM으로 안전 폴백
+      enableSynthFallback();
+    });
+  }
+  function enableSynthFallback() {
+    if (!A.bgm.running || !A.bgmOn) return;
+    A.mp3.mode = 'synth'; A.bgm.mode = 'synth';
+    stopMp3Source();
+    var ctx = A.ctx; if (!ctx || !A.bgmFilter) return;
+    try { A.bgmFilter.frequency.value = A.bgm.profile ? A.bgm.profile.filterHz : 2200; } catch (e) {}
+    fadeBgmTo(A.bgm.profile ? Math.min(1, A.bgm.profile.gain / 0.065 * 0.85) : 0.85, 400);
+    bgmStep();
+  }
+
+  /* ---------- v1.3: 자연 환경음 레이어 (절차 합성 — 아주 은은하게) ---------- */
+  function ensureAmb() {
+    var ctx = A.ctx; if (!ctx) return false;
+    if (A.amb.ready) return true;
+    try {
+      A.amb.bus = ctx.createGain(); A.amb.bus.gain.value = 1; A.amb.bus.connect(A.bgmBus);
+      var rate = ctx.sampleRate, len = Math.floor(rate * 2.0);
+      var buf = ctx.createBuffer(1, len, rate);
+      var d = buf.getChannelData(0);
+      // 부드러운 핑크빛 노이즈 (간단한 저역 강조 필터)
+      var last = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        last = last * 0.86 + white * 0.14;
+        d[i] = last * 1.8 + white * 0.25;
+      }
+      A.amb.noiseBuf = buf;
+      A.amb.ready = true;
+      return true;
+    } catch (e) { A.amb.ready = false; return false; }
+  }
+  function makeLoopNoise(ctx) {
+    var src = ctx.createBufferSource(); src.buffer = A.amb.noiseBuf; src.loop = true;
+    return src;
+  }
+  function ambNode(id) {
+    if (A.amb.nodes[id]) return A.amb.nodes[id];
+    var ctx = A.ctx; if (!ctx || !A.amb.ready) return null;
+    try {
+      if (id === 'wind') {
+        // 바람결: 노이즈 → 로우패스(느린 LFO 스윕) → 트레몰로 → 출력
+        var src = makeLoopNoise(ctx);
+        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 460; f.Q.value = 0.6;
+        var amp = ctx.createGain(); amp.gain.value = 0.72;
+        var out = ctx.createGain(); out.gain.value = 0.0001;
+        src.connect(f); f.connect(amp); amp.connect(out); out.connect(A.amb.bus);
+        var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.11;
+        var lfoG = ctx.createGain(); lfoG.gain.value = 210;
+        lfo.connect(lfoG); lfoG.connect(f.frequency); lfo.start();
+        var lfo2 = ctx.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 0.23;
+        var lfo2G = ctx.createGain(); lfo2G.gain.value = 0.28;
+        lfo2.connect(lfo2G); lfo2G.connect(amp.gain); lfo2.start();
+        src.start();
+        A.amb.nodes[id] = { out: out, src: src };
+        return A.amb.nodes[id];
+      }
+      if (id === 'rain') {
+        // 부드러운 빗소리: 노이즈 → 하이패스 420 → 로우패스 3600 → 출력
+        var rs = makeLoopNoise(ctx);
+        var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.5;
+        var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; lp.Q.value = 0.5;
+        var rout = ctx.createGain(); rout.gain.value = 0.0001;
+        var ramp = ctx.createGain(); ramp.gain.value = 0.9;
+        rs.connect(hp); hp.connect(lp); lp.connect(ramp); ramp.connect(rout); rout.connect(A.amb.bus);
+        var rlfo = ctx.createOscillator(); rlfo.type = 'sine'; rlfo.frequency.value = 0.17;
+        var rlfoG = ctx.createGain(); rlfoG.gain.value = 0.08;
+        rlfo.connect(rlfoG); rlfoG.connect(ramp.gain); rlfo.start();
+        rs.start();
+        A.amb.nodes[id] = { out: rout, src: rs };
+        return A.amb.nodes[id];
+      }
+      if (id === 'leaves') {
+        // 낙엽 바람: 노이즈 → 밴드패스 950(Q 0.8, LFO 스윕) → 출력
+        var ls = makeLoopNoise(ctx);
+        var bf = ctx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 950; bf.Q.value = 0.75;
+        var lamp = ctx.createGain(); lamp.gain.value = 0.7;
+        var lout = ctx.createGain(); lout.gain.value = 0.0001;
+        ls.connect(bf); bf.connect(lamp); lamp.connect(lout); lout.connect(A.amb.bus);
+        var llfo = ctx.createOscillator(); llfo.type = 'sine'; llfo.frequency.value = 0.31;
+        var llfoG = ctx.createGain(); llfoG.gain.value = 300;
+        llfo.connect(llfoG); llfoG.connect(bf.frequency); llfo.start();
+        var llfo2 = ctx.createOscillator(); llfo2.type = 'sine'; llfo2.frequency.value = 0.47;
+        var llfo2G = ctx.createGain(); llfo2G.gain.value = 0.24;
+        llfo2.connect(llfo2G); llfo2G.connect(lamp.gain); llfo2.start();
+        ls.start();
+        A.amb.nodes[id] = { out: lout, src: ls };
+        return A.amb.nodes[id];
+      }
+      if (id === 'cicada') {
+        // 여름 매미 소곤거림: 노이즈 → 밴드패스 5200(Q 2.2) → 빠른 트레몰로(34Hz) → 출력 (아주 작게)
+        var cs = makeLoopNoise(ctx);
+        var cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = 5200; cb.Q.value = 2.2;
+        var camp = ctx.createGain(); camp.gain.value = 0.55;
+        var cout = ctx.createGain(); cout.gain.value = 0.0001;
+        cs.connect(cb); cb.connect(camp); camp.connect(cout); cout.connect(A.amb.bus);
+        var clfo = ctx.createOscillator(); clfo.type = 'sine'; clfo.frequency.value = 34;
+        var clfoG = ctx.createGain(); clfoG.gain.value = 0.42;
+        clfo.connect(clfoG); clfoG.connect(camp.gain); clfo.start();
+        cs.start();
+        A.amb.nodes[id] = { out: cout, src: cs };
+        return A.amb.nodes[id];
+      }
+      if (id === 'cricket') {
+        // 밤풀벌레: 높은 사인파(3.8kHz) → 26Hz 트레몰로 → 출력 (아주 작게)
+        var osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = 3850;
+        var oamp = ctx.createGain(); oamp.gain.value = 0.5;
+        var oout = ctx.createGain(); oout.gain.value = 0.0001;
+        osc.connect(oamp); oamp.connect(oout); oout.connect(A.amb.bus);
+        var olfo = ctx.createOscillator(); olfo.type = 'sine'; olfo.frequency.value = 26;
+        var olfoG = ctx.createGain(); olfoG.gain.value = 0.48;
+        olfo.connect(olfoG); olfoG.connect(oamp.gain); olfo.start();
+        osc.start();
+        A.amb.nodes[id] = { out: oout, osc: osc };
+        return A.amb.nodes[id];
+      }
+    } catch (e) { return null; }
+    return null;
+  }
+  function applyAmbience(pr) {
+    var ctx = A.ctx; if (!ctx) return;
+    if (!ensureAmb()) return;
+    var want = {};
+    (pr.ambience || []).forEach(function (a) { want[a.id] = a.gain; });
+    A.amb.activeLayers = Object.keys(want);
+    // 연속 레이어
+    ['wind', 'rain', 'leaves', 'cicada', 'cricket'].forEach(function (id) {
+      var g = want[id] || 0;
+      if (g <= 0 && !A.amb.nodes[id]) return;
+      var n = ambNode(id); if (!n) return;
+      var now = ctx.currentTime;
+      setParam(n.out.gain, g > 0 ? Math.max(0.0002, g) : 0.0001, now, 0.4);
+    });
+    A.amb.gains = want;
+    // 스케줄 레이어(새소리·글로켄슈필)
+    if ((want.birds > 0 || want.chime > 0) && !A.amb.timer) {
+      var now2 = ctx.currentTime;
+      A.amb.nextBird = now2 + 0.8; A.amb.nextChime = now2 + 1.6;
+      A.amb.timer = global.setInterval(ambTick, 380);
+    }
+  }
+  function stopAmbience() {
+    if (A.amb.timer) { try { global.clearInterval(A.amb.timer); } catch (e) {} A.amb.timer = 0; }
+    A.amb.activeLayers = [];
+    var ctx = A.ctx; if (!ctx) return;
+    try {
+      Object.keys(A.amb.nodes).forEach(function (id) {
+        var n = A.amb.nodes[id];
+        if (n && n.out) setParam(n.out.gain, 0.0001, ctx.currentTime, 0.2);
+      });
+    } catch (e) {}
+  }
+  function playBirdChirp(g) {
+    var ctx = A.ctx; if (!ctx) return;
+    try {
+      var base = 2400 + Math.random() * 1700;
+      var n = 2 + Math.floor(Math.random() * 3);
+      for (var i = 0; i < n; i++) {
+        var t0 = ctx.currentTime + i * (0.085 + Math.random() * 0.05);
+        var o = ctx.createOscillator(), gg = ctx.createGain();
+        o.type = 'sine';
+        var f0 = base * (0.92 + Math.random() * 0.2);
+        o.frequency.setValueAtTime(f0, t0);
+        try { o.frequency.exponentialRampToValueAtTime(f0 * (1.18 + Math.random() * 0.25), t0 + 0.07); } catch (e1) {}
+        var peak = Math.max(0.0004, g * 0.55);
+        gg.gain.setValueAtTime(0.0001, t0);
+        try { gg.gain.exponentialRampToValueAtTime(peak, t0 + 0.012); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09); } catch (e2) {}
+        o.connect(gg); gg.connect(A.amb.bus);
+        o.start(t0); o.stop(t0 + 0.12);
+      }
+    } catch (e) {}
+  }
+  function playChime(g) {
+    var ctx = A.ctx; if (!ctx) return;
+    try {
+      var notes = [1567.98, 2093.00, 2637.02, 2349.32, 1975.53];
+      var f = notes[Math.floor(Math.random() * notes.length)];
+      var t0 = ctx.currentTime;
+      var o = ctx.createOscillator(), o2 = ctx.createOscillator(), gg = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      o2.type = 'sine'; o2.frequency.value = f * 2.01;
+      var peak = Math.max(0.0004, g * 0.5);
+      gg.gain.setValueAtTime(0.0001, t0);
+      try { gg.gain.exponentialRampToValueAtTime(peak, t0 + 0.015); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5); } catch (e1) {}
+      var g2 = ctx.createGain(); g2.gain.value = 0.25;
+      o.connect(gg); o2.connect(g2); g2.connect(gg); gg.connect(A.amb.bus);
+      o.start(t0); o.stop(t0 + 1.6); o2.start(t0); o2.stop(t0 + 1.6);
+    } catch (e) {}
+  }
+  function ambTick() {
+    var ctx = A.ctx; if (!ctx || !A.bgmOn || !A.bgm.running) return;
+    var now = ctx.currentTime, g = A.amb.gains || {};
+    if (g.birds > 0 && now >= A.amb.nextBird) {
+      playBirdChirp(g.birds);
+      A.amb.nextBird = now + 1.7 + Math.random() * 3.4;
+    }
+    if (g.chime > 0 && now >= A.amb.nextChime) {
+      playChime(g.chime);
+      A.amb.nextChime = now + 2.6 + Math.random() * 4.0;
+    }
+  }
+
+  /* ---------- 절차형 BGM 스케줄러 (MP3 폴백 전용 — v1.2 유지) ---------- */
   function stopBgmTimer() {
     if (A.bgm.timer) { try { global.clearTimeout(A.bgm.timer); } catch (e) {} A.bgm.timer = 0; }
     if (A.bgm.fadeTimer) { try { global.clearTimeout(A.bgm.fadeTimer); } catch (e) {} A.bgm.fadeTimer = 0; }
   }
   function bgmStep() {
-    if (!A.bgm.running || !A.bgm.profile) return;
+    if (!A.bgm.running || !A.bgm.profile || A.bgm.mode !== 'synth') return;
     var ctx = A.ctx;
     if (ctx && A.bgmOn) {
       var pr = A.bgm.profile;
       var n = bgmNotes(pr, A.bgm.step);
       var g = pr.gain / 0.065;
-      // 멜로디(아르페지오) 아주 은은하게
       tone(ctx, A.bgmFilter, { freq: n.mel, toFreq: n.mel, dur: Math.min(2.4, pr.tempo / 1000 * 0.9), type: pr.wave, gain: 0.055 * g, delay: 0 });
-      // 2스텝마다 부드러운 베이스
       if (A.bgm.step % 2 === 0) tone(ctx, A.bgmFilter, { freq: n.bass, toFreq: n.bass, dur: 2.2, type: 'sine', gain: 0.05 * g, delay: 0.05 });
-      // 한 스텝 걸러 아주 작은 반짝임(차임)
       if (pr.season === 'winter' || pr.season === 'spring') {
         if (A.bgm.step % 4 === 1) tone(ctx, A.bgmFilter, { freq: n.mel * 2, toFreq: n.mel * 2, dur: 1.1, type: 'sine', gain: 0.022 * g, delay: 0.3 });
       }
-      // 밤풀벌레/바람 레이어 (아주 작게)
       if (pr.layers.indexOf('cricket') >= 0 && A.bgm.step % 4 === 2) {
         tone(ctx, A.bgmFilter, { freq: 1760, toFreq: 1600, dur: 0.18, type: 'sine', gain: 0.008, delay: 0.4 });
       }
@@ -242,40 +688,65 @@
     if (done) A.bgm.fadeTimer = global.setTimeout(done, ms + 20);
   }
 
-  // 계절/시간대 설정 + ON/OFF. ON이면 크로스페이드로 부드럽게 전환.
-  function setBgm(season, time, on) {
+  function currentMp3Profile() { return bgmMp3Profile(A.bgm.season, A.bgm.time, A.weather); }
+
+  // 계절/시간대 설정 + ON/OFF (+ v1.3: 날씨). ON이면 부드럽게 전환.
+  function setBgm(season, time, on, weather) {
     var pr = bgmProfile(season || 'spring', time || 'day');
-    var same = A.bgm.profile && A.bgm.profile.season === pr.season && A.bgm.profile.time === pr.time;
     A.bgm.season = pr.season; A.bgm.time = pr.time;
+    if (weather !== undefined && weather !== null) A.weather = normalizeWeather(weather);
+    var mpr = currentMp3Profile();
     A.bgmOn = !!on;
     if (!A.bgmOn) {
-      stopBgmTimer();
-      A.bgm.running = false;
+      stopBgmTimer(); stopAmbience();
+      A.bgm.running = false; A.bgm.mode = 'idle';
+      stopMp3Source();
       if (A.ctx) fadeBgmTo(0, 300);
       return pr;
     }
     var ctx = ensure();
-    if (!ctx || !A.bgmFilter) return pr;
-    try { A.bgmFilter.frequency.value = pr.filterHz; } catch (e) {}
-    if (same && A.bgm.running) return pr;   // 같은 프로파일이면 계속 재생
-    // 크로스페이드: 기존 소리를 잠시 줄이고 새 프로파일로 전환
+    if (!ctx) return pr;
+    A.bgm.profile = pr; A.bgm.mp3Profile = mpr;
+    if (A.bgm.running && A.mp3.mode === 'mp3' && A.mp3.playing && sameMp3Profile(A.bgm.appliedMp3, mpr)) {
+      return pr;   // 같은 프로파일이면 계속 재생
+    }
     stopBgmTimer();
-    A.bgm.profile = pr; A.bgm.step = 0; A.bgm.running = true;
-    fadeBgmTo(0, 220, function () {
+    A.bgm.running = true;
+    A.bgm.appliedMp3 = mpr;
+    fadeBgmTo(0, 130, function () {
       if (!A.bgm.running || !A.bgmOn) return;
-      try { A.bgmFilter.frequency.value = A.bgm.profile.filterHz; } catch (e) {}
-      fadeBgmTo(A.bgm.profile.gain / 0.065 * 0.85, 500);
-      bgmStep();
+      var cur = A.bgm.mp3Profile || currentMp3Profile();
+      startMp3Flow(cur);
+      applyAmbience(cur);
+      fadeBgmTo(1, 420);
     });
     return pr;
   }
+  function setWeather(weather) {
+    A.weather = normalizeWeather(weather);
+    if (!A.bgmOn || !A.bgm.running || !A.ctx) return currentMp3Profile();
+    var mpr = currentMp3Profile();
+    if (A.bgm.mode === 'mp3' && A.mp3.mode === 'mp3' && sameMp3Profile(A.bgm.appliedMp3, mpr)) return mpr;
+    A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr;
+    if (A.mp3.playing && A.mp3.srcTrack === mpr.track) {
+      // 트랙은 그대로 두고 톤·필터·환경음만 바꾼다
+      applyMp3Chain(mpr);
+      applyAmbience(mpr);
+    } else {
+      startMp3Flow(mpr);
+      applyAmbience(mpr);
+    }
+    return mpr;
+  }
   function stopBgm() {
-    stopBgmTimer(); A.bgm.running = false;
+    stopBgmTimer(); stopAmbience();
+    A.bgm.running = false; A.bgm.mode = 'idle';
+    stopMp3Source();
     if (A.ctx) fadeBgmTo(0, 250);
   }
   function setEnabled(sfxOn, bgmOn) {
     A.sfxOn = !!sfxOn; A.bgmOn = !!bgmOn;
-    if (!A.bgmOn) { stopBgmTimer(); A.bgm.running = false; if (A.ctx) fadeBgmTo(0, 250); }
+    if (!A.bgmOn) { stopBgmTimer(); stopAmbience(); A.bgm.running = false; A.bgm.mode = 'idle'; stopMp3Source(); if (A.ctx) fadeBgmTo(0, 250); }
     else if (!A.bgm.running && A.ctx) setBgm(A.bgm.season, A.bgm.time, true);
   }
   function unlock(season, time) {
@@ -285,11 +756,17 @@
     if (A.bgmOn && !A.bgm.running) setBgm(A.bgm.season, A.bgm.time, true);
   }
 
+  /* ---------- 공개 API ---------- */
   var PG_AUDIO = {
     ensure: ensure,
     sfxRecipe: sfxRecipe,
     bgmProfile: bgmProfile,
     bgmNotes: bgmNotes,
+    bgmMp3Profile: bgmMp3Profile,
+    mp3Profile: bgmMp3Profile,
+    weatherFromWind: weatherFromWind,
+    preload: preload,
+    loadMp3: loadMp3,
     playRecipe: function (kind, power) { if (!sfxAllowed()) return; playRecipe(sfxRecipe(kind, power)); },
     click: function () { this.playRecipe('click'); },
     hit: function (power) { this.playRecipe('hit', power); this.roll(power); },
@@ -310,17 +787,34 @@
         : key === 'birdie' ? [523, 659, 784, 1047] : key === 'par' ? [523, 659, 784] : [392, 330];
       if (!sfxAllowed()) return;
       var ctx = ensure(); if (!ctx) return;
-      var self = this;
       seq.forEach(function (f, i) { tone(ctx, A.sfxBus, { freq: f, toFreq: f, dur: 0.2, type: 'sine', gain: 0.085, delay: i * 0.09 }); });
       if (key === 'holeinone' || key === 'eagle') noise(ctx, A.sfxBus, { dur: 0.45, gain: 0.06, filter: 'lowpass', freq: 1800, q: 0.6, fade: true, delay: 0.45 });
     },
     setBgm: setBgm,
+    setWeather: setWeather,
     stopBgm: stopBgm,
     setEnabled: setEnabled,
     unlock: unlock,
     state: function () {
-      return { hasCtx: !!A.ctx, sfxOn: A.sfxOn, bgmOn: A.bgmOn, bgmRunning: A.bgm.running,
-        season: A.bgm.season, time: A.bgm.time, profile: A.bgm.profile };
+      var m = A.mp3, ctx = A.ctx;
+      return {
+        hasCtx: !!ctx, ctxState: ctx ? ctx.state : null,
+        sfxOn: A.sfxOn, bgmOn: A.bgmOn, bgmRunning: A.bgm.running, mode: A.mp3.mode || A.bgm.mode,
+        season: A.bgm.season, time: A.bgm.time, weather: A.weather,
+        profile: A.bgm.profile, mp3Profile: A.bgm.mp3Profile,
+        mp3: {
+          loaded: { sunny: !!m.loaded.sunny, evening: !!m.loaded.evening },
+          failed: Object.keys(m.failed).length ? Object.assign({}, m.failed) : null,
+          playing: !!m.playing, srcTrack: m.srcTrack, mode: m.mode,
+          playbackRate: m.src ? +Number(m.src.playbackRate.value).toFixed(3) : null,
+          lowpassHz: m.low ? Math.round(m.low.frequency.value) : null,
+          highShelfDb: m.high ? +Number(m.high.gain.value).toFixed(2) : null,
+          lowShelfDb: m.lowshelf ? +Number(m.lowshelf.gain.value).toFixed(2) : null,
+          reverbWet: m.wet ? +Number(m.wet.gain.value).toFixed(3) : null,
+          gain: m.gain ? +Number(m.gain.gain.value).toFixed(3) : null,
+          ambience: (A.amb.activeLayers || []).slice()
+        }
+      };
     }
   };
 

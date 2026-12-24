@@ -294,8 +294,12 @@ srcFiles.forEach(f => {
   const bad = E.sanitizeCustom({ gender: 'x', age: 'old', hat: 'crown', hatColor: 99, vestColor: -3, pantsColor: 'a', club: 'laser', ball: 'rainbow', nick: '' });
   eq(bad.gender, 'f', '잘못된 성별 → 기본값');
   eq(bad.age, 'youth', '잘못된 연령 → 기본값');
-  eq(bad.hat, 'cap', '잘못된 모자 → 기본값');
-  eq(bad.hatColor, 0, '잘못된 모자색 → 기본값');
+  eq(bad.hat, 'visor', '잘못된 모자 → 기본값(v1.3 초상화 여 청년 = 크림 선바이저)');
+  eq(bad.hatColor, 1, '잘못된 모자색 → 기본값(크림)');
+  eq(E.defaultCustom().sunglasses, false, 'v1.3 기본 선글라스 = 벗음(얼굴이 보이게)');
+  eq(JSON.stringify(E.portraitLook('f', 'youth')), JSON.stringify({ hat: 'visor', hatColor: 1 }), 'v1.3 초상화 여 = 크림 선바이저');
+  eq(JSON.stringify(E.portraitLook('m', 'youth')), JSON.stringify({ hat: 'cap', hatColor: 0 }), 'v1.3 초상화 남 청년 = 딥그린 캡');
+  eq(JSON.stringify(E.portraitLook('m', 'senior')), JSON.stringify({ hat: 'bucket', hatColor: 1 }), 'v1.3 초상화 남 어르신 = 크림 벙거지');
   eq(bad.club, 'classic', '잘못된 클럽 → 기본값');
   eq(bad.ball, 'white', '잘못된 공색 → 기본값');
   ok(bad.nick.length > 0, '빈 닉네임 → 기본 닉네임');
@@ -627,7 +631,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v1.2.0') >= 0, 'v1.2 버전 표기');
+  ok(html.indexOf('v1.3.0') >= 0, 'v1.3 버전 표기');
 }
 
 /* ============================================================
@@ -1088,6 +1092,39 @@ function runV12StaticTests() {
     AU.setEnabled(false, true); AU.setEnabled(true, false); AU.setEnabled(true, true);
   } catch (e) { noThrow = false; console.log(e); }
   ok(noThrow, 'v1.2 AudioContext 없이 16조합 setBgm 예외 0건');
+  // ---------- (F) v1.3: 실제 악기 MP3 BGM 프로파일 (계절 × 날씨 × 시간대) ----------
+  ok(typeof AU.bgmMp3Profile === 'function' && typeof AU.weatherFromWind === 'function', 'v1.3 MP3 BGM 프로파일 함수 존재');
+  ok(AU.weatherFromWind({ speed: 2.8 }) === 'windy' && AU.weatherFromWind({ speed: 1.0 }) === 'clear', 'v1.3 바람 세기 → windy/clear');
+  var mp = { spring_morning: AU.bgmMp3Profile('spring', 'morning'), spring_day: AU.bgmMp3Profile('spring', 'day'),
+    spring_sunset: AU.bgmMp3Profile('spring', 'sunset'), spring_night: AU.bgmMp3Profile('spring', 'night'),
+    summer_day: AU.bgmMp3Profile('summer', 'day'), autumn_day: AU.bgmMp3Profile('autumn', 'day'), winter_day: AU.bgmMp3Profile('winter', 'day'),
+    rain_day: AU.bgmMp3Profile('spring', 'day', 'rain'), windy_day: AU.bgmMp3Profile('spring', 'day', 'windy'), cloudy_day: AU.bgmMp3Profile('spring', 'day', 'cloudy') };
+  ok(mp.spring_day.track === 'sunny' && mp.spring_morning.track === 'sunny', 'v1.3 아침·낮 = sunny 트랙');
+  ok(mp.spring_sunset.track === 'evening' && mp.spring_night.track === 'evening', 'v1.3 노을·밤 = evening 트랙');
+  ok(mp.spring_day.trackSrc === 'audio/parkgame-bgm-sunny.mp3' && mp.spring_night.trackSrc === 'audio/parkgame-bgm-evening.mp3', 'v1.3 MP3 상대경로 = audio/*.mp3');
+  ok(mp.spring_day.playbackRate === 1 && mp.summer_day.playbackRate === 1.02 && mp.autumn_day.playbackRate === 0.97 && mp.winter_day.playbackRate === 0.94, 'v1.3 계절별 재생속도(봄 1.00·여름 1.02·가을 0.97·겨울 0.94)');
+  ok(mp.spring_night.playbackRate === 0.94, 'v1.3 밤 = 살짝 느린 0.94배속');
+  ok(mp.spring_sunset.lowpassHz === 4500 && mp.spring_night.lowpassHz === 2800, 'v1.3 노을 로우패스 4.5kHz · 밤 2.8kHz');
+  ok(mp.spring_morning.highShelfDb > mp.spring_day.highShelfDb && mp.spring_morning.reverbWet < mp.spring_day.reverbWet + 0.1, 'v1.3 아침 = 밝은 하이셸프·낮은 리버브');
+  ok(mp.spring_night.reverbWet > mp.spring_day.reverbWet, 'v1.3 밤 = 잔향 증가');
+  ok(mp.rain_day.lowpassHz < mp.spring_day.lowpassHz && mp.rain_day.ambience.some(a => a.id === 'rain' && a.gain > 0), 'v1.3 비 = 먹먹한 로우패스 + 빗소리 레이어');
+  ok(mp.windy_day.ambience.some(a => a.id === 'wind' && a.gain > 0), 'v1.3 바람 = 바람결 레이어');
+  ok(mp.cloudy_day.lowpassHz < mp.spring_day.lowpassHz && mp.cloudy_day.highShelfDb < mp.spring_day.highShelfDb, 'v1.3 흐림 = 차분한 톤');
+  ok(mp.spring_day.ambience.some(a => a.id === 'birds') && mp.summer_day.ambience.some(a => a.id === 'cicada') && mp.autumn_day.ambience.some(a => a.id === 'leaves') && mp.winter_day.ambience.some(a => a.id === 'chime'), 'v1.3 계절 자연환경음(봄 새소리·여름 매미·가을 낙엽·겨울 글로켄슈필)');
+  ok(mp.spring_night.ambience.some(a => a.id === 'cricket'), 'v1.3 밤 밤풀벌레 레이어');
+  ok(mp.spring_day.ambience.every(a => a.gain <= 0.08), 'v1.3 환경음은 아주 은은하게(≤0.08)');
+  var mpKeys = new Set(['spring', 'summer', 'autumn', 'winter'].flatMap(se => ['morning', 'day', 'sunset', 'night'].map(ti => JSON.stringify([AU.bgmMp3Profile(se, ti, 'clear').track, AU.bgmMp3Profile(se, ti, 'clear').playbackRate, AU.bgmMp3Profile(se, ti, 'clear').lowpassHz]))));
+  ok(mpKeys.size >= 10, 'v1.3 16조합이 트랙·속도·로우패스로 서로 다름 (' + mpKeys.size + '가지)');
+  (function () {
+    let threw = false;
+    try {
+      ['spring', 'summer', 'autumn', 'winter'].forEach(se => ['morning', 'day', 'sunset', 'night'].forEach(ti => {
+        ['clear', 'cloudy', 'windy', 'rain'].forEach(w => { AU.setEnabled(true, true); AU.setBgm(se, ti, true, w); AU.setWeather(w); });
+      }));
+      AU.stopBgm(); AU.setEnabled(true, false); AU.setEnabled(true, true);
+    } catch (e) { threw = true; console.log(e); }
+    ok(!threw, 'v1.3 AudioContext 없이 4계절×4시간대×4날씨 setBgm/setWeather 예외 0건');
+  })();
   domB.window.close();
 
   // ---------- (E) 빌드 HTML: v1.2 UI / × 닫기 44px / 설정 토글 / 겹침 방지 / 경사·지형 ----------
@@ -1106,7 +1143,26 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('stance = \'side-on\'') >= 0, 'v1.2 측면 어드레스 스탠스 포함');
   ok(builtHtml.indexOf('rotateOnWorldAxis') >= 0 && builtHtml.indexOf('breakM') >= 0, 'v1.2 공 회전·경사 브레이크 굴림 포함');
   ok(builtHtml.indexOf('PG_AUDIO') >= 0 && builtHtml.indexOf('wood-club-hit') >= 0, 'v1.2 오디오 모듈 포함');
-  ok(builtHtml.indexOf('v1.2.0') >= 0, 'v1.2 버전 표기');
+  // ---------- (G) v1.3: 셀셰이딩 3D 캐릭터 + 실제 악기 MP3 BGM 내장 ----------
+  ok(builtHtml.indexOf('MeshToonMaterial') >= 0 && builtHtml.indexOf('gradientMap') >= 0 && builtHtml.indexOf('DataTexture') >= 0, 'v1.3 셀셰이딩 MeshToonMaterial·4단 램프');
+  ok(builtHtml.indexOf('OUTLINE_HEX') >= 0 && builtHtml.indexOf('THREE.BackSide') >= 0 && builtHtml.indexOf('addOutlineLimb') >= 0, 'v1.3 아웃라인 셸(BackSide) 포함');
+  ok(builtHtml.indexOf('function paintFace') >= 0 && builtHtml.indexOf('function paintChest') >= 0 && builtHtml.indexOf('MeshBasicMaterial({ map: faceTex') >= 0, 'v1.3 512×512 얼굴·가슴 캔버스 텍스처(무광 얼굴)');
+  ['ponytail', 'twin', 'bob', 'puffed', 'short_silver', 'fringe('].forEach(k => ok(builtHtml.indexOf(k) >= 0, 'v1.3 헤어 스타일 코드: ' + k));
+  ok(builtHtml.indexOf('preview: true') >= 0 && builtHtml.indexOf('st.preview') >= 0, 'v1.3 미리보기 전용 어깨에 클럽 멘 포즈');
+  ok(builtHtml.indexOf('audio/parkgame-bgm-sunny.mp3') >= 0 && builtHtml.indexOf('audio/parkgame-bgm-evening.mp3') >= 0, 'v1.3 MP3 BGM 2곡 상대경로 내장 참조');
+  ok(builtHtml.indexOf('decodeAudioData') >= 0 && builtHtml.indexOf('createBufferSource') >= 0 && builtHtml.indexOf('createConvolver') >= 0, 'v1.3 MP3 디코드·루프 재생·리버브 체인');
+  ok(builtHtml.indexOf('bgmMp3Profile') >= 0 && builtHtml.indexOf('weatherFromWind') >= 0 && builtHtml.indexOf('setWeather') >= 0, 'v1.3 계절×날씨×시간대 BGM 프로파일/날씨 API');
+  ['birds', 'cicada', 'leaves', 'chime', 'cricket', 'wind', 'rain'].forEach(id => ok(builtHtml.indexOf("'" + id + "'") >= 0, 'v1.3 자연 환경음 레이어: ' + id));
+  ['parkgame-bgm-sunny.mp3', 'parkgame-bgm-evening.mp3'].forEach(f => {
+    const fp = path.join(ROOT, 'assets', 'audio', f);
+    const wwwp = path.join(ROOT, 'android-project', 'www', 'audio', f);
+    ok(fs.existsSync(fp) && fs.statSync(fp).size > 380000 && fs.statSync(fp).size < 560000, 'v1.3 MP3 파일 크기 380~560KB: ' + f + (fs.existsSync(fp) ? ' (' + Math.round(fs.statSync(fp).size / 1024) + 'KB)' : ''));
+    ok(fs.existsSync(wwwp), 'v1.3 www/audio 동기화: ' + f);
+  });
+  ok(builtHtml.indexOf('custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;\n  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%)') >= 0, 'v1.3 미리보기 크림-민트 배경');
+  ok(builtHtml.indexOf('preview-badge { position: absolute; right: 8px') >= 0, 'v1.3 3D 미리보기 배지 우측(클럽 가림 방지)');
+  ok(builtHtml.indexOf('portraitLook') >= 0, 'v1.3 초상화 클릭 → 모자 동기화');
+  ok(builtHtml.indexOf('v1.3.0') >= 0, 'v1.3 버전 표기');
   // README-KO.md 부주산 0건 (push 저장소 사본 기준)
   const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
   if (fs.existsSync(readmePath)) {
@@ -1138,6 +1194,14 @@ async function runV12GolferModelTest() {
     eq(mi.clubHeadHex, String(E2.customizeColors(custom).club.head).toLowerCase(), 'v1.2 3D 클럽 헤드 색 일치');
     eq(mi.bodyStyle, 'pants', 'v1.2 남성 3D = 바지');
     eq(mi.hairStyle, 'short_silver', 'v1.2 어르신 남성 = 은발 짧은 머리');
+    eq(mi.style, 'toon', 'v1.3 3D 스타일 = 셀셰이딩 toon');
+    ok(mi.outline === true, 'v1.3 아웃라인 셸 사용');
+    ok(!!g.parts.shoulderL && !!g.parts.shoulderR, 'v1.3 어깨 소매 메시 존재');
+    (function () {
+      let outlines = 0, toon = 0;
+      g.root.traverse(o => { if (o.isMesh) { if (o.userData.isOutline) outlines++; if (o.material && o.material.isMeshToonMaterial) toon++; } });
+      ok(outlines >= 25 && toon >= 20, 'v1.3 Toon 재질·아웃라인 메시 다수 (' + toon + ' toon / ' + outlines + ' outline)');
+    })();
     ok(mi.hairHex !== '#2e2521', 'v1.2 어르신 머리색이 검정이 아님 (' + mi.hairHex + ')');
     // 모자 없음 / 선글라스 착용
     const c2 = E2.sanitizeCustom({ gender: 'f', age: 'child', hat: 'none', hatColor: 2, vestColor: 4, pantsColor: 0, sunglasses: true, club: 'carbon', ball: 'pink' });

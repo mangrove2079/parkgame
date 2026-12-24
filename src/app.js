@@ -29,6 +29,7 @@
     glossaryTab: 'terms', glossaryQ: '',
     charge: { holding: false, t0: 0, power: 0, raf: 0 },
     gauge: { dragging: false, pointerId: null },
+    weather: 'clear',
     uiLoop: 0,
     timers: {},
     dev: {}
@@ -70,7 +71,7 @@
   function closeSheet(id) { var n = $(id); if (n) n.classList.remove('open'); }
   function closeAllSheets() { doc.querySelectorAll('.sheet.open').forEach(function (n) { n.classList.remove('open'); }); }
 
-  /* ---------- 사운드 (v1.2: audio.js — 나무 클럽 타격음 + 계절·시간대 은은한 BGM) ---------- */
+  /* ---------- 사운드 (v1.3: audio.js — 나무 클럽 타격음 + 실제 악기 MP3 BGM 계절·날씨·시간대 차별화) ---------- */
   function sfxOn() { return !!(A.settings && A.settings.sfxOn); }
   function bgmOn() { return !!(A.settings && A.settings.bgmOn); }
   var Sound = {
@@ -80,21 +81,35 @@
       var st = lobbyTheme();
       AU.unlock(st.season, st.time);
       if (AU.setEnabled) AU.setEnabled(sfxOn(), bgmOn());
-      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true);
+      if (AU.setWeather) AU.setWeather(A.weather || 'clear');
+      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true, A.weather || 'clear');
       else if (AU.stopBgm) AU.stopBgm();
+      if (AU.preload) { try { AU.preload(); } catch (e) {} }
     },
     applySettings: function () {
       if (!AU || !AU.setEnabled) return;
       AU.setEnabled(sfxOn(), bgmOn());
       var st = lobbyTheme();
-      if (bgmOn()) AU.setBgm(st.season, st.time, true);
+      if (AU.setWeather) AU.setWeather(A.weather || 'clear');
+      if (bgmOn()) AU.setBgm(st.season, st.time, true, A.weather || 'clear');
       else AU.stopBgm();
     },
-    syncTheme: function (season, time) {
+    syncTheme: function (season, time, weather) {
       if (!AU) return;
+      if (weather !== undefined && weather !== null) A.weather = weather;
       if (!bgmOn()) { AU.stopBgm(); return; }
       if (AU.state && !AU.state().hasCtx) return;   // 첫 터치 전에는 unlock 때 시작
-      AU.setBgm(season, time, true);
+      if (AU.setWeather) AU.setWeather(A.weather || 'clear');
+      AU.setBgm(season, time, true, A.weather || 'clear');
+    },
+    // v1.3: 라운드 바람 세기로 날씨 분위기('windy'/'clear')를 유추해 BGM 톤을 바꿔준다
+    syncWind: function (wind) {
+      if (!AU) return;
+      var w = AU.weatherFromWind ? AU.weatherFromWind(wind) : 'clear';
+      if (w === A.weather) return;
+      A.weather = w;
+      if (AU.state && !AU.state().hasCtx) return;
+      if (bgmOn() && AU.setWeather) AU.setWeather(w);
     },
     tone: function (freq, dur, type, gain, delay, slideTo) {
       if (!AU || !sfxOn()) return;
@@ -413,7 +428,9 @@
     $('portraitGrid').addEventListener('click', function (e) {
       var b = e.target.closest('[data-pkey]'); if (!b) return;
       var parts = b.dataset.pkey.split('_');
-      updateCustom({ gender: parts[0], age: parts[1] }, true);
+      // v1.3: 초상화를 고르면 그 초상화와 같은 모자(크림 바이저 / 딥그린 캡 / 크림 벙거지)로 3D도 맞춰준다
+      var look = E.portraitLook ? E.portraitLook(parts[0], parts[1]) : null;
+      updateCustom(look ? { gender: parts[0], age: parts[1], hat: look.hat, hatColor: look.hatColor } : { gender: parts[0], age: parts[1] }, true);
     });
     $('hatTypeChips').addEventListener('click', function (e) {
       var b = e.target.closest('[data-hat]'); if (!b) return; updateCustom({ hat: b.dataset.hat }, true);
@@ -857,6 +874,7 @@
     var th = A.round.theme;
     A.scene.setTheme(th.season, th.time);
     Sound.syncTheme(th.season, th.time);
+    if (A.round.geom && A.round.geom.wind) Sound.syncWind(A.round.geom.wind);
   }
   var TEE_SPOTS = [{ x: 0.15, z: -0.2 }, { x: -0.75, z: -0.55 }, { x: 0.75, z: -0.55 }, { x: -0.1, z: -1.05 }];
   function startHole(index) {
@@ -1838,7 +1856,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.2.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v1.3.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -1987,6 +2005,7 @@
   function updateWindBadge() {
     var round = A.round; if (!round || !round.geom) return;
     var w = round.geom.wind;
+    Sound.syncWind(w);   // v1.3: 바람 세기에 따라 BGM 바람/환경음 톤 변경
     var label = E.windLabel(w);
     $('windArrow').textContent = label.charAt(0);
     $('windText').textContent = label.slice(1).trim();
@@ -2531,7 +2550,8 @@
       return { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute };
     },
     soundState: function () { return { settings: { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute }, audio: AU && AU.state ? AU.state() : null }; },
-    setBgm: function (season, time) { if (AU && AU.setBgm) return AU.setBgm(season, time, bgmOn()); return null; },
+    setBgm: function (season, time, weather) { if (AU && AU.setBgm) { if (weather !== undefined) A.weather = weather; return AU.setBgm(season, time, bgmOn(), weather !== undefined ? weather : A.weather); } return null; },
+    setWeather: function (weather) { A.weather = weather || 'clear'; if (!AU) return null; if (AU.state && !AU.state().hasCtx) return null; return AU.setWeather ? AU.setWeather(A.weather) : null; },
     closeSheet: function (id) { closeSheet(id); },
     openSheetById: function (id) { openSheet(id); }
   };

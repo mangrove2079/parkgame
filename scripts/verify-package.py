@@ -54,6 +54,12 @@ def main():
     check((ROOT / "PRIVACY-POLICY-TEMPLATE.md").exists(), "PRIVACY-POLICY-TEMPLATE.md")
     for name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon-180.png", "manifest.json", "sw.js"):
         check((ROOT / "www" / name).exists(), "www/" + name)
+    # v1.3: 실제 악기 MP3 BGM 2곡 내장 (www/audio) + 상대경로 참조
+    for name in ("parkgame-bgm-sunny.mp3", "parkgame-bgm-evening.mp3"):
+        fp = ROOT / "www" / "audio" / name
+        check(fp.exists() and 100_000 < fp.stat().st_size < 1_000_000, "www/audio/" + name + " 내장(경량 MP3)")
+    check("audio/parkgame-bgm-sunny.mp3" in html and "audio/parkgame-bgm-evening.mp3" in html, "index.html MP3 BGM 상대경로 참조")
+    check("MeshToonMaterial" in html and "bgmMp3Profile" in html, "v1.3 셀셰이딩 3D + 계절·날씨·시간대 MP3 BGM 코드")
     print(f"\n=== verify-package: {OK} PASS / {FAIL} FAIL ===")
     sys.exit(1 if FAIL else 0)
 
