@@ -631,7 +631,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v2.1.0') >= 0, 'v2.1.0 버전 표기');
+  ok(html.indexOf('v2.1.1') >= 0, 'v2.1.1 버전 표기');
 }
 
 /* ============================================================
@@ -1102,9 +1102,9 @@ function runV12StaticTests() {
   ok(mp.spring_day.track === 'sunny' && mp.spring_morning.track === 'sunny', 'v1.3 아침·낮 = sunny 트랙');
   ok(mp.spring_sunset.track === 'evening' && mp.spring_night.track === 'evening', 'v1.3 노을·밤 = evening 트랙');
   ok(mp.spring_day.trackSrc === 'audio/parkgame-bgm-sunny.mp3' && mp.spring_night.trackSrc === 'audio/parkgame-bgm-evening.mp3', 'v1.3 MP3 상대경로 = audio/*.mp3');
-  ok(mp.spring_day.playbackRate === 1 && mp.summer_day.playbackRate === 1.02 && mp.autumn_day.playbackRate === 0.97 && mp.winter_day.playbackRate === 0.94, 'v1.3 계절별 재생속도(봄 1.00·여름 1.02·가을 0.97·겨울 0.94)');
-  ok(mp.spring_night.playbackRate === 0.94, 'v1.3 밤 = 살짝 느린 0.94배속');
-  ok(mp.spring_sunset.lowpassHz === 4500 && mp.spring_night.lowpassHz === 2800, 'v1.3 노을 로우패스 4.5kHz · 밤 2.8kHz');
+  ok(mp.spring_day.playbackRate === 1 && mp.summer_day.playbackRate === 1 && mp.autumn_day.playbackRate === 1 && mp.winter_day.playbackRate === 1, 'v2.1.1 계절별 재생속도 전부 1.00 고정(늘어짐 제거)');
+  ok(mp.spring_night.playbackRate === 1, 'v2.1.1 밤도 1.00배속(느려지지 않음)');
+  ok(mp.spring_sunset.lowpassHz === 13000 && mp.spring_night.lowpassHz === 9000, 'v2.1.1 노을 로우패스 13kHz · 밤 9kHz (최소 8kHz 이상)');
   ok(mp.spring_morning.highShelfDb > mp.spring_day.highShelfDb && mp.spring_morning.reverbWet < mp.spring_day.reverbWet + 0.1, 'v1.3 아침 = 밝은 하이셸프·낮은 리버브');
   ok(mp.spring_night.reverbWet > mp.spring_day.reverbWet, 'v1.3 밤 = 잔향 증가');
   ok(mp.rain_day.lowpassHz < mp.spring_day.lowpassHz, 'v1.3.1 비 = 먹먹한 로우패스 유지');
@@ -1163,8 +1163,8 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;\n  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%)') >= 0, 'v1.3 미리보기 크림-민트 배경');
   ok(builtHtml.indexOf('preview-badge { position: absolute; right: 8px') >= 0, 'v1.3 3D 미리보기 배지 우측(클럽 가림 방지)');
   ok(builtHtml.indexOf('portraitLook') >= 0, 'v1.3 초상화 클릭 → 모자 동기화');
-  ok(builtHtml.indexOf('v2.1.0') >= 0, 'v2.1.0 버전 표기');
-  ok(builtHtml.indexOf('v2.1.0') >= 0 && builtHtml.indexOf('GUIDE_VIDEO_URL') >= 0 && builtHtml.indexOf('GUIDES') >= 0, 'v2.1 이용 가이드 카드·영상 자리 포함');
+  ok(builtHtml.indexOf('v2.1.1') >= 0, 'v2.1.1 버전 표기');
+  ok(builtHtml.indexOf('v2.1.1') >= 0 && builtHtml.indexOf('GUIDE_VIDEO_URL') >= 0 && builtHtml.indexOf('GUIDES') >= 0, 'v2.1 이용 가이드 카드·영상 자리 포함');
   ok(builtHtml.indexOf('btnFriendCreate') >= 0 && builtHtml.indexOf('scr-friendroom') >= 0 && builtHtml.indexOf('isValidRoomCode') >= 0 && builtHtml.indexOf('friendStartPlan') >= 0 && builtHtml.indexOf('friendStandings') >= 0, 'v2.1 친구 방번호 UI·동기화 코드 포함');
   // README-KO.md 부주산 0건 (push 저장소 사본 기준)
   const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
@@ -1468,7 +1468,7 @@ async function runV12AppTest() {
    ============================================================ */
 {
   // 데이터
-  eq(D.VERSION, '2.1.0', 'v2.1 데이터 버전 2.1.0');
+  eq(D.VERSION, '2.1.1', 'v2.1.1 데이터 버전 2.1.1');
   eq(D.TOURS.length, 3, 'v2.0 투어 3단계');
   eq(D.TOURS.map(t => t.key).join(','), 'A,B,C', 'v2.0 투어 키 초급·중급·고급');
   eq(D.TOURS.map(t => t.course).join(','), '초급 코스,중급 코스,고급 코스', 'v2.0 투어 코스명');
@@ -1915,11 +1915,11 @@ function runV21StaticTests() {
   const playDay = AU.bgmMp3Profile('spring', 'day', 'clear', 'play');
   const playNight = AU.bgmMp3Profile('spring', 'night', 'clear', 'play');
   ok(lobbyPr.scene === 'lobby' && lobbyPr.track === 'evening' && lobbyPr.trackSrc === 'audio/parkgame-bgm-evening.mp3', 'v2.1 홈 BGM = 항상 evening 트랙');
-  ok(lobbyPr.playbackRate === 0.94 && lobbyPr.lowpassHz === 3600 && lobbyPr.volume < playDay.volume, 'v2.1 홈 BGM = 0.94배속 · 로우패스 3600Hz · 인게임보다 부드러운 볼륨 (' + lobbyPr.volume + ' < ' + playDay.volume + ')');
+  ok(lobbyPr.playbackRate === 1 && lobbyPr.lowpassHz === 12000 && lobbyPr.volume < playDay.volume, 'v2.1.1 홈 BGM = 1.00배속 · 로우패스 12000Hz(먹먹 컷 제거) · 인게임보다 낮은 볼륨 (' + lobbyPr.volume + ' < ' + playDay.volume + ')');
   ok(lobbyPr.ambience.length === 0 && lobbyPr.layers.join(',') === 'mp3:evening', 'v2.1 홈 BGM 합성 자연음 0개 · evening만');
   ok(JSON.stringify(lobbyPr) === JSON.stringify(lobbyPrNight), 'v2.1 홈 BGM은 계절·시간·날씨와 무관하게 차분한 동일 톤');
-  ok(playDay.scene === 'play' && playDay.track === 'sunny' && playDay.playbackRate !== lobbyPr.playbackRate && playDay.lowpassHz !== lobbyPr.lowpassHz, 'v2.1 인게임 낮 = sunny 트랙 · 홈과 속도·톤 분리');
-  ok(playNight.track === 'evening' && playNight.lowpassHz === 2800 && playNight.playbackRate === 0.94 && playNight.lowpassHz !== lobbyPr.lowpassHz, 'v2.1 인게임 밤 = evening(2.8kHz) — 홈(3.6kHz)과 톤 구분');
+  ok(playDay.scene === 'play' && playDay.track === 'sunny' && playDay.track !== lobbyPr.track && playDay.lowpassHz !== lobbyPr.lowpassHz, 'v2.1.1 인게임 낮 = sunny 트랙 · 홈(evening)과 트랙·톤 분리');
+  ok(playNight.track === 'evening' && playNight.lowpassHz === 9000 && playNight.playbackRate === 1 && playNight.lowpassHz !== lobbyPr.lowpassHz, 'v2.1.1 인게임 밤 = evening(9kHz) — 홈(12kHz)과 톤 구분');
   ok(AU.bgmMp3Profile('spring', 'day').track === 'sunny' && AU.bgmMp3Profile('spring', 'day').scene === 'play', 'v2.1 scene 미지정 시 기본 인게임 프로파일(기존 호환)');
   let bgmThrew = false;
   try {
@@ -2027,6 +2027,7 @@ async function makeV21App(db, opts) {
   };
   w.PGScene = { available: true, create: () => fakeScene, createPreview: () => null };
   w.fetch = db.fetchImpl;
+  if (typeof opts.beforeEval === 'function') opts.beforeEval(w, doc);
   w.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
   w.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
   w.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
@@ -2229,6 +2230,290 @@ async function runV21AppTest() {
 }
 function getComputedStyleSafe(app, id) { try { const el = app.$(id); return el ? (el.style.display || 'block') : 'none'; } catch (e) { return 'none'; } }
 
+/* ============================================================
+   v2.1.1 긴급 수정 테스트 — ① 초대 공유 다단계 폴백 ② 배경음 1.00배속·늘어짐 제거
+   ③ 홈버튼/백그라운드 BGM 즉시 정지(visibilitychange·pagehide·blur·appStateChange·MainActivity)
+   ============================================================ */
+const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
+
+/* 가짜 AudioContext — suspend/resume/stop/playbackRate 호출을 기록 */
+function makeFakeAudio() {
+  const calls = { suspend: 0, resume: 0, start: 0, stop: 0 };
+  function P(v) { this.value = v; }
+  P.prototype.setValueAtTime = function (v) { this.value = v; };
+  P.prototype.setTargetAtTime = function (v) { this.value = v; };
+  P.prototype.linearRampToValueAtTime = function (v) { this.value = v; };
+  P.prototype.exponentialRampToValueAtTime = function (v) { this.value = v; };
+  P.prototype.cancelScheduledValues = function () {};
+  function N(extra) { return Object.assign({ connect() {}, disconnect() {} }, extra || {}); }
+  class FakeAC {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = N(); }
+    createGain() { return N({ gain: new P(1) }); }
+    createBiquadFilter() { return N({ type: 'lowpass', frequency: new P(350), Q: new P(1), gain: new P(0) }); }
+    createConvolver() { return N({ buffer: null }); }
+    createBuffer(ch, len) { const arr = new Float32Array(Math.min(len, 16)); return { getChannelData() { return arr; } }; }
+    createBufferSource() { return N({ playbackRate: new P(1), buffer: null, loop: false, start() { calls.start++; }, stop() { calls.stop++; } }); }
+    decodeAudioData(ab, ok) { const b = { duration: 12.3 }; if (ok) ok(b); return Promise.resolve(b); }
+    suspend() { this.state = 'suspended'; calls.suspend++; return Promise.resolve(); }
+    resume() { this.state = 'running'; calls.resume++; return Promise.resolve(); }
+  }
+  return { FakeAC, calls };
+}
+
+async function runV211StaticTests() {
+  const built = fs.readFileSync(path.join(WS, 'downloads', 'parkgame.html'), 'utf8');
+  // (1) 정적: 공유 폴백 · 수동 복사 시트 · MainActivity 훅
+  ok(built.indexOf('function capNativePlugin') >= 0 && built.indexOf('Cap.nativePromise') >= 0 && built.indexOf("Cap.PluginHeaders") >= 0, 'v2.1.1 [공유 1순위] Capacitor PluginHeaders+nativePromise 브리지 직접 호출');
+  ok(built.indexOf('function nativeShareText') >= 0 && built.indexOf('function webShareText') >= 0 && built.indexOf('function copyTextResult') >= 0 && built.indexOf('function legacyCopy') >= 0, 'v2.1.1 [공유 2·3순위] navigator.share · clipboard.writeText · execCommand(copy) 폴백 체인');
+  ok(built.indexOf("execCommand('copy')") >= 0 && built.indexOf('초대 문구를 복사했어요! 카톡에 붙여넣기 하세요') >= 0 && built.indexOf('.toast.big') >= 0, 'v2.1.1 초대 문구 복사 큰 토스트 안내');
+  ok(built.indexOf('id="sheetInvite"') >= 0 && built.indexOf('id="inviteMsg"') >= 0 && built.indexOf('id="btnInviteCopy"') >= 0, 'v2.1.1 자동 복사 실패 시 수동 복사 시트');
+  ok(built.indexOf('function shareFriendInvite') >= 0 && built.indexOf('Share canceled') < 0 && built.indexOf('/cancel/i') >= 0, 'v2.1.1 공유 취소(Share canceled)는 실패 폴백이 아니라 취소로 처리');
+  ok(built.indexOf('PG_PAUSE_AUDIO_V211') < 0 && built.indexOf('global.__pgPauseAudio = pauseAudioForBackground') >= 0 && built.indexOf('global.__pgResumeAudio') >= 0 && built.indexOf('global.__pgPauseAudio') >= 0, 'v2.1.1 네이티브 MainActivity 가 호출할 window.__pgPauseAudio/__pgResumeAudio');
+  const patchPy = fs.readFileSync(path.join(ROOT, 'scripts', 'patch-android-manifest.py'), 'utf8');
+  ok(patchPy.indexOf('PG_PAUSE_AUDIO_V211') >= 0 && patchPy.indexOf('wv.onPause()') >= 0 && patchPy.indexOf('wv.onResume()') >= 0 && patchPy.indexOf('onPause()') >= 0 && patchPy.indexOf('onStop()') >= 0 && patchPy.indexOf('onResume()') >= 0, 'v2.1.1 MainActivity.java onPause/onStop/onResume 패치 스크립트');
+  ok(patchPy.indexOf('@capacitor/app') >= 0 && patchPy.indexOf('@capacitor/share') >= 0, 'v2.1.1 capacitor.plugins.json Share·App 등록 확인');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  ok(String(pkg.dependencies['@capacitor/app'] || '').indexOf('^6') === 0 && pkg.version === '2.1.1', 'v2.1.1 @capacitor/app 6 의존성 + package.json version 2.1.1');
+  const sw = fs.readFileSync(path.join(ROOT, 'www', 'sw.js'), 'utf8');
+  ok(sw.indexOf('parkgame-v2.1.1') >= 0, 'v2.1.1 sw.js 캐시 버전');
+
+  // (2) 오디오 프로파일: 모든 MP3 1.00배속 · 최소 8kHz · 홈/인게임 구분 · 합성 자연음 0
+  const domA = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const wA = domA.window; wA.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  const A2 = wA.PG_AUDIO;
+  const seasons2 = ['spring', 'summer', 'autumn', 'winter'], times2 = ['morning', 'day', 'sunset', 'night'], weathers2 = ['clear', 'cloudy', 'windy', 'rain'];
+  let allRate1 = true, allLp8k = true, allAmb0 = true;
+  seasons2.forEach(se => times2.forEach(ti => weathers2.forEach(w => {
+    const pr = A2.bgmMp3Profile(se, ti, w, 'play');
+    if (pr.playbackRate !== 1) allRate1 = false;
+    if (pr.lowpassHz < 8000) allLp8k = false;
+    if (pr.ambience.length !== 0) allAmb0 = false;
+  })));
+  ok(allRate1, 'v2.1.1 인게임 64조합 전부 playbackRate === 1.00 (늘어짐 0건)');
+  ok(allLp8k, 'v2.1.1 인게임 64조합 전부 lowpassHz >= 8000Hz (2800~3600Hz 먹먹 컷 0건)');
+  ok(allAmb0, 'v2.1.1 합성 자연음(귀뚜라미·매미·새·바람·빗소리) 0개 유지');
+  ok(A2.LOBBY_MP3.rate === 1 && A2.LOBBY_MP3.lowpassHz === 12000 && A2.LOBBY_MP3.lowpassHz >= 8000, 'v2.1.1 홈 LOBBY_MP3 = 1.00배속 · 12kHz');
+  seasons2.forEach(se => times2.forEach(ti => {
+    const lob = A2.bgmMp3Profile(se, ti, 'clear', 'lobby');
+    ok(lob.playbackRate === 1 && lob.lowpassHz === 12000 && lob.track === 'evening' && lob.ambience.length === 0, 'v2.1.1 홈 프로파일 1.00배속·12kHz·evening (' + se + '/' + ti + ')');
+  }));
+  ok(A2.bgmMp3Profile('spring', 'day', 'clear', 'play').track === 'sunny' && A2.bgmMp3Profile('spring', 'day', 'clear', 'lobby').track === 'evening', 'v2.1.1 홈(evening) vs 인게임 낮(sunny) 트랙 자체가 다름');
+  ok(A2.bgmMp3Profile('spring', 'day', 'clear', 'play').lowpassHz === 16000 && A2.bgmMp3Profile('spring', 'night', 'clear', 'play').lowpassHz === 9000, 'v2.1.1 인게임 낮 sunny 16kHz · 밤 evening 9kHz');
+  ok(A2.bgmMp3Profile('spring', 'day', 'clear', 'lobby').volume < A2.bgmMp3Profile('spring', 'day', 'clear', 'play').volume, 'v2.1.1 홈이 인게임보다 살짝 낮은 볼륨');
+  ok(typeof A2.pauseForBackground === 'function' && typeof A2.resumeFromBackground === 'function', 'v2.1.1 pauseForBackground / resumeFromBackground API');
+  // AudioContext 없는 환경에서도 안전
+  let bgSafe = true; try { A2.pauseForBackground(); A2.resumeFromBackground(); A2.setBgm('spring', 'day', true, 'clear', 'lobby'); } catch (e) { bgSafe = false; }
+  ok(bgSafe && A2.state().bgPaused === false, 'v2.1.1 AudioContext 없이 pauseForBackground/resumeFromBackground 예외 0건');
+  domA.window.close();
+
+  // (3) 가짜 AudioContext 로 실제 정지/재개 검증: suspend · BufferSource.stop · 재개 시 다시 재생
+  const domE = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const wE = domE.window, fa = makeFakeAudio();
+  wE.AudioContext = fa.FakeAC;
+  wE.fetch = () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  wE.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  const A3 = wE.PG_AUDIO;
+  A3.setEnabled(true, true); A3.setScene('lobby');
+  A3.setBgm('spring', 'day', true, 'clear', 'lobby');
+  await sleepMs(450);
+  let st3 = A3.state();
+  ok(st3.mp3.playing === true && st3.mp3.srcTrack === 'evening' && st3.mp3.playbackRate === 1 && st3.mp3.lowpassHz === 12000, 'v2.1.1 [실재생] 홈 BGM evening·1.00배속·12kHz 재생 중', JSON.stringify(st3.mp3));
+  const stopsBefore = fa.calls.stop;
+  const pr1 = A3.pauseForBackground();
+  st3 = A3.state();
+  ok(pr1.paused === true && st3.bgPaused === true && st3.mp3.playing === false && st3.bgmRunning === false && st3.ctxState === 'suspended' && fa.calls.suspend === 1 && fa.calls.stop > stopsBefore, 'v2.1.1 [백그라운드] pauseForBackground → MP3 소스 stop + AudioContext.suspend + bgPaused', JSON.stringify({ playing: st3.mp3.playing, ctx: st3.ctxState, suspend: fa.calls.suspend }));
+  ok(st3.bgmOn === true && st3.bgmWasRunning === true, 'v2.1.1 [백그라운드] BGM ON 사용자 설정 보존');
+  // 백그라운드 중 setBgm/setScene 이 와도 소리를 켜지 않는다
+  const startsWhileBg = fa.calls.start;
+  A3.setBgm('spring', 'day', true, 'clear', 'lobby'); A3.setScene('play'); A3.setScene('lobby');
+  await sleepMs(250);
+  st3 = A3.state();
+  ok(st3.bgPaused === true && st3.mp3.playing === false && fa.calls.start === startsWhileBg, 'v2.1.1 [백그라운드] setBgm/setScene 호출돼도 재생 시작 안 함');
+  // 복귀 → ctx.resume + 다시 재생
+  const startsBefore = fa.calls.start;
+  const rr1 = A3.resumeFromBackground();
+  await sleepMs(450);
+  st3 = A3.state();
+  ok(rr1.resumed === true && st3.bgPaused === false && st3.mp3.playing === true && fa.calls.resume >= 1 && fa.calls.start > startsBefore, 'v2.1.1 [복귀] resumeFromBackground → AudioContext.resume + BGM 재생 재개', JSON.stringify({ playing: st3.mp3.playing, resume: fa.calls.resume, start: fa.calls.start }));
+  ok(st3.mp3.playbackRate === 1 && st3.mp3.lowpassHz === 12000 && st3.mp3.srcTrack === 'evening', 'v2.1.1 [복귀] 재시작된 BGM 도 1.00배속·12kHz 유지');
+  // BGM OFF 사용자: 복귀해도 음악이 켜지지 않는다
+  A3.setEnabled(true, false); await sleepMs(60);
+  A3.pauseForBackground(); A3.resumeFromBackground(); await sleepMs(250);
+  st3 = A3.state();
+  ok(st3.bgmOn === false && st3.mp3.playing === false && st3.bgPaused === false, 'v2.1.1 [복귀] BGM OFF 사용자는 복귀해도 재생 안 함');
+  // 중복 호출 안전
+  let dupSafe = true; try { A3.pauseForBackground(); A3.pauseForBackground(); A3.resumeFromBackground(); A3.resumeFromBackground(); } catch (e) { dupSafe = false; }
+  ok(dupSafe, 'v2.1.1 pause/resume 중복 호출 예외 0건');
+  domE.window.close();
+}
+
+function stubCapacitorShare(w, impl) {
+  const calls = [];
+  w.Capacitor = {
+    PluginHeaders: [
+      { name: 'Share', methods: [{ name: 'share', rtype: 'promise' }, { name: 'canShare', rtype: 'promise' }] },
+      { name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] }
+    ],
+    nativePromise: function (plugin, method, opts) { calls.push({ plugin: plugin, method: method, opts: opts }); return impl(plugin, method, opts); }
+  };
+  return calls;
+}
+function stubClipboard(w, impl) { Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: impl }, configurable: true }); }
+function stubNavigatorShare(w, impl) { Object.defineProperty(w.navigator, 'share', { value: impl, configurable: true }); }
+
+async function runV211AppTest() {
+  const db = makeFakeSupabase();
+  const host = await makeV21App(db, { nick: '초대호스트', gender: 'f', age: 'youth' });
+  try {
+    host.$('btnFriendCreate').click(); await host.tick(400);
+    const hf = host.App.dev.friendInfo();
+    const code = hf.code;
+    const expectInvite = host.App.dev.inviteText();
+    ok(expectInvite.indexOf(code) >= 0 && expectInvite.indexOf('파크게임 같이 쳐요') >= 0, 'v2.1.1 초대 문구에 방번호 포함');
+
+    // ① Capacitor.Plugins 없음(실기기 단일 HTML과 동일) + PluginHeaders만 → nativePromise 로 Share 호출
+    const capCalls = stubCapacitorShare(host.w, () => Promise.resolve({ activityType: 'com.kakao.talk' }));
+    host.$('btnFrShare').click(); await host.tick(40); await host.flush();
+    ok(capCalls.length === 1 && capCalls[0].plugin === 'Share' && capCalls[0].method === 'share', 'v2.1.1 [1순위] Capacitor.Plugins 없이 PluginHeaders+nativePromise → 네이티브 Share.share 직접 호출 (기존 실패 원인 수정)');
+    ok(capCalls[0].opts.title === '파크게임 친구 초대' && capCalls[0].opts.text === expectInvite && /친구 초대/.test(capCalls[0].opts.dialogTitle || ''), 'v2.1.1 네이티브 공유 payload(title·text·dialogTitle)');
+    ok(host.$('toast').textContent.indexOf('친구 초대를 공유했어요 📤') >= 0, 'v2.1.1 네이티브 공유 성공 토스트');
+
+    // Capacitor.Plugins.Share 가 직접 있으면 그대로 사용
+    const directCalls = [];
+    host.w.Capacitor = { Plugins: { Share: { share: (o) => { directCalls.push(o); return Promise.resolve({}); } } } };
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(directCalls.length === 1 && directCalls[0].text === expectInvite, 'v2.1.1 Capacitor.Plugins.Share 직접 존재 시 그 경로 사용');
+
+    // 공유 시트 취소('Share canceled') → 복사 폴백으로 넘어가지 않고 취소 안내
+    let clipCalled = 0; stubClipboard(host.w, () => { clipCalled++; return Promise.resolve(); });
+    stubCapacitorShare(host.w, () => Promise.reject(new Error('Share canceled')));
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(host.$('toast').textContent.indexOf('공유를 취소했어요') >= 0 && clipCalled === 0, 'v2.1.1 네이티브 공유 취소 시 복사 폴백 없이 "공유를 취소했어요"');
+
+    // ② 네이티브 실패 → navigator.share
+    const webCalls = [];
+    stubNavigatorShare(host.w, (o) => { webCalls.push(o); return Promise.resolve(); });
+    stubCapacitorShare(host.w, () => Promise.reject(new Error('Share plugin not implemented')));
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(webCalls.length === 1 && webCalls[0].title === '파크게임 친구 초대' && webCalls[0].text === expectInvite && host.$('toast').textContent.indexOf('친구 초대를 공유했어요 📤') >= 0, 'v2.1.1 [2순위] 네이티브 실패 → navigator.share 호출·성공 토스트');
+
+    // ③-1 네이티브·웹 공유 불가 → navigator.clipboard.writeText 성공 + 큰 토스트
+    stubNavigatorShare(host.w, undefined);
+    host.w.Capacitor = undefined;
+    let copied = null; stubClipboard(host.w, (t) => { copied = t; return Promise.resolve(); });
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(copied === expectInvite && host.$('toast').textContent === '초대 문구를 복사했어요! 카톡에 붙여넣기 하세요' && host.$('toast').classList.contains('big'), 'v2.1.1 [3순위] 클립보드 복사 성공 → 큰 토스트 "초대 문구를 복사했어요! 카톡에 붙여넣기 하세요"');
+
+    // ③-2 clipboard 거부 → execCommand('copy') 폴백 + 큰 토스트
+    stubClipboard(host.w, () => Promise.reject(new Error('denied')));
+    let execCount = 0, execText = null;
+    host.doc.execCommand = (cmd) => { execCount++; try { const ta = host.doc.querySelector('textarea[readonly]'); execText = ta ? ta.value : null; } catch (e) {} return cmd === 'copy'; };
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(execCount >= 1 && host.$('toast').textContent === '초대 문구를 복사했어요! 카톡에 붙여넣기 하세요' && host.$('toast').classList.contains('big'), 'v2.1.1 [3순위 폴백] clipboard 거부 → execCommand(copy) 성공 + 큰 토스트');
+
+    // ③-3 clipboard 동작 안 하고(resolve 안 됨) → 안전 타이머 후 execCommand 폴백
+    stubClipboard(host.w, () => new Promise(() => {}));
+    execCount = 0;
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    await host.tick(1700);
+    ok(execCount >= 1 && host.$('toast').textContent === '초대 문구를 복사했어요! 카톡에 붙여넣기 하세요', 'v2.1.1 clipboard 무응답 → 1.5초 후 execCommand(copy) 폴백');
+
+    // ③-4 클립보드·execCommand 모두 실패 → 삼키지 않고 수동 복사 시트 + 큰 안내 토스트
+    stubClipboard(host.w, () => Promise.reject(new Error('denied')));
+    host.doc.execCommand = () => false;
+    host.$('btnFrShare').click(); await host.tick(30); await host.flush();
+    ok(host.$('sheetInvite').classList.contains('open') && host.$('inviteMsg').value === expectInvite, 'v2.1.1 복사까지 실패 → 초대 문구 시트 열림(방번호·문구 표시)');
+    ok(host.$('toast').textContent.indexOf('자동 복사가 안 됐어요') >= 0 && host.$('toast').classList.contains('big'), 'v2.1.1 복사 실패를 조용히 삼키지 않고 즉시 큰 안내 표시');
+    // 시트의 복사 버튼 → execCommand 성공 시 안내
+    host.doc.execCommand = () => true;
+    host.$('btnInviteCopy').click(); await host.tick(30); await host.flush();
+    ok(host.$('toast').textContent.indexOf('초대 문구를 복사했어요! 카톡에 붙여넣기 하세요') >= 0, 'v2.1.1 초대 시트 [초대 문구 복사] 버튼 동작');
+    host.$('sheetInvite').classList.remove('open');
+
+    // ④ 📋 방번호 복사 — clipboard 성공 / 실패 시 execCommand 폴백 / 둘 다 실패 시 안내
+    stubClipboard(host.w, (t) => { copied = t; return Promise.resolve(); });
+    host.$('btnFrCopy').click(); await host.tick(30); await host.flush();
+    ok(copied === code && host.$('toast').textContent.indexOf('방번호 ' + code + ' 복사 완료! 📋') >= 0, 'v2.1.1 📋 방번호 복사 = clipboard 성공');
+    stubClipboard(host.w, () => Promise.reject(new Error('denied')));
+    host.doc.execCommand = (cmd) => cmd === 'copy';
+    host.$('btnFrCopy').click(); await host.tick(30); await host.flush();
+    ok(host.$('toast').textContent.indexOf('방번호 ' + code + ' 복사 완료! 📋') >= 0, 'v2.1.1 📋 방번호 복사 = clipboard 거부 시 execCommand(copy) 폴백');
+    host.doc.execCommand = () => false;
+    host.$('btnFrCopy').click(); await host.tick(30); await host.flush();
+    ok(host.$('sheetInvite').classList.contains('open') && host.$('toast').textContent.indexOf('자동 복사가 안 됐어요') >= 0, 'v2.1.1 📋 방번호 복사 둘 다 실패 → 수동 복사 시트·안내');
+    host.$('sheetInvite').classList.remove('open');
+
+    // ⑤ 홈버튼·백그라운드 → BGM 즉시 정지 (visibilitychange · pagehide · blur · __pgPauseAudio)
+    ok(typeof host.w.__pgPauseAudio === 'function' && typeof host.w.__pgResumeAudio === 'function', 'v2.1.1 MainActivity 가 호출할 window.__pgPauseAudio / __pgResumeAudio 등록');
+    const setHidden = (v) => {
+      Object.defineProperty(host.doc, 'hidden', { value: v, configurable: true });
+      Object.defineProperty(host.doc, 'visibilityState', { value: v ? 'hidden' : 'visible', configurable: true });
+    };
+    setHidden(true);
+    host.doc.dispatchEvent(new host.w.Event('visibilitychange'));
+    let bg = host.App.dev.audioBgState();
+    ok(bg.paused === true && bg.audio.bgPaused === true && bg.audio.bgmOn === true, 'v2.1.1 visibilitychange(hidden) → pauseForBackground 즉시 호출 · BGM ON 설정 유지');
+    setHidden(false);
+    host.doc.dispatchEvent(new host.w.Event('visibilitychange'));
+    bg = host.App.dev.audioBgState();
+    ok(bg.paused === false && bg.audio.bgPaused === false, 'v2.1.1 visibilitychange(visible) → resumeFromBackground 복귀');
+
+    // hidden 이 아닌 blur/pagehide → 정지, focus/pageshow → 복귀
+    host.w.dispatchEvent(new host.w.Event('blur')); await host.flush();
+    ok(host.App.dev.audioBgState().paused === true, 'v2.1.1 window blur → BGM 즉시 정지');
+    host.w.dispatchEvent(new host.w.Event('focus')); await host.flush();
+    ok(host.App.dev.audioBgState().paused === false, 'v2.1.1 window focus → BGM 복귀');
+    host.w.dispatchEvent(new host.w.Event('pagehide')); await host.flush();
+    ok(host.App.dev.audioBgState().paused === true, 'v2.1.1 pagehide → BGM 즉시 정지');
+    host.w.dispatchEvent(new host.w.Event('pageshow')); await host.flush();
+    ok(host.App.dev.audioBgState().paused === false, 'v2.1.1 pageshow → BGM 복귀');
+
+    // 네이티브 MainActivity 훅 직접 호출
+    host.w.__pgPauseAudio();
+    ok(host.App.dev.audioBgState().paused === true && host.App.dev.audioBgState().audio.bgPaused === true, 'v2.1.1 __pgPauseAudio() (MainActivity.onPause/onStop) → BGM 정지');
+    host.w.__pgResumeAudio();
+    ok(host.App.dev.audioBgState().paused === false, 'v2.1.1 __pgResumeAudio() (MainActivity.onResume) → BGM 복귀');
+
+    // hidden 상태에서 focus/pageshow 가 와도 재개하지 않는다
+    setHidden(true);
+    host.w.dispatchEvent(new host.w.Event('blur'));
+    host.w.dispatchEvent(new host.w.Event('focus'));
+    host.w.dispatchEvent(new host.w.Event('pageshow'));
+    ok(host.App.dev.audioBgState().paused === true, 'v2.1.1 아직 hidden 이면 focus/pageshow 가 와도 재개 안 함', JSON.stringify(host.App.dev.audioBgState()));
+    setHidden(false); host.doc.dispatchEvent(new host.w.Event('visibilitychange'));
+    ok(host.App.dev.audioBgState().paused === false && host.App.dev.audioBgState().audio.bgPaused === false, 'v2.1.1 다시 visible 되면 복귀');
+  } catch (e) {
+    fail++; failures.push('v2.1.1 앱 jsdom 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v2.1.1 앱 jsdom 예외', e && e.stack || e);
+  }
+  host.close();
+
+  // ⑥ Capacitor App.addListener('appStateChange') (네이티브 onStop/onResume)
+  let appCb = null; const appAdds = [];
+  const host2 = await makeV21App(db, { nick: '앱상태', beforeEval: (w) => {
+    w.Capacitor = {
+      PluginHeaders: [{ name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] }, { name: 'Share', methods: [{ name: 'share', rtype: 'promise' }] }],
+      nativeCallback: function (plugin, method, opts, cb) { appAdds.push({ plugin: plugin, method: method, opts: opts }); if (plugin === 'App' && method === 'addListener') appCb = cb; return 'cb-app-1'; }
+    };
+  } });
+  try {
+    ok(appAdds.length === 1 && appAdds[0].plugin === 'App' && appAdds[0].method === 'addListener' && appAdds[0].opts.eventName === 'appStateChange' && typeof appCb === 'function', 'v2.1.1 Capacitor App.addListener(appStateChange) 연결(PluginHeaders 브리지)');
+    Object.defineProperty(host2.doc, 'hidden', { value: true, configurable: true });
+    Object.defineProperty(host2.doc, 'visibilityState', { value: 'hidden', configurable: true });
+    appCb({ isActive: false });
+    ok(host2.App.dev.audioBgState().paused === true && host2.App.dev.audioBgState().audio.bgPaused === true, 'v2.1.1 appStateChange({isActive:false}) → BGM 즉시 정지');
+    // WebView visibilitystate 갱신이 늦어 hidden 이 남아 있어도 네이티브 isActive=true 면 복귀(force)
+    appCb({ isActive: true });
+    ok(host2.App.dev.audioBgState().paused === false && host2.App.dev.audioBgState().audio.bgPaused === false, 'v2.1.1 appStateChange({isActive:true}) → hidden 플래그가 남아 있어도 복귀 재개');
+    appCb(null);
+    ok(host2.App.dev.audioBgState().paused === false, 'v2.1.1 appStateChange(null) 안전 무시');
+  } catch (e) {
+    fail++; failures.push('v2.1.1 appStateChange 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v2.1.1 appStateChange 예외', e && e.stack || e);
+  }
+  host2.close();
+}
+
 (async function () {
   try {
     runV12StaticTests();
@@ -2238,6 +2523,8 @@ function getComputedStyleSafe(app, id) { try { const el = app.$(id); return el ?
     await runV20AppTest();
     runV21StaticTests();
     await runV21AppTest();
+    await runV211StaticTests();
+    await runV211AppTest();
 
   } catch (e) {
     fail++; failures.push('v1.1 앱 jsdom 예외: ' + (e && e.stack || e));

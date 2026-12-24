@@ -1,11 +1,13 @@
 /* ============================================================
-   파크게임 v1.3.1 · 오디오 (audio.js)
+   파크게임 v2.1.1 · 오디오 (audio.js)
    - 실제 악기 MP3 BGM 2곡 내장(오프라인/APK): audio/parkgame-bgm-sunny.mp3 · audio/parkgame-bgm-evening.mp3
      · 시간대: morning/day → sunny, sunset/night → evening
      · 계절(재생속도·톤) × 날씨(필터·먹먹함) × 시간대(로우패스·리버브)별로 음악 분위기가 조금씩 달라짐
      · v1.3.1: 합성 자연 환경음 레이어(새소리·매미·낙엽바람·겨울 글로켄슈필·밤풀벌레·빗소리·바람)는 기본 완전 OFF
        (AMBIENCE_ENABLED = false) — 순수한 MP3 음악만 깨끗하고 선명하게 재생. EQ·로우패스·하이셸프·재생속도·리버브는 유지
      · MP3 로드/디코드 실패 시 기존 Web Audio 절차형 BGM으로 안전 폴백
+     · v2.1.1: 모든 MP3 재생속도 1.00 고정(늘어짐 제거) · 로우패스 최소 8kHz(맑은 음질) · 홈/인게임 트랙·볼륨·톤 구분
+     · v2.1.1: pauseForBackground()/resumeFromBackground() — 홈버튼·백그라운드 시 소스 정지 + AudioContext.suspend()
    - Web Audio API 효과음(나무 클럽 타격음 "똑!/탁!") 유지
    - 첫 사용자 터치 후 시작(ctx resume) · 효과음(sfxOn) · 배경음악(bgmOn)은 설정에서 개별 ON/OFF
    ============================================================ */
@@ -129,23 +131,24 @@
     evening: 'audio/parkgame-bgm-evening.mp3'  // 노을·밤용 (차분한 저녁 테마)
   };
   var SEASON_MP3 = {
-    // v1.3.1: 합성 자연음 레이어 OFF(layer: null, layerGain: 0) — 속도·톤·리버브만 유지
-    spring: { rate: 1.00, lpMul: 1.06, highAdd: +0.5, lowAdd: 0.0, reverbAdd: 0.01, layer: null, layerGain: 0 },
-    summer: { rate: 1.02, lpMul: 1.00, highAdd: +1.5, lowAdd: 0.0, reverbAdd: 0.00, layer: null, layerGain: 0 },
-    autumn: { rate: 0.97, lpMul: 0.90, highAdd: -1.0, lowAdd: +0.5, reverbAdd: 0.02, layer: null, layerGain: 0 },
-    winter: { rate: 0.94, lpMul: 0.82, highAdd: -2.0, lowAdd: +0.5, reverbAdd: 0.05, layer: null, layerGain: 0 }
+    // v2.1.1: 재생속도는 모든 계절 1.00 고정 (0.98~1.00) — 늘어짐·피치 하강 제거, 계절 차이는 미세한 톤(EQ)으로만
+    spring: { rate: 1.00, lpMul: 1.00, highAdd: +0.5, lowAdd: 0.0, reverbAdd: 0.00, layer: null, layerGain: 0 },
+    summer: { rate: 1.00, lpMul: 1.00, highAdd: +1.5, lowAdd: 0.0, reverbAdd: 0.00, layer: null, layerGain: 0 },
+    autumn: { rate: 1.00, lpMul: 0.96, highAdd: -0.5, lowAdd: +0.3, reverbAdd: 0.01, layer: null, layerGain: 0 },
+    winter: { rate: 1.00, lpMul: 0.92, highAdd: -1.0, lowAdd: +0.3, reverbAdd: 0.02, layer: null, layerGain: 0 }
   };
   var TIME_MP3 = {
-    morning: { track: 'sunny', rate: 1.01, lowpassHz: 12000, highDb: +3.0, lowDb: 0.0, reverb: 0.05, volume: 0.86, layer: null, layerGain: 0 },
+    // v2.1.1: 모든 시간대 1.00배속 · 로우패스 9kHz 이상(맑고 경쾌한 원곡 음질 유지)
+    morning: { track: 'sunny', rate: 1.00, lowpassHz: 15000, highDb: +2.5, lowDb: 0.0, reverb: 0.03, volume: 0.86, layer: null, layerGain: 0 },
     day:     { track: 'sunny', rate: 1.00, lowpassHz: 16000, highDb: +1.0, lowDb: 0.0, reverb: 0.00, volume: 0.80, layer: null, layerGain: 0 },
-    sunset:  { track: 'evening', rate: 0.99, lowpassHz: 4500, highDb: -1.0, lowDb: +1.5, reverb: 0.10, volume: 0.85, layer: null, layerGain: 0 },
-    night:   { track: 'evening', rate: 0.94, lowpassHz: 2800, highDb: -3.0, lowDb: +2.5, reverb: 0.20, volume: 0.78, layer: null, layerGain: 0 }
+    sunset:  { track: 'evening', rate: 1.00, lowpassHz: 13000, highDb: -0.5, lowDb: +0.8, reverb: 0.05, volume: 0.85, layer: null, layerGain: 0 },
+    night:   { track: 'evening', rate: 1.00, lowpassHz: 9000, highDb: -1.5, lowDb: +1.5, reverb: 0.10, volume: 0.78, layer: null, layerGain: 0 }
   };
   var WEATHER_MP3 = {
     clear:  { lpMul: 1.00, highMul: 1.00, highAdd: 0.0, lowAdd: 0.0, reverbMul: 1.00, volMul: 1.00, layer: null, layerGain: 0 },
-    cloudy: { lpMul: 0.84, highMul: 0.45, highAdd: -1.0, lowAdd: +0.3, reverbMul: 1.15, volMul: 0.95, layer: null, layerGain: 0 },
-    windy:  { lpMul: 0.90, highMul: 0.70, highAdd: -0.5, lowAdd: 0.0, reverbMul: 1.00, volMul: 0.95, layer: null, layerGain: 0 },
-    rain:   { lpMul: 0.62, highMul: 0.30, highAdd: -2.0, lowAdd: +1.0, reverbMul: 1.10, volMul: 0.95, layer: null, layerGain: 0 }
+    cloudy: { lpMul: 0.90, highMul: 0.55, highAdd: -0.8, lowAdd: +0.2, reverbMul: 1.10, volMul: 0.96, layer: null, layerGain: 0 },
+    windy:  { lpMul: 0.95, highMul: 0.75, highAdd: -0.4, lowAdd: 0.0, reverbMul: 1.00, volMul: 0.96, layer: null, layerGain: 0 },
+    rain:   { lpMul: 0.72, highMul: 0.40, highAdd: -1.5, lowAdd: +0.8, reverbMul: 1.05, volMul: 0.96, layer: null, layerGain: 0 }
   };
   // v1.3.1: 합성 자연음(매미·귀뚜라미·새·글로켄슈필·바람·빗소리·낙엽) 앰비언트 레이어 마스터 스위치 — 기본 완전 OFF
   var AMBIENCE_ENABLED = false;
@@ -157,10 +160,10 @@
     return sp >= 2.2 ? 'windy' : 'clear';
   }
 
-  // v2.1: 홈(로비·내 골퍼·랭킹·도감·대기실) vs 인게임 라운딩 BGM 분리
-  //  - 홈: 항상 저녁 트랙(evening)을 0.94배속 · 3600Hz 로우패스 · 살짝 부드러운 볼륨으로 차분하게
-  //  - 인게임: 기존 계절×시간대×날씨 프로파일 (낮/아침 sunny, 노을/야간 evening)
-  var LOBBY_MP3 = { track: 'evening', rate: 0.94, lowpassHz: 3600, highShelfDb: -2.0, lowShelfDb: 1.0, reverbWet: 0.12, volume: 0.70 };
+  // v2.1.1: 홈(로비·내 골퍼·랭킹·도감·대기실) vs 인게임 라운딩 BGM 분리 — 트랙 자체를 다르게(evening vs sunny)
+  //  - 홈: evening 트랙 1.00배속 · 로우패스 12000Hz(맑고 깔끔, 2800~3600Hz 먹먹한 컷 금지) · 인게임보다 살짝 낮은 볼륨
+  //  - 인게임: 계절×시간대×날씨 프로파일 (낮/아침 sunny 16kHz, 노을/야간 evening 13kHz/9kHz — 모두 1.00배속)
+  var LOBBY_MP3 = { track: 'evening', rate: 1.00, lowpassHz: 12000, highShelfDb: -1.0, lowShelfDb: 0.8, reverbWet: 0.06, volume: 0.70 };
   function bgmMp3Profile(season, time, weather, scene) {
     var sc = scene === 'lobby' ? 'lobby' : 'play';
     if (sc === 'lobby') {
@@ -177,8 +180,10 @@
     var ti = TIME_MP3[time] ? time : 'day';
     var we = normalizeWeather(weather);
     var S = SEASON_MP3[se], T = TIME_MP3[ti], W = WEATHER_MP3[we];
-    var rate = clamp(T.rate * S.rate, 0.90, 1.08);
-    var lowpassHz = clamp(Math.round(T.lowpassHz * W.lpMul), 1200, 18000);
+    // v2.1.1: 재생속도는 항상 1.00 고정(허용 0.98~1.00) — 배경음이 늘어지거나 피치가 내려가지 않게
+    var rate = clamp(T.rate * S.rate, 0.98, 1.00);
+    // v2.1.1: 로우패스 컷은 최소 8000Hz — 2800~3600Hz 컷으로 먹먹하게 만들지 않는다
+    var lowpassHz = clamp(Math.round(T.lowpassHz * W.lpMul * S.lpMul), 8000, 18000);
     var highShelfDb = clamp(((T.highDb + S.highAdd) * W.highMul) + W.highAdd, -9, 6);
     var lowShelfDb = clamp(T.lowDb + S.lowAdd + W.lowAdd, -3, 5);
     var reverb = clamp((T.reverb + S.reverbAdd) * W.reverbMul, 0, 0.36);
@@ -218,6 +223,7 @@
   var A = {
     ctx: null, master: null, sfxBus: null, bgmBus: null, bgmFilter: null,
     sfxOn: true, bgmOn: true,
+    bgPaused: false, bgmWasRunning: false,   // v2.1.1: 홈버튼·백그라운드 정지 상태
     weather: 'clear',
     bgm: { timer: 0, profile: null, mp3Profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day', mode: 'idle', scene: 'lobby' },
     mp3: {
@@ -729,6 +735,8 @@
       if (A.ctx) fadeBgmTo(0, 300);
       return pr;
     }
+    // v2.1.1: 백그라운드/홈 상태에서는 프로파일만 기억하고 소리를 켜지 않는다 (복귀 때 resumeFromBackground가 재생)
+    if (A.bgPaused) { A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = null; A.bgm.running = false; return pr; }
     var ctx = ensure();
     if (!ctx) return pr;
     A.bgm.profile = pr; A.bgm.mp3Profile = mpr;
@@ -749,7 +757,7 @@
   }
   function setWeather(weather) {
     A.weather = normalizeWeather(weather);
-    if (!A.bgmOn || !A.bgm.running || !A.ctx) return currentMp3Profile();
+    if (!A.bgmOn || !A.bgm.running || !A.ctx || A.bgPaused) return currentMp3Profile();
     var mpr = currentMp3Profile();
     if (A.bgm.mode === 'mp3' && A.mp3.mode === 'mp3' && sameMp3Profile(A.bgm.appliedMp3, mpr)) return mpr;
     A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr;
@@ -769,7 +777,7 @@
     if (A.bgm.scene === sc) return currentMp3Profile();
     A.bgm.scene = sc;
     var mpr = currentMp3Profile();
-    if (!A.bgmOn || !A.bgm.running || !A.ctx) { A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr; return mpr; }
+    if (!A.bgmOn || !A.bgm.running || !A.ctx || A.bgPaused) { A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr; if (A.bgPaused) A.bgm.appliedMp3 = null; return mpr; }
     A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr;
     if (A.mp3.playing && A.mp3.mode === 'mp3' && A.mp3.srcTrack === mpr.track) {
       // 같은 트랙이면 재시작 없이 속도·로우패스·볼륨을 부드럽게 글라이드(크로스페이드)
@@ -792,10 +800,50 @@
     stopMp3Source();
     if (A.ctx) fadeBgmTo(0, 250);
   }
+
+  /* ---------- v2.1.1: 홈버튼·백그라운드 전환 시 BGM 즉시 완전 정지 ---------- */
+  // - 재생 중이던 MP3 BufferSource를 즉시 stop() → 스피커로 나가던 소리 차단
+  // - AudioContext.suspend() → 오디오 스레드 정지(효과음·배경음 모두 무음)
+  // - bgmOn(사용자 설정)은 그대로 보존 → foreground 복귀(resumeFromBackground) 시에만 이어서 재생
+  function pauseForBackground() {
+    if (A.bgPaused) return { paused: true, wasRunning: !!A.bgmWasRunning, already: true };
+    A.bgPaused = true;
+    A.bgmWasRunning = !!(A.bgm.running && A.bgmOn);
+    stopBgmTimer(); stopAmbience();
+    if (A.amb.timer) { try { global.clearInterval(A.amb.timer); } catch (e0) {} A.amb.timer = 0; }
+    stopMp3Source();
+    A.mp3.mode = 'idle';
+    A.bgm.running = false; A.bgm.mode = 'idle';
+    try {
+      if (A.ctx && A.ctx.state === 'running' && typeof A.ctx.suspend === 'function') {
+        var sp = A.ctx.suspend();
+        if (sp && typeof sp.catch === 'function') sp.catch(function () {});
+      }
+    } catch (e) {}
+    // HTMLAudioElement 방식(있다면)도 즉시 일시정지
+    try { if (A.mp3.el && typeof A.mp3.el.pause === 'function') A.mp3.el.pause(); } catch (e2) {}
+    return { paused: true, wasRunning: !!A.bgmWasRunning, ctxState: A.ctx ? A.ctx.state : null };
+  }
+  function resumeFromBackground() {
+    if (!A.bgPaused) return { resumed: false, already: true };
+    A.bgPaused = false;
+    try {
+      if (A.ctx && typeof A.ctx.resume === 'function') {
+        var rp = A.ctx.resume();
+        if (rp && typeof rp.catch === 'function') rp.catch(function () {});
+      }
+    } catch (e) {}
+    if (A.bgmOn) {
+      // 사용자가 BGM ON 이었으면 자연스럽게 재개 (bgPaused 해제 후 setBgm이 실제 재생 시작)
+      A.bgm.running = false; A.bgm.appliedMp3 = null; A.bgm.mode = 'idle';
+      setBgm(A.bgm.season, A.bgm.time, true, A.weather, A.bgm.scene);
+    }
+    return { resumed: true, bgmOn: A.bgmOn, ctxState: A.ctx ? A.ctx.state : null };
+  }
   function setEnabled(sfxOn, bgmOn) {
     A.sfxOn = !!sfxOn; A.bgmOn = !!bgmOn;
     if (!A.bgmOn) { stopBgmTimer(); stopAmbience(); A.bgm.running = false; A.bgm.mode = 'idle'; stopMp3Source(); if (A.ctx) fadeBgmTo(0, 250); }
-    else if (!A.bgm.running && A.ctx) setBgm(A.bgm.season, A.bgm.time, true);
+    else if (!A.bgm.running && A.ctx && !A.bgPaused) setBgm(A.bgm.season, A.bgm.time, true, A.weather, A.bgm.scene);
   }
   function unlock(season, time, scene) {
     ensure();
@@ -844,12 +892,15 @@
     setScene: setScene,
     LOBBY_MP3: LOBBY_MP3,
     stopBgm: stopBgm,
+    pauseForBackground: pauseForBackground,
+    resumeFromBackground: resumeFromBackground,
     setEnabled: setEnabled,
     unlock: unlock,
     state: function () {
       var m = A.mp3, ctx = A.ctx;
       return {
         hasCtx: !!ctx, ctxState: ctx ? ctx.state : null,
+        bgPaused: !!A.bgPaused, bgmWasRunning: !!A.bgmWasRunning,
         sfxOn: A.sfxOn, bgmOn: A.bgmOn, bgmRunning: A.bgm.running, mode: A.mp3.mode || A.bgm.mode,
         season: A.bgm.season, time: A.bgm.time, weather: A.weather, scene: A.bgm.scene,
         profile: A.bgm.profile, mp3Profile: A.bgm.mp3Profile,

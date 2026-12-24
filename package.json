@@ -1,8 +1,8 @@
 {
   "name": "parkgame",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
-  "description": "파크게임 · 남녀노소 리얼 파크골프게임 — v2.1 친구 방번호 2~4명 실시간 라운딩(6자리 PG****·실시간 타수/순위·결과표) · 홈 차분한 evening BGM/인게임 BGM 분리 · 이용 가이드 5카드 · 스코어카드 C1 누락 수정(holeScores 원장) (Capacitor Android)",
+  "description": "파크게임 · 남녀노소 리얼 파크골프게임 — v2.1.1 긴급 수정: 친구 초대 공유 실기기 100% 작동(Capacitor Share 브리지 직접 호출 + navigator.share + 클립보드/execCommand + 수동 복사 시트) · 배경음 늘어짐 제거(모든 MP3 1.00배속·로우패스 8kHz 이상) · 홈버튼/백그라운드 BGM 즉시 정지(visibilitychange·pagehide·blur·appStateChange·MainActivity) (Capacitor Android)",
   "scripts": {
     "add:android": "cap add android",
     "sync": "cap sync android",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
     "@capacitor/core": "^6.2.4",
     "@capacitor/filesystem": "^6.0.2",
     "@capacitor/share": "^6.0.2"

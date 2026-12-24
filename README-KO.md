@@ -11,13 +11,18 @@
 
 ## ✨ 핵심 기능
 
+### 0.6) 🎵 v2.1.1 긴급 버그 수정 — 초대 공유 · 배경음 늘어짐 · 홈버튼 BGM 정지
+- **📤 친구 초대 공유 다단계 폴백(실기기 100%)**: ① Capacitor `Share.share({ title, text, dialogTitle })` — `Capacitor.Plugins` 가 비어 있어도 네이티브가 주입한 `PluginHeaders` + `nativePromise('Share','share',…)` 로 직접 호출 → ② `navigator.share` → ③ `navigator.clipboard.writeText` → 구식 `document.execCommand('copy')` 폴백 + 눈에 띄는 **큰 토스트** `"초대 문구를 복사했어요! 카톡에 붙여넣기 하세요"` → ④ 그래도 실패하면 초대 문구 시트(`#sheetInvite`)를 열어 길게 눌러 수동 복사 안내. 공유 시트 취소(`Share canceled`)는 복사 폴백 없이 `"공유를 취소했어요"`. `📋 방번호 복사` 도 clipboard 실패 시 `execCommand('copy')` 폴백·실패 안내까지 보장.
+- **배경음 늘어짐 제거**: 모든 MP3 트랙 `playbackRate = 1.00` 고정(계절·시간대 0.94~1.02 배속 제거) · 로우패스 최소 **8000Hz**(홈 12kHz, 인게임 낮 15~16kHz, 밤 9kHz — 2800~3600Hz 먹먹한 컷 금지) · 홈은 `evening`, 인게임 낮/아침은 `sunny` 로 **트랙 자체가 다르고** 볼륨도 살짝 낮춤. `AMBIENCE_ENABLED = false` 유지.
+- **홈버튼·백그라운드 → BGM 즉시 완전 정지**: `visibilitychange(hidden)` · `pagehide` · `blur` · Capacitor `App.addListener('appStateChange')` 모두 `pauseForBackground()` 호출(MP3 `BufferSource.stop()` + `AudioContext.suspend()`), 복귀(`visible`/`focus`/`isActive`) 시 사용자가 BGM ON 이었으면 `resumeFromBackground()` 로 재개. Android `MainActivity.onPause/onStop` 은 `window.__pgPauseAudio()` 실행 후 `WebView.onPause()`, `onResume` 은 `WebView.onResume()` + `window.__pgResumeAudio()` — `scripts/patch-android-manifest.py` 가 CI 빌드마다 `MainActivity.java` 를 패치하고 `capacitor.plugins.json` 에 `@capacitor/share`·`@capacitor/app` 등록을 확인한다.
+
 ### 0.5) 👥 v2.1 친구 방번호 2~4명 실시간 라운딩 · 홈 BGM 분리 · 이용 가이드
 - **방번호 체계 확장**: 기존 `PGAME*`(36개) 대신 친구 방은 충돌 없는 6자리 **`PG` + 숫자/영문 4자리**(예: `PG4829`, 혼동 글자 I·O·0·1 제외 32문자 → 약 105만 가지). `isValidRoomCode`는 6자리 `PG****` 전체 허용(기존 `PGAME*` 호환), 숫자/영문 4자리만 넣어도 `PG` 자동 접두·자동 대문자화.
 - **로비 버튼 2개**: `4인 1조 · 랜덤 매칭` 바로 아래 **🏠 친구 방 만들기** · **🔑 방번호로 입장**. 방 만들기 → 6자리 방번호 즉시 생성 → 대기실 상단 **📋 방번호 복사 · 📤 친구 초대 공유**(Capacitor Share → Web Share → 클립보드 순 폴백).
 - **2~4명 실시간 대기실**: Supabase 실서버(`parkgolf-live`)의 기존 `tournament_rooms.code`·`tournament_scores.room_code` 재사용(새 SQL 없음). `__ROOM__` meta 행(방장·세션·시작 신호·로스터) + 플레이어 행(pid·session·scores·parDone) 구조, **2초 폴링**으로 닉네임·초상화·`👑 방장`/`✔ 준비` 배지 실시간 표시. 5번째 입장 시 **"정원이 4명 모두 찼어요"**, 없는 코드는 **"방번호를 찾을 수 없어요. 다시 확인해 주세요."**, 시작된 방은 "이미 라운딩이 시작된 방이에요" 안내(실제 오류 코드 표시·GET→PATCH/POST 폴백).
 - **2~4명 그대로 시작 + 빈자리 AI 채우기**: 방장이 **🚀 게임 시작 (N명)** 버튼으로 시작(2명부터). 선택 토글 `빈자리 AI 채우기`를 켜면 모자란 자리만 AI로 채워 4명. 시작 신호(`holes_json.started=true` + 로스터)를 대기 중인 친구 폰이 자동 감지해 **같은 코스·같은 홀수로 동시 출발**.
 - **실시간 타수·순위 연동**: 각자 자기 폰에서 치고, 홀을 마칠 때마다 `tournament_scores`에 PATCH. 좌상단 **실시간 순위 칩**이 3.5초마다 같은 방 친구들의 타수·홀 진행도를 받아 **1위 금/2위 은/3위 동** 배지와 `친구` 표시로 갱신(순위는 완료 홀 타수−파 기준). 결과 화면엔 **👥 친구 방 결과** 표(완주/진행 중 n홀·총타수) 공유. *(턴제 3D 공 실시간 스트리밍이 아닌, 각자 자기 폰에서 치며 같은 방의 실시간 타수·순위·결과표를 공유하는 2~4인 동시 라운딩 구조)*
-- **홈 vs 인게임 BGM 분리**: 홈(로비·내 골퍼·랭킹·도감·친구 대기실)은 항상 차분한 `parkgame-bgm-evening.mp3` **0.94배속 · 로우패스 3600Hz · 부드러운 볼륨(0.70)**. 인게임 라운딩은 낮/아침 `sunny`(1.0배속·고역), 노을/밤 `evening`으로 **부드럽게 크로스페이드**. `AMBIENCE_ENABLED = false` 유지(합성 자연음 0개).
+- **홈 vs 인게임 BGM 분리**: 홈(로비·내 골퍼·랭킹·도감·친구 대기실)은 항상 `parkgame-bgm-evening.mp3` **1.00배속 · 로우패스 12000Hz · 볼륨 0.70**(v2.1.1에서 0.94배속·3600Hz → 정상 속도·맑은 톤으로 수정). 인게임 라운딩은 낮/아침 `sunny`(1.00배속·15~16kHz), 노을/밤 `evening`(13kHz/9kHz)으로 **부드럽게 크로스페이드**. `AMBIENCE_ENABLED = false` 유지(합성 자연음 0개).
 - **📖 이용 가이드**: `도감` 상단 서브탭 1순위 **📖 이용 가이드**(용어·규칙·용품 유지) + 로비 우상단 **📖 1탭 아이콘**. 카드 5장 — ①🎯 샷 & 커브 조작법 ②🟩 퍼팅 격자 & 깃대 뽑기 ③🪙 코인·가방·장비 강화 ④👥 방번호 2~4명 친구 같이 치기 ⑤🎬 영상 가이드(준비 중, `GUIDE_VIDEO_URL` 한 줄만 넣으면 카드에서 바로 열림).
 - **스코어카드 누락 수정**: `round.holeScores` 이중 원장을 도입해 `completeHole`은 홀당 1회만 기록(멱등), `startHole`은 원장에서 4명 `scores[]`를 재구성. `다음 홀` 연타로 홀을 건너뛰지 않는 가드 추가, 스코어카드 서명 박스는 `✔ 서명 확인` 스탬프로 채움. C1 완료 → C2에서 스코어카드를 열어도 C1 4명 점수가 그대로 표시됩니다.
 

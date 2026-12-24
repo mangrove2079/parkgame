@@ -331,7 +331,7 @@
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',

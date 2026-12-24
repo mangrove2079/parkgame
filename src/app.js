@@ -69,10 +69,12 @@
     return '#FFFFFF';
   }
   function findBy(arr, key, val) { for (var i = 0; i < arr.length; i++) if (arr[i][key] === val) return arr[i]; return null; }
-  function toast(msg, ms) {
+  function toast(msg, ms, big) {
     var t = $('toast'); if (!t) return;
-    t.textContent = msg; t.classList.add('show');
-    setTimer('toast', function () { t.classList.remove('show'); }, ms || 2200);
+    t.textContent = msg;
+    if (big) t.classList.add('big'); else t.classList.remove('big');
+    t.classList.add('show');
+    setTimer('toast', function () { t.classList.remove('show'); t.classList.remove('big'); }, ms || 2200);
   }
   function openSheet(id) { var n = $(id); if (n) n.classList.add('open'); }
   function closeSheet(id) { var n = $(id); if (n) n.classList.remove('open'); }
@@ -150,6 +152,53 @@
     match: function () { if (AU && sfxOn()) AU.match(); },
     cheer: function () { if (AU && sfxOn()) AU.cheer(); }
   };
+
+  /* ---------- v2.1.1: 홈버튼·백그라운드 전환 시 BGM 즉시 완전 정지 ----------
+     · visibilitychange(hidden) · pagehide · blur · Capacitor App appStateChange(!isActive) → 즉시 정지
+     · 네이티브 MainActivity.onPause/onStop 이 window.__pgPauseAudio() 를 직접 호출하고,
+       Android WebView 가 백그라운드일 때 WebView.onPause() 로 렌더링·타이머를 멈춘다.
+     · 다시 foreground(visible / focus / isActive) 일 때만, 사용자가 BGM ON 이었으면 재개 */
+  var AudioBg = { paused: false };
+  function pauseAudioForBackground() {
+    if (AudioBg.paused) return;
+    AudioBg.paused = true;
+    try { if (AU && AU.pauseForBackground) AU.pauseForBackground(); } catch (e) {}
+  }
+  function resumeAudioFromBackground(force) {
+    if (!AudioBg.paused) return;
+    // 아직 화면에 보이지 않으면(백그라운드) 재개하지 않는다 — force(네이티브 isActive=true)만 예외
+    if (!force && (doc.hidden || doc.visibilityState === 'hidden')) return;
+    AudioBg.paused = false;
+    try { if (AU && AU.resumeFromBackground) AU.resumeFromBackground(); } catch (e) {}
+  }
+  function bindBackgroundAudio() {
+    global.__pgPauseAudio = pauseAudioForBackground;
+    global.__pgResumeAudio = function () { resumeAudioFromBackground(true); };
+    doc.addEventListener('visibilitychange', function () {
+      if (doc.hidden || doc.visibilityState === 'hidden') pauseAudioForBackground();
+      else resumeAudioFromBackground(true);
+    });
+    global.addEventListener('pagehide', pauseAudioForBackground);
+    global.addEventListener('blur', pauseAudioForBackground);
+    global.addEventListener('pageshow', function () { if (!doc.hidden) resumeAudioFromBackground(); });
+    global.addEventListener('focus', function () { if (!doc.hidden) resumeAudioFromBackground(); });
+    // Capacitor App 플러그인 appStateChange (네이티브 onStop/onResume → JS 이벤트)
+    try {
+      var Cap = global.Capacitor;
+      if (Cap && appStateAvailable()) {
+        var onState = function (st) {
+          if (!st) return;
+          if (st.isActive === false) pauseAudioForBackground();
+          else if (st.isActive) resumeAudioFromBackground(true);
+        };
+        if (typeof Cap.addListener === 'function') Cap.addListener('App', 'appStateChange', onState);
+        else {
+          var App = capNativePlugin('App');
+          if (App && App.addListener) App.addListener('appStateChange', onState);
+        }
+      }
+    } catch (e) {}
+  }
 
   /* ---------- Supabase REST (새 SQL 없이 기존 테이블 사용) ---------- */
   function sbHeaders(extra) {
@@ -1049,44 +1098,160 @@
     if (err.code) return String(err.code);
     return String(err.message || err).slice(0, 60);
   }
-  function fallbackCopy(text) {
-    try { var ta = doc.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; doc.body.appendChild(ta); ta.select(); doc.execCommand('copy'); doc.body.removeChild(ta); } catch (e) {}
+  /* ---------- v2.1.1: 방번호 복사·친구 초대 공유 — 실기기 100% 작동 다단계 폴백 ----------
+     기존 원인: 단일 HTML 빌드에는 @capacitor/core 웹 런타임(registerPlugin)이 로드되지 않아
+       window.Capacitor.Plugins.Share 가 undefined → 네이티브 공유가 아예 호출되지 않음.
+     해결: Capacitor가 네이티브로 주입한 PluginHeaders + nativePromise 로 Share 플러그인을 직접 호출.
+     순서: ① Capacitor Share.share → ② navigator.share → ③ clipboard.writeText / execCommand('copy')
+           → ④ 그래도 실패하면 초대 문구 시트를 열어 수동 복사 안내 (조용히 삼키지 않는다) */
+  function capPluginHeader(name) {
+    var Cap = global.Capacitor; if (!Cap) return null;
+    var hs = Cap.PluginHeaders;
+    if (hs && hs.length) {
+      for (var i = 0; i < hs.length; i++) { if (hs[i] && hs[i].name === name) return hs[i]; }
+      return null;
+    }
+    if (Cap.Plugins && Cap.Plugins[name]) return { name: name, methods: [] };
+    if (typeof Cap.isPluginAvailable === 'function') { try { if (Cap.isPluginAvailable(name)) return { name: name, methods: [] }; } catch (e) {} }
+    return null;
   }
-  function copyText(text, cb) {
+  function capNativePlugin(name) {
+    var Cap = global.Capacitor; if (!Cap) return null;
+    if (Cap.Plugins && Cap.Plugins[name]) return Cap.Plugins[name];
+    var h = capPluginHeader(name); if (!h) return null;
+    var api = {};
+    var methods = h.methods || [];
+    for (var i = 0; i < methods.length; i++) {
+      (function (m) {
+        if (!m || !m.name) return;
+        if (m.name === 'addListener') {
+          api.addListener = function (eventName, cb) {
+            if (typeof Cap.nativeCallback === 'function') return Cap.nativeCallback(name, 'addListener', { eventName: eventName }, cb);
+            if (typeof Cap.addListener === 'function') return Cap.addListener(name, eventName, cb);
+            return null;
+          };
+        } else if (m.rtype === 'callback') {
+          api[m.name] = function (opts, cb) { return Cap.nativeCallback ? Cap.nativeCallback(name, m.name, opts || {}, cb) : null; };
+        } else if (typeof Cap.nativePromise === 'function') {
+          api[m.name] = function (opts) { return Cap.nativePromise(name, m.name, opts || {}); };
+        }
+      })(methods[i]);
+    }
+    if (name === 'Share' && !api.share && typeof Cap.nativePromise === 'function') api.share = function (opts) { return Cap.nativePromise(name, 'share', opts || {}); };
+    return api;
+  }
+  function appStateAvailable() {
+    var Cap = global.Capacitor; if (!Cap) return false;
+    if (Cap.Plugins && Cap.Plugins.App) return true;
+    return !!capPluginHeader('App');
+  }
+  function legacyCopy(text) {
     try {
-      if (global.navigator && navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { if (cb) cb(); }, function () { fallbackCopy(text); if (cb) cb(); });
-        return;
-      }
-    } catch (e) {}
-    fallbackCopy(text); if (cb) cb();
+      var ta = doc.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+      doc.body.appendChild(ta);
+      try { ta.focus(); } catch (e0) {}
+      try { ta.select(); } catch (e1) {}
+      try { if (ta.setSelectionRange) ta.setSelectionRange(0, String(text).length); } catch (e2) {}
+      var ok = false;
+      try { ok = doc.execCommand('copy'); } catch (e3) { ok = false; }
+      try { doc.body.removeChild(ta); } catch (e4) {}
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  // → Promise<{ ok, method: 'clipboard'|'execcommand'|'fail', text }>
+  function copyTextResult(text) {
+    text = String(text == null ? '' : text);
+    return new Promise(function (resolve) {
+      var finished = false;
+      function done(method) { if (finished) return; finished = true; clearTimer('copyFallback'); resolve({ ok: !!method, method: method || 'fail', text: text }); }
+      function legacyFirst() { done(legacyCopy(text) ? 'execcommand' : null); }
+      try {
+        if (global.navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          var p;
+          try { p = navigator.clipboard.writeText(text); } catch (e1) { p = null; }
+          if (p && typeof p.then === 'function') {
+            p.then(function () { done('clipboard'); }, function () { legacyFirst(); });
+            // WebView에서 Promise가 끝나지 않는 경우를 대비한 안전장치
+            setTimer('copyFallback', function () { if (!finished) legacyFirst(); }, 1500);
+            return;
+          }
+        }
+      } catch (e) {}
+      legacyFirst();
+    });
   }
   function friendInviteMessage(code) {
     return '⛳ 파크게임 같이 쳐요! 방번호 ' + code + ' — 파크게임 앱 로비 > 🔑 방번호로 입장 에서 입력하면 2~4명 같이 라운딩해요!';
   }
+  function openInviteSheet(text) {
+    var el = $('inviteMsg');
+    if (el) { try { el.value = text || ''; } catch (e) { el.textContent = text || ''; } }
+    openSheet('sheetInvite');
+  }
   function copyFriendCode() {
-    var F = A.friend; if (!F) return;
-    copyText(F.code, function () { toast('방번호 ' + F.code + ' 복사 완료! 📋'); });
+    var F = A.friend; if (!F) return Promise.resolve({ ok: false, method: 'none' });
+    return copyTextResult(F.code).then(function (r) {
+      if (r.ok) toast('방번호 ' + F.code + ' 복사 완료! 📋');
+      else { openInviteSheet(friendInviteMessage(F.code)); toast('자동 복사가 안 됐어요 · 방번호 ' + F.code + ' 를 직접 입력해 주세요', 3200, true); }
+      return r;
+    });
+  }
+  function nativeShareText(title, text, dialogTitle) {
+    return new Promise(function (resolve) {
+      var SH = capNativePlugin('Share');
+      if (!SH || typeof SH.share !== 'function') { resolve({ ok: false, method: 'capacitor', reason: 'unavailable' }); return; }
+      var settled = false;
+      function done(r) { if (!settled) { settled = true; resolve(r); } }
+      try {
+        var p = SH.share({ title: title, text: text, dialogTitle: dialogTitle || '친구 초대' });
+        if (!p || typeof p.then !== 'function') { done({ ok: false, method: 'capacitor', reason: 'no-promise' }); return; }
+        p.then(function (res) { done({ ok: true, method: 'capacitor', activityType: (res && res.activityType) || '' }); }, function (err) {
+          var m = String((err && (err.message || err.errorMessage)) || err || '');
+          if (/cancel/i.test(m)) done({ ok: false, cancelled: true, method: 'capacitor', reason: m });
+          else done({ ok: false, method: 'capacitor', reason: m || 'rejected' });
+        });
+      } catch (e) { done({ ok: false, method: 'capacitor', reason: String((e && e.message) || e) }); }
+    });
+  }
+  function webShareText(title, text) {
+    return new Promise(function (resolve) {
+      try {
+        if (global.navigator && typeof navigator.share === 'function') {
+          var p = navigator.share({ title: title, text: text });
+          if (p && typeof p.then === 'function') {
+            p.then(function () { resolve({ ok: true, method: 'web' }); }, function (err) {
+              var m = String((err && (err.name || err.message)) || err || '');
+              if (/abort|cancel/i.test(m)) resolve({ ok: false, cancelled: true, method: 'web', reason: m });
+              else resolve({ ok: false, method: 'web', reason: m || 'rejected' });
+            });
+          } else resolve({ ok: true, method: 'web' });
+          return;
+        }
+      } catch (e) {}
+      resolve({ ok: false, method: 'web', reason: 'unavailable' });
+    });
   }
   function shareFriendInvite() {
-    var F = A.friend; if (!F) return;
+    var F = A.friend; if (!F) return Promise.resolve({ ok: false, method: 'none' });
     Sound.click();
-    var text = friendInviteMessage(F.code), title = '파크게임 친구 초대';
-    var Cap = global.Capacitor, SH = Cap && Cap.Plugins && Cap.Plugins.Share;
-    if (SH && SH.share) {
-      SH.share({ title: title, text: text, dialogTitle: '친구 초대' }).then(function () { toast('친구 초대를 공유했어요 📤'); }, function () { webShareFriend(title, text); });
-      return;
-    }
-    webShareFriend(title, text);
-  }
-  function webShareFriend(title, text) {
-    try {
-      if (global.navigator && navigator.share) {
-        navigator.share({ title: title, text: text }).then(function () { toast('친구 초대를 공유했어요 📤'); }, function () { copyFriendCode(); });
-        return;
-      }
-    } catch (e) {}
-    copyFriendCode();
+    var text = friendInviteMessage(F.code), title = '파크게임 친구 초대', dialogTitle = '친구 초대 — 파크게임';
+    return nativeShareText(title, text, dialogTitle).then(function (r) {
+      if (r && r.ok) { toast('친구 초대를 공유했어요 📤'); return r; }
+      if (r && r.cancelled) { toast('공유를 취소했어요', 1400); return r; }
+      return webShareText(title, text).then(function (w) {
+        if (w && w.ok) { toast('친구 초대를 공유했어요 📤'); return w; }
+        if (w && w.cancelled) { toast('공유를 취소했어요', 1400); return w; }
+        return copyTextResult(text).then(function (c) {
+          if (c.ok) { toast('초대 문구를 복사했어요! 카톡에 붙여넣기 하세요', 3800, true); return c; }
+          openInviteSheet(text);
+          toast('자동 복사가 안 됐어요 · 문구를 길게 눌러 복사해 주세요', 3600, true);
+          return { ok: false, method: 'manual', text: text };
+        });
+      });
+    });
   }
   function openFriendJoinSheet() {
     var inp = $('inpRoomCode'), err = $('roomJoinError');
@@ -1350,6 +1515,15 @@
   function bindFriendRoom() {
     if ($('btnFrCopy')) $('btnFrCopy').onclick = function () { Sound.click(); copyFriendCode(); };
     if ($('btnFrShare')) $('btnFrShare').onclick = function () { shareFriendInvite(); };
+    if ($('btnInviteCopy')) $('btnInviteCopy').onclick = function () {
+      Sound.click();
+      var el = $('inviteMsg');
+      var txt = (el && el.value) ? el.value : (A.friend ? friendInviteMessage(A.friend.code) : '');
+      copyTextResult(txt).then(function (r) {
+        if (r.ok) toast('초대 문구를 복사했어요! 카톡에 붙여넣기 하세요', 3600, true);
+        else toast('복사가 안 됐어요 · 문구를 길게 눌러 선택해 주세요', 3200, true);
+      });
+    };
     if ($('btnFriendLeave')) $('btnFriendLeave').onclick = function () { leaveFriendRoom(); };
     if ($('btnFrStart')) $('btnFrStart').onclick = function () { hostStartFriendRoom(); };
     if ($('frAiFill')) $('frAiFill').addEventListener('change', function () {
@@ -2765,7 +2939,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v2.1.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'friend' ? '친구 방 라운딩' : R.mode === 'random' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v2.1.1 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'friend' ? '친구 방 라운딩' : R.mode === 'random' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -2796,9 +2970,10 @@
     var cv = R.certCanvas;
     return certBlob().then(function (blob) {
       // 1) Capacitor 네이티브: @capacitor/filesystem + @capacitor/share
+      //    v2.1.1: 단일 HTML에는 Capacitor.Plugins가 없으므로 PluginHeaders+nativePromise 브리지로 직접 호출
       var Cap = global.Capacitor;
-      var FS = Cap && Cap.Plugins && (Cap.Plugins.Filesystem || (Cap.registerPlugin && null));
-      var SH = Cap && Cap.Plugins && Cap.Plugins.Share;
+      var FS = Cap && (Cap.Plugins && Cap.Plugins.Filesystem ? Cap.Plugins.Filesystem : capNativePlugin('Filesystem'));
+      var SH = Cap && (Cap.Plugins && Cap.Plugins.Share ? Cap.Plugins.Share : capNativePlugin('Share'));
       if (cv && FS && SH && FS.writeFile) {
         var b64 = cv.toDataURL('image/png').split(',')[1];
         return FS.writeFile({ path: 'parkgame-certificate-' + Date.now() + '.png', data: b64, directory: 'CACHE' })
@@ -3328,6 +3503,7 @@
   function init() {
     buildCustomizeStatic();
     bindLobby(); bindTours(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindFriendRoom(); bindPlay(); bindResult();
+    bindBackgroundAudio();   // v2.1.1: 홈버튼·백그라운드에서 BGM 즉시 정지
     // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
     var unlockOnce = function () {
       try { Sound.unlock(); } catch (e) {}
@@ -3513,6 +3689,13 @@
     puttInfo: function () { return A.scene && A.scene.debugPutt ? A.scene.debugPutt() : null; },
     fieldInfo: function () { return A.scene && A.scene.debugField ? A.scene.debugField() : null; },
     boxAdd: function (n) { var g = Object.assign({}, A.gear, { boxes: (A.gear.boxes || 0) + (n || 1) }); A.gear = E.saveGear(storage, g); renderGear(); renderTours(); return A.gear.boxes; },
+    // v2.1.1 초대 공유·백그라운드 오디오 dev hooks
+    shareInvite: function () { return shareFriendInvite(); },
+    copyRoomCode: function () { return copyFriendCode(); },
+    inviteText: function () { return A.friend ? friendInviteMessage(A.friend.code) : ''; },
+    pauseAudioBg: function () { pauseAudioForBackground(); return AU && AU.state ? AU.state() : null; },
+    resumeAudioBg: function () { resumeAudioFromBackground(true); return AU && AU.state ? AU.state() : null; },
+    audioBgState: function () { return { paused: !!AudioBg.paused, audio: AU && AU.state ? AU.state() : null }; },
     // v2.1 친구 방·이용 가이드 dev hooks
     friendInfo: function () {
       var F = A.friend;
