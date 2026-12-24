@@ -331,13 +331,68 @@
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',
-    roomPrefix: 'PGAME',          // 예약 방 코드 접두어 (PGAME + 1자 = 6자)
+    roomPrefix: 'PGAME',          // 랜덤 매칭 예약 방 코드 접두어 (PGAME + 1자 = 6자)
+    friendPrefix: 'PG',           // v2.1 친구 방 코드 접두어 (PG + 4자리 숫자/대문자 = 6자, 예: PG4829)
     rankingRoom: 'PGMRK1'          // 전국 랭킹전 예약 방 코드
   };
+
+  /* ---------- v2.1 이용 가이드 (도감 상단 서브탭 · 큰 글씨·쉬운 말 카드 5장) ---------- */
+  var GUIDE_VIDEO_URL = '';   // 유튜브 쇼츠/가이드 영상 주소를 나중에 여기에 1줄로 넣으면 카드에서 바로 열려요
+  var GUIDES = [
+    {
+      id: 'shot', icon: '🎯', title: '샷 & 커브 조작법',
+      lead: '중앙 원형 샷 버튼 하나로 파워 → 타이밍 → 휘어치기까지!',
+      steps: [
+        '중앙 아래 원형 [샷] 버튼을 꾹 누르면 파워가 차올라요. 떼는 순간 스윙!',
+        '버튼 위 가로 타이밍 바의 바늘이 한가운데 PERFECT에 올 때 떼면 완벽 스트레이트! (NICE·GOOD·MISS 순으로 오차가 커져요)',
+        '샷 버튼 좌우 ◀ DRAW / FADE ▶ 칩을 누르거나 드래그하면 공이 왼쪽·오른쪽으로 휘어 나가요.',
+        '오른쪽 세로 게이지(44px)를 직접 탭하거나 위아래로 드래그해 세기를 미리 맞춘 뒤 샷 버튼을 짧게 탭해도 발사돼요.'
+      ]
+    },
+    {
+      id: 'putting', icon: '🟩', title: '퍼팅 격자 & 깃대 뽑기',
+      lead: '그린에서 흐르는 경사 점을 읽고, 깃대를 뽑고 퍼팅해요!',
+      steps: [
+        '남은 거리 18m 이하이거나 그린 위에 오르면 자동으로 퍼터/어프로치 모드로 바뀌어요.',
+        '그린 위 반투명 격자와 흐르는 빛 점은 경사가 흐르는 방향을 보여줘요. 점이 흐르는 쪽으로 공이 휘어요.',
+        '우상단 [깃대 뽑기] 버튼을 꼭 누르세요! 깃대를 뽑지 않고 퍼팅해 맞으면 +2벌타예요.',
+        '홀컵에 공이 들어가면 컵인! 깃대는 다음 홀에서 자동으로 다시 꽂혀요.'
+      ]
+    },
+    {
+      id: 'gear', icon: '🪙', title: '코인·가방·장비 강화',
+      lead: '라운딩하고 모은 코인·카드로 클럽과 공을 Lv.1 → Lv.5까지 강화!',
+      steps: [
+        '처음 시작하면 코인 300개와 클럽 4종·공 4종 Lv.1을 갖고 시작해요.',
+        '라운딩 완료·입상(1~3위)·대회 참가 보상으로 코인과 랜덤 장비 카드가 들어와요.',
+        '보상 가방 게이지가 100%가 되면 상자 1개! 보상 가방을 열면 코인 150~250개와 카드 3~4장을 받아요.',
+        '[내 골퍼] 탭의 🏆 장비 래커룸에서 카드+코인으로 강화하고 장착하면 파워·정확도(PERFECT 존 폭)·직진성·굴림이 실제 샷에 반영돼요.'
+      ]
+    },
+    {
+      id: 'friend', icon: '👥', title: '방번호로 2~4명 친구 같이 치기',
+      lead: '방 만들기 → 6자리 방번호 복사/공유 → 친구 입장 → 방장 시작!',
+      steps: [
+        '로비 [🏠 친구 방 만들기]를 누르면 PG4829 같은 6자리 방번호가 바로 만들어져요.',
+        '[📋 방번호 복사] 또는 [📤 친구 초대 공유]로 친구에게 방번호를 보내세요.',
+        '친구는 로비 [🔑 방번호로 입장]에서 방번호를 입력해 들어오면 대기실이 2초마다 실시간으로 갱신돼요. (최대 4명 · 5번째는 정원이 4명 모두 찼어요 안내)',
+        '2~4명 그대로 시작하거나 빈자리 AI 채우기를 켤 수 있어요. 방장이 [🚀 게임 시작]을 누르면 모두 같은 코스·같은 홀로 동시 출발!',
+        '플레이 중에는 각자 자기 폰에서 치고, 홀을 마칠 때마다 좌상단 실시간 순위 칩(금·은·동)과 결과표에 타수·홀 진행도가 공유돼요.'
+      ]
+    },
+    {
+      id: 'video', icon: '🎬', title: '영상 가이드 (준비 중)',
+      lead: '짧은 영상으로 조작법을 따라 하는 가이드가 곧 올라와요.',
+      steps: [
+        '영상 가이드는 유튜브 쇼츠로 만들고 있어요. 준비되면 이 카드에서 바로 열려요.',
+        '그동안은 위 4개 카드와 [용어·규칙·용품 도감]에서 궁금한 내용을 확인해 주세요.'
+      ]
+    }
+  ];
 
   var DATA = {
     VERSION: VERSION, APP_NAME: APP_NAME, STORE_TITLE: STORE_TITLE, APP_ID: APP_ID,
@@ -349,7 +404,8 @@
     COURSES: COURSES, COURSE_ORDER: COURSE_ORDER, CLUBHOUSE: CLUBHOUSE,
     SEASONS: SEASONS, TIMES: TIMES,
     AI_GOLFERS: AI_GOLFERS, TERMS: TERMS, RULES: RULES, EQUIPMENT: EQUIPMENT,
-    REF_CALLS: REF_CALLS, TERM_BANNERS: TERM_BANNERS, SUPABASE: SUPABASE
+    REF_CALLS: REF_CALLS, TERM_BANNERS: TERM_BANNERS, SUPABASE: SUPABASE,
+    GUIDES: GUIDES, GUIDE_VIDEO_URL: GUIDE_VIDEO_URL
   };
 
   global.PG_DATA = DATA;

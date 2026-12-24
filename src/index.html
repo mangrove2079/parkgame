@@ -33,7 +33,10 @@
               <div class="brand-sub">남녀노소 리얼 파크골프게임</div>
             </div>
           </div>
-          <button class="icon-btn glass" id="btnMuteLobby" aria-label="소리 켜기/끄기">🔊</button>
+          <div class="hero-actions">
+            <button class="icon-btn glass" id="btnLobbyGuide" aria-label="이용 가이드 열기">📖</button>
+            <button class="icon-btn glass" id="btnMuteLobby" aria-label="소리 켜기/끄기">🔊</button>
+          </div>
         </div>
         <div class="hero-caption">
           <span class="hero-pill" id="lobbyWeatherPill">🌸 봄 · ☀️ 낮</span>
@@ -85,6 +88,18 @@
             </div>
             <div class="mc-arrow">›</div>
           </button>
+          <div class="friend-cta-row" id="friendCtaRow">
+            <button class="friend-cta create" id="btnFriendCreate">
+              <span class="fc-ico">🏠</span>
+              <b>친구 방 만들기</b>
+              <small>6자리 방번호로 2~4명</small>
+            </button>
+            <button class="friend-cta join" id="btnFriendJoin">
+              <span class="fc-ico">🔑</span>
+              <b>방번호로 입장</b>
+              <small>친구 초대 코드 입력</small>
+            </button>
+          </div>
           <button class="mode-card mc-tour" id="btnModeTournament">
             <div class="mc-icon">🏆</div>
             <div class="mc-text">
@@ -134,7 +149,7 @@
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v2.0.0</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v2.1.0</p>
       </div>
     </div>
   </section>
@@ -262,21 +277,58 @@
   <section class="screen" id="scr-glossary">
     <header class="page-head">
       <div>
-        <div class="kicker">RULES &amp; EQUIPMENT</div>
-        <h1>📖 용어 · 용품 · 규칙 도감</h1>
+        <div class="kicker">PLAY GUIDE &amp; GLOSSARY</div>
+        <h1>📖 이용 가이드 · 도감</h1>
       </div>
     </header>
     <div class="page-scroll">
       <div class="glossary-search">
-        <input class="text-inp" id="glossarySearch" type="search" placeholder="용어·규칙·용품 검색 (예: OB, 마커, 백카운트)" autocomplete="off">
+        <input class="text-inp" id="glossarySearch" type="search" placeholder="이용 가이드·용어·규칙·용품 검색 (예: OB, 마커, 강화)" autocomplete="off">
       </div>
-      <div class="subtabs" id="glossaryTabs">
-        <button class="subtab active" data-gt="terms">용어 <small id="cntTerms"></small></button>
+      <div class="subtabs four" id="glossaryTabs">
+        <button class="subtab active" data-gt="guide">📖 이용 가이드</button>
+        <button class="subtab" data-gt="terms">용어 <small id="cntTerms"></small></button>
         <button class="subtab" data-gt="rules">규칙 <small id="cntRules"></small></button>
         <button class="subtab" data-gt="equip">용품 <small id="cntEquip"></small></button>
       </div>
       <div id="glossaryBody"></div>
       <div class="spacer-80"></div>
+    </div>
+  </section>
+
+  <!-- ================= 친구 방 대기실 (v2.1) ================= -->
+  <section class="screen" id="scr-friendroom">
+    <header class="page-head">
+      <div>
+        <div class="kicker">FRIENDS ROOM</div>
+        <h1>🏠 친구 방</h1>
+      </div>
+      <button class="icon-btn" id="btnFriendLeave" aria-label="친구 방 나가기">✕</button>
+    </header>
+    <div class="page-scroll fr-scroll">
+      <div class="match-code-card fr-code-card">
+        <div class="mc-label">방번호</div>
+        <div class="mc-code" id="frCode">PG----</div>
+        <div class="mc-sub" id="frCodeSub">친구에게 방번호를 알려주면 2~4명 같이 칠 수 있어요!</div>
+        <div class="fr-code-actions">
+          <button class="pill-btn gold" id="btnFrCopy">📋 방번호 복사</button>
+          <button class="pill-btn emerald" id="btnFrShare">📤 친구 초대 공유</button>
+        </div>
+      </div>
+      <div class="fr-status-row">
+        <div class="fr-status" id="frStatus">친구를 기다리는 중…</div>
+        <span class="fr-live" id="frLive">● 실시간</span>
+      </div>
+      <div class="match-slots fr-slots" id="frSlots"></div>
+      <label class="fr-ai-toggle" id="frAiToggleWrap">
+        <input type="checkbox" id="frAiFill"><span>빈자리 AI 채우기 <small>인원이 부족하면 AI 골퍼로 채워요 (방장 설정)</small></span>
+      </label>
+      <div class="fr-actions">
+        <button class="big-btn emerald" id="btnFrStart">🚀 게임 시작 (1명)</button>
+        <div class="fr-hint" id="frHint"></div>
+      </div>
+      <div class="fr-note" id="frNote">친구 화면에도 같은 대기실이 2초마다 실시간 갱신돼요 · 방장이 시작하면 같은 코스·홀수로 동시 출발!</div>
+      <div class="spacer-24"></div>
     </div>
   </section>
 
@@ -454,6 +506,7 @@
       <div class="podium" id="resultPodium"></div>
       <div class="trophy-note" id="resultTrophyNote"></div>
       <div class="result-reward" id="resultReward"></div>
+      <div class="result-friends" id="resultFriends"></div>
       <div class="cert-wrap">
         <img id="certImg" alt="라운딩 인증샷" draggable="false">
         <button class="pill-btn ghost small cert-save-btn" id="btnCertSaveImg">이미지 저장</button>
@@ -478,6 +531,19 @@
   <!-- 오버레이: 보상 가방 개봉 -->
   <div class="sheet" id="sheetBox">
     <div class="sheet-card"><div class="sheet-head"><b>🎁 보상 가방 개봉</b><button class="icon-btn" data-close-sheet="sheetBox">✕</button></div><div class="sheet-body" id="boxBody"></div></div>
+  </div>
+  <!-- 오버레이: 방번호로 입장 (v2.1) -->
+  <div class="sheet" id="sheetFriendJoin" data-backdrop="close">
+    <div class="sheet-card">
+      <div class="sheet-head"><b>🔑 방번호로 입장</b><button class="icon-btn" data-close-sheet="sheetFriendJoin">✕</button></div>
+      <div class="sheet-body">
+        <p class="sheet-sub">친구가 만든 방번호 6자리(PG + 숫자/영문 4자리)를 입력하세요. 숫자 4자리만 넣어도 PG가 자동으로 붙어요.</p>
+        <input class="text-inp room-code-input" id="inpRoomCode" maxlength="6" placeholder="PG4829" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="방번호 6자리 입력">
+        <div class="room-code-hint">예) PG4829 · PGH7K2</div>
+        <div class="room-join-error" id="roomJoinError"></div>
+        <button class="big-btn emerald" id="btnRoomJoinGo">입장하기</button>
+      </div>
+    </div>
   </div>
 
   <!-- 공통 하단 탭바 -->

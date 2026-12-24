@@ -26,7 +26,7 @@
     scene: null, preview: null,
     round: null, result: null, matching: null,
     rank: { rows: [], source: 'local', filter: 'all', loaded: false, busy: false },
-    glossaryTab: 'terms', glossaryQ: '',
+    glossaryTab: 'guide', glossaryQ: '',
     charge: { holding: false, t0: 0, power: 0, raf: 0 },
     gauge: { dragging: false, pointerId: null },
     gear: E.loadGear(storage), gearTab: 'club',
@@ -34,6 +34,9 @@
     timing: { pos: 0.5, override: null, raf: 0, last: null },
     tourIndex: 0,
     weather: 'clear',
+    audioScene: 'lobby',
+    friend: null,
+    friendLive: { timer: 0, busy: false, remotes: [], meta: null, online: null, note: '' },
     uiLoop: 0,
     timers: {},
     dev: {}
@@ -80,13 +83,18 @@
   function bgmOn() { return !!(A.settings && A.settings.bgmOn); }
   var Sound = {
     ensure: function () { return (AU && AU.ensure) ? AU.ensure() : null; },
+    // v2.1: 홈(로비·내 골퍼·랭킹·도감·친구 대기실) = 차분한 evening · 인게임 라운딩 = 낮 sunny / 노을·밤 evening
+    setScene: function (scene) {
+      A.audioScene = scene === 'play' ? 'play' : 'lobby';
+      if (AU && AU.setScene) { try { AU.setScene(A.audioScene); } catch (e) {} }
+    },
     unlock: function () {
       if (!AU) return;
       var st = lobbyTheme();
-      AU.unlock(st.season, st.time);
+      AU.unlock(st.season, st.time, A.audioScene);
       if (AU.setEnabled) AU.setEnabled(sfxOn(), bgmOn());
       if (AU.setWeather) AU.setWeather(A.weather || 'clear');
-      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true, A.weather || 'clear');
+      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true, A.weather || 'clear', A.audioScene);
       else if (AU.stopBgm) AU.stopBgm();
       if (AU.preload) { try { AU.preload(); } catch (e) {} }
     },
@@ -95,7 +103,7 @@
       AU.setEnabled(sfxOn(), bgmOn());
       var st = lobbyTheme();
       if (AU.setWeather) AU.setWeather(A.weather || 'clear');
-      if (bgmOn()) AU.setBgm(st.season, st.time, true, A.weather || 'clear');
+      if (bgmOn()) AU.setBgm(st.season, st.time, true, A.weather || 'clear', A.audioScene);
       else AU.stopBgm();
     },
     syncTheme: function (season, time, weather) {
@@ -104,7 +112,7 @@
       if (!bgmOn()) { AU.stopBgm(); return; }
       if (AU.state && !AU.state().hasCtx) return;   // 첫 터치 전에는 unlock 때 시작
       if (AU.setWeather) AU.setWeather(A.weather || 'clear');
-      AU.setBgm(season, time, true, A.weather || 'clear');
+      AU.setBgm(season, time, true, A.weather || 'clear', A.audioScene);
     },
     // v1.3: 라운드 바람 세기로 날씨 분위기('windy'/'clear')를 유추해 BGM 톤을 바꿔준다
     syncWind: function (wind) {
@@ -180,6 +188,9 @@
     var showTab = ['lobby', 'customize', 'ranking', 'glossary'].indexOf(name) >= 0;
     $('tabbar').classList.toggle('hidden', !showTab);
     doc.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
+    // v2.1: 홈·메뉴·대기실은 차분한 evening BGM, 인게임 라운딩은 시간대별 BGM으로 부드럽게 전환
+    if (name === 'play') Sound.setScene('play'); else Sound.setScene('lobby');
+    if (name !== 'play') stopFriendLive();
     if (name === 'lobby') { renderLobby(); if (A.scene) A.scene.pause(); }
     if (name === 'customize') { initPreview(); renderCustomize(); renderGear(); if (A.scene) A.scene.pause(); }
     if (name === 'ranking') { renderRanking(); loadRanking(); if (A.scene) A.scene.pause(); }
@@ -350,6 +361,9 @@
     $('btnModeMatch').onclick = function () { Sound.click(); startMatching('random'); };
     $('btnModeTournament').onclick = function () { Sound.click(); openTournamentSheet(); };
     $('btnOpenRanking').onclick = function () { Sound.click(); showScreen('ranking'); };
+    if ($('btnLobbyGuide')) $('btnLobbyGuide').onclick = function () { Sound.click(); A.glossaryTab = 'guide'; showScreen('glossary'); };
+    if ($('btnFriendCreate')) $('btnFriendCreate').onclick = function () { createFriendRoom(); };
+    if ($('btnFriendJoin')) $('btnFriendJoin').onclick = function () { Sound.click(); openFriendJoinSheet(); };
     doc.querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { Sound.click(); showScreen(t.dataset.tab); }; });
   }
 
@@ -681,7 +695,25 @@
     var q = (A.glossaryQ || '').trim().toLowerCase();
     function hit() { return Array.prototype.slice.call(arguments).join(' ').toLowerCase().indexOf(q) >= 0; }
     var html = '';
-    if (A.glossaryTab === 'terms') {
+    if (A.glossaryTab === 'guide') {
+      // v2.1 이용 가이드: 카드형 핵심 가이드 5장 (큰 글씨·쉬운 말) + 영상 가이드 자리
+      var guides = (D.GUIDES || []).filter(function (g) { return !q || hit(g.title, g.lead, (g.steps || []).join(' ')); });
+      var videoUrl = String(D.GUIDE_VIDEO_URL || '').trim();
+      html = guides.map(function (g) {
+        var isVideo = g.id === 'video';
+        var steps = (g.steps || []).map(function (s, i) { return '<li><i>' + (i + 1) + '</i><span>' + esc(s) + '</span></li>'; }).join('');
+        var videoBtn = '';
+        if (isVideo) {
+          videoBtn = videoUrl
+            ? '<a class="guide-video-btn" href="' + esc(videoUrl) + '" target="_blank" rel="noopener">▶ 영상 가이드 보기</a>'
+            : '<div class="guide-video-soon">🎬 곧 영상 가이드가 올라올 예정이에요!</div>';
+        }
+        return '<div class="guide-card' + (isVideo ? ' video' : '') + '" data-guide="' + esc(g.id) + '">' +
+          '<div class="guide-head"><span class="guide-ico">' + g.icon + '</span><div><b>' + esc(g.title) + '</b><small>' + esc(g.lead) + '</small></div></div>' +
+          '<ul class="guide-steps">' + steps + '</ul>' + videoBtn + '</div>';
+      }).join('');
+      if (!guides.length) html = '<div class="gloss-empty">검색 결과가 없어요.</div>';
+    } else if (A.glossaryTab === 'terms') {
       var list = D.TERMS.filter(function (t) { return !q || hit(t.term, t.en, t.cat, t.def, t.rule); });
       html = list.map(function (t) {
         return '<div class="gloss-card"><div class="gloss-head"><b>' + esc(t.term) + '</b><span class="en">' + esc(t.en) + '</span><span class="cat">' + esc(t.cat) + '</span></div>' +
@@ -695,7 +727,7 @@
           '<div class="gloss-def">' + esc(r.text) + '</div><div class="gloss-rule">' + esc(r.ref) + '</div></div>';
       }).join('');
       if (!rl.length) html = '<div class="gloss-empty">검색 결과가 없어요.</div>';
-    } else {
+    } else if (A.glossaryTab === 'equip') {
       var el2 = D.EQUIPMENT.filter(function (e) { return !q || hit(e.name, e.chips.join(' '), e.facts.join(' '), e.ref); });
       html = el2.map(function (e) {
         return '<div class="gloss-card equip-card"><div class="gloss-head"><b>' + e.icon + ' ' + esc(e.name) + '</b><span class="cat">' + esc(e.ref) + '</span></div>' +
@@ -995,6 +1027,441 @@
   }
 
   /* ============================================================
+     v2.1 친구 방번호 2~4명 실시간 라운딩 (Supabase 기존 테이블 재사용)
+     - tournament_rooms.code : 방 코드(PG + 4자)
+     - tournament_scores     : __ROOM__ meta 행 + 실제 플레이어 행(pid·session·scores·parDone)
+     - 각자 자기 폰에서 치고 홀을 마칠 때마다 PATCH → 3.5초 폴링으로 타수·홀 진행도·순위 공유
+     ============================================================ */
+  var PID_KEY = 'pgame_pid_v1';
+  function myPid() {
+    var pid = '';
+    try { pid = storage.getItem(PID_KEY) || ''; } catch (e) {}
+    if (!pid) {
+      pid = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+      try { storage.setItem(PID_KEY, pid); } catch (e) {}
+    }
+    return pid;
+  }
+  function errCode(err) {
+    if (!err) return '';
+    if (err.code && err.status) return err.code + ' · HTTP ' + err.status;
+    if (err.status) return 'HTTP ' + err.status;
+    if (err.code) return String(err.code);
+    return String(err.message || err).slice(0, 60);
+  }
+  function fallbackCopy(text) {
+    try { var ta = doc.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; doc.body.appendChild(ta); ta.select(); doc.execCommand('copy'); doc.body.removeChild(ta); } catch (e) {}
+  }
+  function copyText(text, cb) {
+    try {
+      if (global.navigator && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { if (cb) cb(); }, function () { fallbackCopy(text); if (cb) cb(); });
+        return;
+      }
+    } catch (e) {}
+    fallbackCopy(text); if (cb) cb();
+  }
+  function friendInviteMessage(code) {
+    return '⛳ 파크게임 같이 쳐요! 방번호 ' + code + ' — 파크게임 앱 로비 > 🔑 방번호로 입장 에서 입력하면 2~4명 같이 라운딩해요!';
+  }
+  function copyFriendCode() {
+    var F = A.friend; if (!F) return;
+    copyText(F.code, function () { toast('방번호 ' + F.code + ' 복사 완료! 📋'); });
+  }
+  function shareFriendInvite() {
+    var F = A.friend; if (!F) return;
+    Sound.click();
+    var text = friendInviteMessage(F.code), title = '파크게임 친구 초대';
+    var Cap = global.Capacitor, SH = Cap && Cap.Plugins && Cap.Plugins.Share;
+    if (SH && SH.share) {
+      SH.share({ title: title, text: text, dialogTitle: '친구 초대' }).then(function () { toast('친구 초대를 공유했어요 📤'); }, function () { webShareFriend(title, text); });
+      return;
+    }
+    webShareFriend(title, text);
+  }
+  function webShareFriend(title, text) {
+    try {
+      if (global.navigator && navigator.share) {
+        navigator.share({ title: title, text: text }).then(function () { toast('친구 초대를 공유했어요 📤'); }, function () { copyFriendCode(); });
+        return;
+      }
+    } catch (e) {}
+    copyFriendCode();
+  }
+  function openFriendJoinSheet() {
+    var inp = $('inpRoomCode'), err = $('roomJoinError');
+    if (inp) inp.value = '';
+    setJoinError('');
+    openSheet('sheetFriendJoin');
+    try { if (inp) inp.focus(); } catch (e) {}
+  }
+  function setJoinError(msg) {
+    var el = $('roomJoinError'); if (!el) return;
+    el.textContent = msg || '';
+    el.style.display = msg ? 'block' : 'none';
+  }
+  function postFriendMeta(F) {
+    return sbReq('tournament_scores', {
+      method: 'POST', prefer: 'return=representation',
+      body: {
+        room_code: F.code, player_name: E.FRIEND_META_NAME, group_name: 'META', total_strokes: 0, total_par: 0, holes_done: 0,
+        holes_json: { pgame: 1, friend: 1, meta: 1, hostPid: F.pid, hostName: A.custom.nick, session: F.session, started: false, startedAt: 0, courseKey: F.courseKey, holes: F.holes, aiFill: false, players: null, at: new Date().toISOString() }
+      }
+    }).then(function (rows) { return Array.isArray(rows) && rows[0] && rows[0].id ? rows[0].id : null; });
+  }
+  function postFriendPlayer(F, session) {
+    var me = meMatchSlot();
+    return sbReq('tournament_scores', {
+      method: 'POST', prefer: 'return=representation',
+      body: {
+        room_code: F.code, player_name: me.name, group_name: tagOf(me.gender, me.age), total_strokes: 0, total_par: 0, holes_done: 0,
+        holes_json: { pgame: 1, friend: 1, pid: F.pid, session: session, gender: me.gender, age: me.age, color: me.color, joinedAt: Date.now(), scores: [], parDone: 0, finished: false, at: new Date().toISOString() }
+      }
+    }).then(function (rows) { return Array.isArray(rows) && rows[0] && rows[0].id ? rows[0].id : null; });
+  }
+  function ensureMetaRowId(F) {
+    if (F.metaRowId) return Promise.resolve(F.metaRowId);
+    return sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(F.code) + '&group_name=eq.META&select=id,holes_json&limit=5').then(function (rows) {
+      var id = null;
+      (Array.isArray(rows) ? rows : []).forEach(function (r) { if (r && r.holes_json && r.holes_json.meta) id = r.id; });
+      F.metaRowId = id;
+      return id;
+    });
+  }
+  function createFriendRoom() {
+    Sound.ensure(); Sound.click();
+    var pid = myPid();
+    var code = E.generateFriendCode();
+    var F = {
+      role: 'host', code: code, pid: pid, session: 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36),
+      courseKey: A.settings.course, holes: A.settings.holes, metaRowId: null, myRowId: null, players: [], meta: null,
+      aiFill: false, online: null, note: '', pollTimer: 0, pollBusy: false, loading: true, error: '', starting: false, leaving: false
+    };
+    A.friend = F;
+    showScreen('friendroom');
+    renderFriendRoom();
+    var course = D.COURSES[F.courseKey] || D.COURSES.A;
+    sbReq('tournament_rooms', {
+      method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+      body: { code: F.code, title: '파크게임 친구방', course_name: course.name, holes: F.holes }
+    }).then(function () { return postFriendMeta(F); })
+      .then(function (id) { if (A.friend !== F) return null; F.metaRowId = id; return postFriendPlayer(F, F.session); })
+      .then(function (id) {
+        if (A.friend !== F) return;
+        F.myRowId = id; F.loading = false; F.online = true;
+        renderFriendRoom();
+        startFriendPoll();
+      })
+      .catch(function (err) {
+        if (A.friend !== F) return;
+        F.loading = false; F.online = false; F.error = '방을 만들지 못했어요 · 서버 오류(' + errCode(err) + ')';
+        renderFriendRoom();
+      });
+  }
+  function joinFriendRoom(raw) {
+    var code = E.normalizeRoomCode(raw);
+    if (!E.isValidRoomCode(code)) { setJoinError('방번호는 PG + 숫자/영문 4자리(총 6자)예요. 예) PG4829'); return; }
+    var pid = myPid();
+    Sound.ensure(); Sound.click();
+    var goBtn = $('btnRoomJoinGo');
+    if (goBtn) { goBtn.disabled = true; goBtn.textContent = '확인 중…'; }
+    var finish = function () { if (goBtn) { goBtn.disabled = false; goBtn.textContent = '입장하기'; } };
+    setJoinError('');
+    sbReq('tournament_rooms?code=eq.' + encodeURIComponent(code) + '&select=code,title,course_name,holes,created_at&limit=1')
+      .then(function (rooms) {
+        if (!Array.isArray(rooms) || !rooms.length) { var e = new Error('not-found'); e.friendly = '방번호를 찾을 수 없어요. 다시 확인해 주세요.'; throw e; }
+        return sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(code) + '&select=id,player_name,group_name,total_strokes,total_par,holes_done,holes_json,updated_at&order=updated_at.asc&limit=24');
+      })
+      .then(function (rows) {
+        var room = E.friendRoomFromRows(rows);
+        var chk = E.friendCheckJoin(room, { pid: pid });
+        if (!chk.ok) {
+          var e = new Error(chk.reason);
+          e.friendly = chk.reason === 'full' ? '정원이 4명 모두 찼어요 (최대 4명)' : chk.message;
+          throw e;
+        }
+        var meta = room.meta;
+        if (!meta || !meta.session) { var e2 = new Error('no-meta'); e2.friendly = '방번호를 찾을 수 없어요. 다시 확인해 주세요.'; throw e2; }
+        var F = {
+          role: 'guest', code: code, pid: pid, session: meta.session, courseKey: meta.courseKey || 'A', holes: meta.holes || 9,
+          metaRowId: room.metaRowId, myRowId: null, players: [], meta: meta, aiFill: false, online: true, note: '',
+          pollTimer: 0, pollBusy: false, loading: true, error: '', starting: false, leaving: false
+        };
+        F.players = (room.players || []).map(function (p) { return { pid: p.pid, name: p.name, gender: p.gender || 'm', age: p.age || 'youth', color: p.color, portraitKey: (p.gender || 'm') + '_' + (p.age || 'youth') }; });
+        return postFriendPlayer(F, meta.session).then(function (id) { F.myRowId = id; return F; });
+      })
+      .then(function (F) {
+        finish();
+        closeSheet('sheetFriendJoin');
+        A.friend = F; F.loading = false;
+        showScreen('friendroom');
+        renderFriendRoom();
+        startFriendPoll();
+      })
+      .catch(function (err) {
+        finish();
+        setJoinError(err && err.friendly ? err.friendly : ('입장하지 못했어요 · 서버 오류(' + errCode(err) + ')'));
+      });
+  }
+  function startFriendPoll() {
+    var F = A.friend; if (!F) return;
+    if (F.pollTimer) { clearInterval(F.pollTimer); F.pollTimer = 0; }
+    F.pollTimer = setInterval(friendPoll, 2000);
+    friendPoll();
+  }
+  function stopFriendPoll() {
+    if (A.friend && A.friend.pollTimer) { clearInterval(A.friend.pollTimer); A.friend.pollTimer = 0; }
+  }
+  function friendPoll() {
+    var F = A.friend; if (!F || F.pollBusy || F.leaving) return;
+    F.pollBusy = true;
+    sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(F.code) + '&select=id,player_name,group_name,total_strokes,total_par,holes_done,holes_json,updated_at&order=updated_at.asc&limit=24')
+      .then(function (rows) {
+        if (A.friend !== F) return;
+        F.pollBusy = false; F.online = true; F.loading = false; F.error = '';
+        var room = E.friendRoomFromRows(rows);
+        if (room.meta) { F.meta = room.meta; if (room.session) F.session = room.session; }
+        if (room.metaRowId) F.metaRowId = room.metaRowId;
+        (room.players || []).forEach(function (p) { if (p.pid === F.pid && p.rowId) F.myRowId = p.rowId; });
+        F.players = (room.players || []).map(function (p) { return { pid: p.pid, name: p.name, gender: p.gender || 'm', age: p.age || 'youth', color: p.color, portraitKey: (p.gender || 'm') + '_' + (p.age || 'youth') }; });
+        if (room.meta && room.meta.started) {
+          if (F.startedHandled || F.starting) return;
+          F.startedHandled = true;
+          stopFriendPoll();
+          beginFriendRound(F, room.meta);
+          return;
+        }
+        if (A.screen === 'friendroom') renderFriendRoom();
+      }).catch(function (err) {
+        if (A.friend !== F) return;
+        F.pollBusy = false; F.online = false; F.loading = false;
+        F.note = '서버 연결 오류(' + errCode(err) + ')';
+        if (A.screen === 'friendroom') renderFriendRoom();
+      });
+  }
+  function friendRoomList(F) {
+    var list = (F.players || []).slice();
+    if (!list.some(function (p) { return p.pid === F.pid; })) {
+      list.unshift({ pid: F.pid, name: A.custom.nick, gender: A.custom.gender, age: A.custom.age, color: hexOfBall(A.custom.ball), portraitKey: E.portraitKeyOf(A.custom) });
+    }
+    return list.slice(0, 4);
+  }
+  function renderFriendRoom() {
+    var F = A.friend; if (!F) return;
+    var codeEl = $('frCode'); if (codeEl) codeEl.textContent = F.code;
+    var meta = F.meta || {};
+    var hostPid = meta.hostPid || (F.role === 'host' ? F.pid : '');
+    var list = friendRoomList(F);
+    var slots = [];
+    for (var i = 0; i < 4; i++) {
+      var p = list[i];
+      if (p) {
+        var isMe = p.pid === F.pid, isHost = p.pid === hostPid;
+        var badge = isHost ? '<span class="fr-badge host">👑 방장</span>' : '<span class="fr-badge ready">✔ 준비</span>';
+        slots.push('<div class="m-slot fr-slot' + (isMe ? ' me' : '') + '"><div class="m-ava"><img src="' + portraitFor(p.portraitKey || (p.gender + '_' + p.age)) + '" alt=""></div>' +
+          '<div class="m-info"><div class="m-name">' + esc(p.name) + (isMe ? ' <small>(나)</small>' : '') + '</div>' +
+          '<div class="m-tag">' + tagOf(p.gender, p.age) + '</div>' + badge + '</div></div>');
+      } else {
+        slots.push('<div class="m-slot empty fr-slot"><div class="m-ava">＋</div><div class="m-info"><div class="m-name">친구 초대 대기</div><div class="m-tag">방번호를 공유하세요</div></div></div>');
+      }
+    }
+    $('frSlots').innerHTML = slots.join('');
+    var n = list.length;
+    var statusEl = $('frStatus');
+    if (F.loading) statusEl.textContent = F.role === 'host' ? '방을 만드는 중…' : '방에 들어가는 중…';
+    else if (F.error) statusEl.textContent = F.error;
+    else statusEl.textContent = n + '명 입장 · ' + (n >= 4 ? '정원이 모두 찼어요!' : '친구를 기다리는 중… (' + n + '/4)');
+    var liveEl = $('frLive');
+    liveEl.textContent = F.online === false ? '○ 오프라인' : (F.loading ? '… 연결 중' : '● 실시간 2초 갱신');
+    liveEl.className = 'fr-live' + (F.online === false ? ' off' : (F.loading ? ' wait' : ''));
+    var isHostRole = F.role === 'host';
+    var aiWrap = $('frAiToggleWrap'), aiBox = $('frAiFill');
+    aiWrap.style.display = isHostRole ? '' : 'none';
+    aiBox.checked = !!F.aiFill;
+    aiBox.disabled = !!F.starting || !!F.loading;
+    var startBtn = $('btnFrStart'), hint = $('frHint');
+    var plan = E.friendStartPlan({ players: list, hostPid: F.pid, aiFill: F.aiFill, session: F.session });
+    if (isHostRole) {
+      startBtn.style.display = '';
+      var total = plan.ok ? plan.total : n;
+      startBtn.textContent = F.starting ? '🚀 시작하는 중…' : ('🚀 게임 시작 (' + total + '명)');
+      startBtn.disabled = !plan.ok || !!F.starting || !!F.loading || !!F.error;
+      hint.textContent = plan.ok
+        ? (plan.aiCount > 0 ? '친구 ' + plan.realCount + '명 + AI ' + plan.aiCount + '명으로 시작해요' : '같은 코스 · 같은 홀로 동시 출발!')
+        : (plan.message || '');
+    } else {
+      startBtn.style.display = 'none';
+      hint.textContent = '방장이 시작하기를 기다리는 중… 시작되면 자동으로 라운딩이 열려요';
+    }
+    $('frNote').innerHTML = (F.online === false ? '📴 ' + esc(F.note || '서버 연결 오류') + '<br>' : '') +
+      '친구 화면에도 같은 대기실이 2초마다 실시간 갱신돼요 · 방장이 시작하면 같은 코스·홀수로 동시 출발! · 정원 4명(2~4명 시작 가능)';
+  }
+  function hostStartFriendRoom() {
+    var F = A.friend; if (!F || F.role !== 'host' || F.starting) return;
+    var list = friendRoomList(F);
+    var plan = E.friendStartPlan({ players: list, hostPid: F.pid, aiFill: F.aiFill, session: F.session, rng: Math.random });
+    if (!plan.ok) { toast(plan.message || '아직 시작할 수 없어요'); return; }
+    Sound.click();
+    F.starting = true; renderFriendRoom();
+    var meta = Object.assign({}, F.meta || {}, {
+      pgame: 1, friend: 1, meta: 1, hostPid: F.pid, hostName: A.custom.nick, session: F.session,
+      started: true, startedAt: Date.now(), courseKey: F.courseKey, holes: F.holes, aiFill: !!F.aiFill, players: plan.players, at: new Date().toISOString()
+    });
+    ensureMetaRowId(F).then(function (id) {
+      if (!id) throw new Error('meta-row-missing');
+      return sbReq('tournament_scores?id=eq.' + encodeURIComponent(id), { method: 'PATCH', prefer: 'return=minimal', body: { holes_json: meta } });
+    }).then(function () {
+      if (A.friend !== F) return;
+      F.starting = false;
+      F.meta = { session: F.session, hostPid: F.pid, hostName: A.custom.nick, started: true, startedAt: meta.startedAt, courseKey: F.courseKey, holes: F.holes, aiFill: !!F.aiFill, roster: plan.players };
+      stopFriendPoll();
+      beginFriendRound(F, F.meta);
+    }).catch(function (err) {
+      if (A.friend !== F) return;
+      F.starting = false;
+      var noteEl = $('frNote');
+      if (noteEl) noteEl.innerHTML = '⚠️ 시작 신호를 보내지 못했어요 · 서버 오류(' + esc(errCode(err)) + ') 다시 시도해 주세요.';
+      renderFriendRoom();
+    });
+  }
+  function beginFriendRound(F, meta) {
+    var roster = (meta && meta.roster) || [];
+    if (!roster.length) { toast('시작 정보를 받지 못했어요 · 다시 시도해 주세요'); return; }
+    var local = E.friendLocalPlayers(roster, F.pid);
+    if (!local.some(function (p) { return p.id === 'me'; })) {
+      local.unshift({ id: 'me', name: A.custom.nick, gender: A.custom.gender, age: A.custom.age, isAI: false, color: hexOfBall(A.custom.ball) });
+    }
+    var courseKey = meta.courseKey || F.courseKey || A.settings.course;
+    var holes = meta.holes || F.holes || A.settings.holes;
+    var friendOpts = { code: F.code, pid: F.pid, session: meta.session || F.session, myRowId: F.myRowId, roster: roster, courseKey: courseKey, holes: holes };
+    if (F.pollTimer) { clearInterval(F.pollTimer); F.pollTimer = 0; }
+    A.friend = null;
+    startRound({ mode: 'friend', players: local, courseKey: courseKey, holes: holes, roomCode: F.code, friend: friendOpts });
+  }
+  function leaveFriendRoom() {
+    var F = A.friend; if (!F) { showScreen('lobby'); return; }
+    F.leaving = true;
+    if (F.pollTimer) { clearInterval(F.pollTimer); F.pollTimer = 0; }
+    A.friend = null;
+    Sound.click();
+    showScreen('lobby');
+    toast('친구 방에서 나왔어요');
+  }
+  function bindFriendRoom() {
+    if ($('btnFrCopy')) $('btnFrCopy').onclick = function () { Sound.click(); copyFriendCode(); };
+    if ($('btnFrShare')) $('btnFrShare').onclick = function () { shareFriendInvite(); };
+    if ($('btnFriendLeave')) $('btnFriendLeave').onclick = function () { leaveFriendRoom(); };
+    if ($('btnFrStart')) $('btnFrStart').onclick = function () { hostStartFriendRoom(); };
+    if ($('frAiFill')) $('frAiFill').addEventListener('change', function () {
+      var F = A.friend; if (!F || F.role !== 'host') return;
+      F.aiFill = !!$('frAiFill').checked; Sound.click(); renderFriendRoom();
+    });
+    if ($('btnRoomJoinGo')) $('btnRoomJoinGo').onclick = function () { joinFriendRoom($('inpRoomCode') ? $('inpRoomCode').value : ''); };
+    var inp = $('inpRoomCode');
+    if (inp) {
+      inp.addEventListener('input', function () {
+        // 자동 대문자화 + PG 자동 접두 + 6자 제한
+        var v = String(inp.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        if (v && v.charAt(0) !== 'P') v = ('PG' + v).slice(0, 6);
+        if (inp.value !== v) inp.value = v;
+        setJoinError('');
+      });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnRoomJoinGo').click(); });
+    }
+  }
+  /* ---------- 플레이 중 실시간 친구 점수·순위 동기화 ---------- */
+  function stopFriendLive() {
+    if (A.friendLive.timer) { clearInterval(A.friendLive.timer); A.friendLive.timer = 0; }
+    A.friendLive.busy = false;
+  }
+  function startFriendLive() {
+    stopFriendLive();
+    var round = A.round; if (!round || !round.friend) return;
+    A.friendLive.remotes = []; A.friendLive.note = ''; A.friendLive.online = null;
+    A.friendLive.timer = setInterval(friendLivePoll, 3500);
+    friendLivePoll();
+  }
+  function friendLivePoll() {
+    var round = A.round; if (!round || !round.friend || round.finished) return;
+    var L = A.friendLive; if (L.busy) return;
+    L.busy = true;
+    sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(round.friend.code) + '&select=id,player_name,group_name,total_strokes,total_par,holes_done,holes_json,updated_at&order=updated_at.asc&limit=24')
+      .then(function (rows) {
+        L.busy = false;
+        if (A.round !== round || round.finished) return;
+        var room = E.friendRoomFromRows(rows);
+        L.remotes = (room.players || []).filter(function (p) { return p.pid && p.pid !== round.friend.pid; });
+        L.online = true; L.note = '';
+        updateRankChip();
+      }).catch(function (err) {
+        L.busy = false; L.online = false; L.note = '친구 순위 동기화 오류(' + errCode(err) + ')';
+      });
+  }
+  function pushFriendProgress(final) {
+    var round = A.round; if (!round || !round.friend) return Promise.resolve(null);
+    var me = myPlayer(); if (!me) return Promise.resolve(null);
+    var fr = round.friend;
+    if (!fr.myRowId) return Promise.resolve(null);
+    var scores = (me.scores || []).map(function (v) { return Number(v) || 0; });
+    var total = scores.reduce(function (s, v) { return s + v; }, 0);
+    var parDone = 0;
+    for (var i = 0; i < scores.length && i < round.holeList.length; i++) parDone += Number(round.holeList[i].par) || 0;
+    var body = {
+      total_strokes: total, total_par: parDone, holes_done: scores.length,
+      holes_json: { pgame: 1, friend: 1, pid: fr.pid, session: fr.session, gender: A.custom.gender, age: A.custom.age, color: hexOfBall(A.custom.ball), scores: scores, parDone: parDone, finished: !!final, at: new Date().toISOString() }
+    };
+    return sbReq('tournament_scores?id=eq.' + encodeURIComponent(fr.myRowId), { method: 'PATCH', prefer: 'return=minimal', body: body })
+      .then(function () { return true; })
+      .catch(function (err) { A.friendLive.note = '점수 전송 오류(' + errCode(err) + ')'; return false; });
+  }
+  function friendStandingsFor(round) {
+    var remotes = (A.friendLive && A.friendLive.remotes) || [];
+    var fr = round.friend || {};
+    var local = round.players.map(function (p) {
+      return {
+        id: p.id, pid: p.id === 'me' ? fr.pid : p.id, name: p.name,
+        color: p.id === 'me' ? hexOfBall(A.custom.ball) : p.color, isAI: p.isAI,
+        scores: p.scores, strokes: p.strokes, holedOut: p.holedOut,
+        finished: p.holedOut && p.scores.length >= round.holeCount
+      };
+    });
+    return E.friendStandings(local, remotes, round.holeList.map(function (h) { return h.par; }));
+  }
+  function loadFriendResults() {
+    var R = A.result; if (!R || R.mode !== 'friend' || !R.friendCode || !R.friendInfo) return;
+    var fr = R.friendInfo;
+    sbReq('tournament_scores?room_code=eq.' + encodeURIComponent(R.friendCode) + '&select=id,player_name,group_name,total_strokes,total_par,holes_done,holes_json,updated_at&order=updated_at.asc&limit=24')
+      .then(function (rows) {
+        if (A.result !== R) return;
+        var room = E.friendRoomFromRows(rows);
+        var local = R.players.map(function (p) {
+          return { id: p.id, pid: p.id === 'me' ? fr.pid : p.id, name: p.name, color: p.id === 'me' ? hexOfBall(A.custom.ball) : p.color, isAI: p.isAI, scores: p.scores, strokes: 0, holedOut: true, finished: true };
+        });
+        local.forEach(function (p) { p.finished = true; });
+        var remotes = (room.players || []).filter(function (p) { return p.pid !== fr.pid; });
+        R.friends = E.friendStandings(local, remotes, R.holeParList);
+        R.friends = R.friends.map(function (r) { r.finished = r.isRemote ? r.finished : true; return r; });
+        renderResultFriends();
+      }).catch(function (err) {
+        if (A.result !== R) return;
+        R.friends = null;
+        renderResultFriends('친구 결과를 불러오지 못했어요 (' + errCode(err) + ')');
+      });
+  }
+  function renderResultFriends(msg) {
+    var box = $('resultFriends'); if (!box) return;
+    var R = A.result; if (!R || !R.friends) { box.innerHTML = msg ? '<div class="rf-empty">' + esc(msg) + '</div>' : ''; return; }
+    var rows = R.friends.map(function (r) {
+      var medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank;
+      var status = r.finished ? '<span class="rf-done">완주</span>' : '<span class="rf-playing">진행 중 ' + r.holesDone + '홀</span>';
+      return '<div class="rf-row' + (r.isMe ? ' me' : '') + '"><span class="rf-rank">' + medal + '</span><span class="rf-dot" style="background:' + (r.color || '#fff') + '"></span>' +
+        '<span class="rf-name">' + esc(r.name) + (r.isMe ? ' (나)' : '') + (r.isAI ? ' <small>[AI]</small>' : '') + '</span>' + status +
+        '<span class="rf-total"><b>' + r.total + '</b>타</span></div>';
+    }).join('');
+    box.innerHTML = '<div class="rf-head">👥 친구 방 결과 <small>방번호 ' + esc(R.friendCode) + ' · 실시간 동기화</small></div>' + rows;
+  }
+
+  /* ============================================================
      라운드 시작 / 홀 진행
      ============================================================ */
   function buildHoleList(courseKey, holes, practiceHole) {
@@ -1066,6 +1533,7 @@
       shortGame: false, shotMode: 'full', presetPower: 0,
       theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar, crewParty: !!opts.crewParty,
       curve: 0, gear: E.gearBonuses(A.gear),
+      friend: opts.friend || null, holeScores: [], holeSheetOpen: false, advanceArmed: false,
       startedAt: Date.now(), attempts: 0
     };
     A.timing.override = null; A.timing.last = null;
@@ -1075,6 +1543,7 @@
     if (!A.scene) { toast('이 기기에서는 3D 화면을 열 수 없어요'); return; }
     applyThemeToScene();
     startHole(0);
+    if (opts.friend) startFriendLive();
   }
   function myPlayer() { return A.round ? A.round.players.filter(function (p) { return p.id === 'me'; })[0] : null; }
   function playerById(id) { if (!A.round) return null; return A.round.players.filter(function (p) { return p.id === id; })[0] || null; }
@@ -1089,6 +1558,9 @@
   function startHole(index) {
     var round = A.round; if (!round) return;
     round.holeIndex = index;
+    round.holeSheetOpen = false;
+    // v2.1 스코어 원장(holeScores) 기준으로 완료 홀 점수를 재구성 — 홀 전환·재시작 후에도 점수 누락 0건
+    syncScoresFromLedger(round, index);
     var hole = round.holeList[index];
     var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev,
       fwScale: hole.fwScale, obExtra: hole.obExtra, bunkerScale: hole.bunkerScale, undulation: hole.undulation });
@@ -1817,18 +2289,67 @@
     });
     openSheet('sheetOb');
   }
+  /* ---------- v2.1 홀 점수 이중 원장(스코어카드 누락 방지) ---------- */
+  // round.holeScores[holeIndex] = { par, scores: {playerId: strokes} } — 완료된 홀의 권위 기록.
+  // completeHole은 홀당 1번만 기록(멱등), startHole은 원장에서 각 선수의 scores[]를 재구성한다.
+  function recordHoleScores(round) {
+    if (!round) return null;
+    round.holeScores = round.holeScores || [];
+    var hi = round.holeIndex;
+    if (round.holeScores[hi]) return round.holeScores[hi];   // 이미 기록됨 → 중복 가산 금지
+    var hole = round.holeList[hi] || {};
+    var rec = { par: Number(hole.par) || 0, scores: {}, at: Date.now() };
+    round.players.forEach(function (p) {
+      var v = Number(p.strokes); if (!isFinite(v) || v < 0) v = 0;
+      if (p.scores.length > hi) p.scores.length = hi;          // 앞선 누적 정렬
+      while (p.scores.length < hi) p.scores.push(null);         // 빈 홀은 솔직하게 null
+      p.scores[hi] = v;
+      rec.scores[p.id] = v;
+    });
+    round.holeScores[hi] = rec;
+    return rec;
+  }
+  function syncScoresFromLedger(round, upTo) {
+    if (!round) return;
+    round.holeScores = round.holeScores || [];
+    round.players.forEach(function (p) {
+      var prev = Array.isArray(p.scores) ? p.scores : [];
+      var arr = [];
+      for (var i = 0; i < upTo; i++) {
+        var rec = round.holeScores[i];
+        if (rec && rec.scores && rec.scores[p.id] != null) arr.push(rec.scores[p.id]);
+        else if (prev[i] != null) arr.push(prev[i]);
+        else arr.push(null);
+      }
+      p.scores = arr;
+    });
+  }
+
   function completeHole() {
     var round = A.round; if (!round) return;
-    round.players.forEach(function (p) { p.scores.push(p.strokes); });
+    if (round.holeSheetOpen) return;                 // 중복 타이머/중복 호출 방지
+    recordHoleScores(round);
+    round.holeSheetOpen = true; round.advanceArmed = true;
     var hole = round.holeList[round.holeIndex], geom = round.geom;
     var last = round.holeIndex + 1 >= round.holeCount;
+    if (round.mode === 'friend' && round.friend) { try { pushFriendProgress(false); } catch (e) {} }
     $('holeSheetTitle').textContent = (round.holeCount > 9 || round.mode === 'practice' ? E.courseLabel(hole.courseKey) + ' ' : '') + hole.no + '홀 완료! · PAR ' + hole.par;
     var rows = round.players.map(function (p) {
-      var sc = p.strokes, nm = E.holeScoreName(sc, hole.par);
+      var sc = p.scores[round.holeIndex], nm = E.holeScoreName(sc, hole.par);
+      if (sc == null) sc = p.strokes;
       return '<div class="hole-row"><div class="hr-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
         '<div class="hr-name">' + esc(p.name) + (p.isAI ? ' <span class="tag">[AI]</span>' : '') + ' <span class="tag">' + nm.ko + '</span></div>' +
         '<div class="hr-score">' + sc + '타</div></div>';
     }).join('');
+    var friendBlock = '';
+    if (round.mode === 'friend' && round.friend) {
+      var std = friendStandingsFor(round);
+      friendBlock = '<div class="hole-friends"><div class="hf-title">👥 친구 방 현황 <small>방번호 ' + esc(round.friend.code) + '</small></div>' +
+        std.map(function (r, i) {
+          return '<div class="hf-row' + (r.isMe ? ' me' : '') + '"><span class="hf-rank">' + (i + 1) + '위</span><span class="hf-name">' + esc(r.name) + (r.isMe ? ' (나)' : '') + (r.isRemote ? ' <small>친구</small>' : '') + '</span>' +
+            '<span class="hf-st">' + (r.holesDone ? r.holesDone + '홀 · ' + r.total + '타' : '아직 0홀') + (r.finished ? ' · 완주' : '') + '</span></div>';
+        }).join('') + '</div>';
+    }
     var totalRow = '';
     if (round.mode === 'practice') {
       totalRow = '<div class="opt-list"><button class="opt-btn" id="holeAgainBtn"><span>🔁 한 번 더 연습<small>같은 홀 다시 치기</small></span><span class="opt-em">시작 ›</span></button>' +
@@ -1839,17 +2360,22 @@
       var nh = round.holeList[round.holeIndex + 1];
       totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + E.courseLabel(nh.courseKey) + ' ' + nh.no + '홀 · PAR ' + nh.par + ' · ' + nh.len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
     }
-    $('holeSheetBody').innerHTML = rows + totalRow;
+    $('holeSheetBody').innerHTML = rows + totalRow + friendBlock;
     openSheet('sheetHole');
     Sound.cheer();
     var nextBtn = $('holeNextBtn');
     if (nextBtn) nextBtn.onclick = function () {
+      // v2.1: '다음 홀' 연타로 홀을 건너뛰지 않도록 이 홀 시트에서는 1회만 진행
+      if (!round.advanceArmed) return;
+      round.advanceArmed = false;
       closeSheet('sheetHole');
+      if (A.round !== round) return;
       if (last) finishRound(); else startHole(round.holeIndex + 1);
     };
     var againBtn = $('holeAgainBtn');
     if (againBtn) againBtn.onclick = function () {
       closeSheet('sheetHole');
+      round.holeScores = [];
       round.players.forEach(function (p) { p.scores = []; });
       startHole(0);
     };
@@ -1885,6 +2411,7 @@
   function finishRound() {
     var round = A.round; if (!round || round.finished) return;
     round.finished = true;
+    stopFriendLive();
     var players = round.players.map(function (p) {
       var total = p.scores.reduce(function (s, v) { return s + v; }, 0);
       return { id: p.id, name: p.name, isAI: p.isAI, gender: p.gender, age: p.age, portraitKey: p.portraitKey, color: p.color, scores: p.scores.slice(), total: total };
@@ -1930,14 +2457,22 @@
         });
       }
     }
+    // v2.1 친구 방 → 내 최종 점수 PATCH 후 같은 방 친구 결과표 불러오기
+    if (round.mode === 'friend' && round.friend) {
+      A.result.friendCode = round.friend.code;
+      A.result.friendInfo = round.friend;
+      A.result.friends = null;
+      pushFriendProgress(true).then(function () { loadFriendResults(); });
+      if (!round.friend.myRowId) loadFriendResults();
+    }
     showScreen('result');
     renderResult();
   }
   function renderResult() {
     var R = A.result; if (!R) return;
-    var modeTitle = R.mode === 'tournament' ? '🏆 대회 참가 완료!' : R.mode === 'random' || R.mode === 'friend' ? '👥 4인 1조 라운딩 완료!' : R.mode === 'solo' ? '🧍 연습 라운딩 완료!' : '라운딩 완료!';
+    var modeTitle = R.mode === 'tournament' ? '🏆 대회 참가 완료!' : R.mode === 'friend' ? '👥 친구 방 라운딩 완료!' : R.mode === 'random' ? '👥 4인 1조 라운딩 완료!' : R.mode === 'solo' ? '🧍 연습 라운딩 완료!' : '라운딩 완료!';
     $('resultTitle').textContent = modeTitle;
-    $('resultKicker').textContent = R.mode === 'tournament' ? 'TOURNAMENT COMPLETE' : 'ROUND COMPLETE';
+    $('resultKicker').textContent = R.mode === 'tournament' ? 'TOURNAMENT COMPLETE' : R.mode === 'friend' ? 'FRIENDS ROUND COMPLETE' : 'ROUND COMPLETE';
     $('resultSub').textContent = R.courseName + ' · ' + R.holes + '홀 · PAR ' + R.totalPar + ' · ' + fmtDate(R.date);
     renderPodium();
     renderResultTrophy();
@@ -2044,7 +2579,11 @@
       return '<td>' + (any ? tot : '-') + '</td>';
     }).join('') + '</tr></tbody></table>';
     h += '<div class="sc-legend">' + players.map(function (p) { return '<span><i style="background:' + (p.color || '#fff') + '"></i>' + esc(p.name) + (p.isAI ? ' [AI]' : '') + '</span>'; }).join('') + '</div>';
-    h += '<div class="sc-sign">' + players.map(function (p) { return '<div><b></b>' + esc(p.name) + '<br>서명란</div>'; }).join('') + (players.length < 4 ? '<div><b></b>동반자<br>서명란</div>' : '') + '</div>';
+    h += '<div class="sc-sign">' + players.map(function (p) {
+      var rec = 0; for (var q = 0; q < (p.scores || []).length; q++) { if (typeof p.scores[q] === 'number') rec++; }
+      var done = rec > 0;
+      return '<div class="sc-sign-cell' + (done ? ' stamped' : '') + '"><b>' + (done ? esc(String(p.name).slice(0, 5)) : '✍️') + '</b>' + esc(p.name) + (p.isAI ? ' [AI]' : '') + '<br>' + (done ? '✔ 서명 확인' : '서명란') + '</div>';
+    }).join('') + (players.length < 4 ? '<div class="sc-sign-cell"><b>✍️</b>동반자<br>서명란</div>' : '') + '</div>';
     h += '<div class="sc-note">검정규정 제7조⑤: 경기자 4인의 서명란, 개인별 합계 타수란, 동반자 서명란, 공 색상을 기록합니다.</div>';
     return h;
   }
@@ -2065,12 +2604,31 @@
     var round = A.round; if (!round) return;
     var holes = round.holeList.map(function (h) { return { label: (round.holeCount === 18 ? h.courseKey : '') + h.no, par: h.par }; });
     var players = round.players.map(function (p) {
-      var sc = p.scores.slice();
-      // 현재 홀 진행 타수 표시
-      if (round.holeIndex < holes.length && !p.holedOut && sc.length === round.holeIndex) sc.push(p.strokes > 0 ? p.strokes : undefined);
+      var sc = [];
+      for (var i = 0; i < holes.length; i++) {
+        if (i < round.holeIndex) {
+          // v2.1: 완료 홀은 원장(holeScores) → scores[] 순으로 읽어 누락 0건
+          var rec = round.holeScores && round.holeScores[i];
+          var v = (rec && rec.scores && rec.scores[p.id] != null) ? rec.scores[p.id] : (p.scores ? p.scores[i] : undefined);
+          sc[i] = (v == null || isNaN(v)) ? undefined : Number(v);
+        } else if (i === round.holeIndex) {
+          // 현재 홀: 치는 중인 타수(또는 완료 타수)까지 표시
+          if (p.holedOut) sc[i] = p.strokes;
+          else if (p.strokes > 0) sc[i] = p.strokes;
+        }
+      }
       return { id: p.id, name: p.name, isAI: p.isAI, scores: sc, color: p.id === 'me' ? hexOfBall(A.custom.ball) : p.color };
     });
-    $('scorecardBody').innerHTML = scorecardTableHTML(players, holes, {});
+    var html = scorecardTableHTML(players, holes, {});
+    if (round.mode === 'friend' && round.friend) {
+      var std = friendStandingsFor(round);
+      html += '<div class="hole-friends sc-friends"><div class="hf-title">👥 친구 방 실시간 현황 <small>방번호 ' + esc(round.friend.code) + ' · 3.5초 갱신</small></div>' +
+        std.map(function (r, i) {
+          return '<div class="hf-row' + (r.isMe ? ' me' : '') + '"><span class="hf-rank">' + (i + 1) + '위</span><span class="hf-name">' + esc(r.name) + (r.isMe ? ' (나)' : '') + (r.isRemote ? ' <small>친구</small>' : '') + '</span>' +
+            '<span class="hf-st">' + (r.holesDone ? r.holesDone + '홀 · ' + r.total + '타' : '아직 0홀') + (r.finished ? ' · 완주' : '') + '</span></div>';
+        }).join('') + '</div>';
+    }
+    $('scorecardBody').innerHTML = html;
     openSheet('sheetScorecard');
   }
 
@@ -2207,7 +2765,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v2.0.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v2.1.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'friend' ? '친구 방 라운딩' : R.mode === 'random' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -2381,6 +2939,22 @@
   }
   function updateRankChip() {
     var round = A.round; if (!round) return;
+    var chip = $('rankChip');
+    // v2.1 친구 방: 로컬(나·AI) + 같은 방 친구들의 실시간 타수·홀 진행도를 합쳐 순위 갱신
+    if (round.mode === 'friend' && round.friend) {
+      var std = friendStandingsFor(round);
+      var hasRemote = std.some(function (r) { return r.isRemote; });
+      if (std.length > 1 && hasRemote) {
+        chip.style.display = '';
+        $('rankChipList').innerHTML = std.map(function (r, i) {
+          return '<li class="' + (r.isMe ? 'me' : '') + (r.isRemote ? ' remote' : '') + '"><span class="rc-no' + (i < 3 ? ' r' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+            '<span class="rc-dot" style="background:' + (r.color || '#7FD4F5') + '"></span>' +
+            '<span class="rc-name">' + esc(r.name) + (r.isAI ? ' <span class="rc-tag">AI</span>' : (r.isRemote ? ' <span class="rc-tag">친구</span>' : '')) + '</span>' +
+            '<span class="rc-st">' + (r.toPar == null && !r.total ? '-' : r.total) + '<small class="rc-prog">' + (r.finished ? '완' : r.holesDone + '홀') + '</small></span></li>';
+        }).join('');
+        return;
+      }
+    }
     var rows = round.players.map(function (p) {
       var done = p.holedOut ? p.strokes : p.strokes;
       var prev = p.scores.reduce(function (s, v) { return s + v; }, 0);
@@ -2389,7 +2963,6 @@
       return { p: p, total: total };
     });
     rows.sort(function (a, b) { return a.total - b.total; });
-    var chip = $('rankChip');
     chip.style.display = round.players.length > 1 ? '' : 'none';
     $('rankChipList').innerHTML = rows.map(function (r, i) {
       var p = r.p;
@@ -2754,7 +3327,7 @@
      ============================================================ */
   function init() {
     buildCustomizeStatic();
-    bindLobby(); bindTours(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    bindLobby(); bindTours(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindFriendRoom(); bindPlay(); bindResult();
     // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
     var unlockOnce = function () {
       try { Sound.unlock(); } catch (e) {}
@@ -2939,7 +3512,37 @@
     forceJudge: function (n) { A.timing.override = n; return currentTimingJudge(); },
     puttInfo: function () { return A.scene && A.scene.debugPutt ? A.scene.debugPutt() : null; },
     fieldInfo: function () { return A.scene && A.scene.debugField ? A.scene.debugField() : null; },
-    boxAdd: function (n) { var g = Object.assign({}, A.gear, { boxes: (A.gear.boxes || 0) + (n || 1) }); A.gear = E.saveGear(storage, g); renderGear(); renderTours(); return A.gear.boxes; }
+    boxAdd: function (n) { var g = Object.assign({}, A.gear, { boxes: (A.gear.boxes || 0) + (n || 1) }); A.gear = E.saveGear(storage, g); renderGear(); renderTours(); return A.gear.boxes; },
+    // v2.1 친구 방·이용 가이드 dev hooks
+    friendInfo: function () {
+      var F = A.friend;
+      if (!F) return null;
+      return {
+        role: F.role, code: F.code, pid: F.pid, session: F.session, loading: !!F.loading, online: F.online, error: F.error || '',
+        aiFill: !!F.aiFill, starting: !!F.starting, metaRowId: F.metaRowId, myRowId: F.myRowId,
+        players: (F.players || []).map(function (p) { return { pid: p.pid, name: p.name, gender: p.gender, age: p.age }; }),
+        metaStarted: !!(F.meta && F.meta.started)
+      };
+    },
+    friendLive: function () {
+      return {
+        online: A.friendLive.online, note: A.friendLive.note || '',
+        remotes: (A.friendLive.remotes || []).map(function (r) { return { pid: r.pid, name: r.name, total: r.total, holesDone: r.holesDone, parDone: r.parDone, finished: r.finished }; })
+      };
+    },
+    friendSimScores: function (scores) {
+      // headless 검증용: 완료 홀 점수를 설정하고 실제 completeHole과 같은 PATCH 페이로드로 전송
+      var round = A.round; var me = myPlayer(); if (!round || !me || !round.friend) return null;
+      me.scores = (scores || []).map(Number); me.strokes = 0; me.holedOut = false;
+      round.holeScores = round.holeScores || [];
+      me.scores.forEach(function (v, i) { round.holeScores[i] = round.holeScores[i] || { par: round.holeList[i].par, scores: {} }; round.holeScores[i].scores.me = v; });
+      if (me.scores.length > round.holeIndex) round.holeIndex = me.scores.length;
+      updateRankChip();
+      return pushFriendProgress(false).then(function () { friendLivePoll(); return { scores: me.scores.slice() }; });
+    },
+    friendStandings: function () { var round = A.round; return (round && round.friend) ? friendStandingsFor(round) : []; },
+    friendRowId: function () { return A.round && A.round.friend ? A.round.friend.myRowId : null; },
+    guideOpen: function () { A.glossaryTab = 'guide'; showScreen('glossary'); return A.glossaryTab; }
   };
 
   global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };

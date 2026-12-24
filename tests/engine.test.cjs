@@ -631,7 +631,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v2.0.0') >= 0, 'v2.0.0 버전 표기');
+  ok(html.indexOf('v2.1.0') >= 0, 'v2.1.0 버전 표기');
 }
 
 /* ============================================================
@@ -1163,7 +1163,9 @@ function runV12StaticTests() {
   ok(builtHtml.indexOf('custom-preview-wrap { position: relative; flex: 1; height: 150px; border-radius: 18px; overflow: hidden;\n  background: radial-gradient(circle at 50% 30%, #FFFEF8 0%, #EBF7EF 56%, #CDE9DB 100%)') >= 0, 'v1.3 미리보기 크림-민트 배경');
   ok(builtHtml.indexOf('preview-badge { position: absolute; right: 8px') >= 0, 'v1.3 3D 미리보기 배지 우측(클럽 가림 방지)');
   ok(builtHtml.indexOf('portraitLook') >= 0, 'v1.3 초상화 클릭 → 모자 동기화');
-  ok(builtHtml.indexOf('v2.0.0') >= 0, 'v2.0.0 버전 표기');
+  ok(builtHtml.indexOf('v2.1.0') >= 0, 'v2.1.0 버전 표기');
+  ok(builtHtml.indexOf('v2.1.0') >= 0 && builtHtml.indexOf('GUIDE_VIDEO_URL') >= 0 && builtHtml.indexOf('GUIDES') >= 0, 'v2.1 이용 가이드 카드·영상 자리 포함');
+  ok(builtHtml.indexOf('btnFriendCreate') >= 0 && builtHtml.indexOf('scr-friendroom') >= 0 && builtHtml.indexOf('isValidRoomCode') >= 0 && builtHtml.indexOf('friendStartPlan') >= 0 && builtHtml.indexOf('friendStandings') >= 0, 'v2.1 친구 방번호 UI·동기화 코드 포함');
   // README-KO.md 부주산 0건 (push 저장소 사본 기준)
   const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
   if (fs.existsSync(readmePath)) {
@@ -1466,7 +1468,7 @@ async function runV12AppTest() {
    ============================================================ */
 {
   // 데이터
-  eq(D.VERSION, '2.0.0', 'v2.0 데이터 버전 2.0.0');
+  eq(D.VERSION, '2.1.0', 'v2.1 데이터 버전 2.1.0');
   eq(D.TOURS.length, 3, 'v2.0 투어 3단계');
   eq(D.TOURS.map(t => t.key).join(','), 'A,B,C', 'v2.0 투어 키 초급·중급·고급');
   eq(D.TOURS.map(t => t.course).join(','), '초급 코스,중급 코스,고급 코스', 'v2.0 투어 코스명');
@@ -1802,6 +1804,431 @@ async function runV20AppTest() {
   domA.window.close();
 }
 
+/* ============================================================
+   v2.1 정적 테스트: 친구 방번호 2~4명 + 홈/인게임 BGM 분리 + 이용 가이드
+   ============================================================ */
+function runV21StaticTests() {
+  const D2 = win.PG_DATA, E2 = win.PG_ENGINE;
+  // (1) 방번호 체계
+  for (let i = 1; i <= 60; i++) {
+    const c = E2.generateFriendCode(E2.makeRng(i * 7 + 1));
+    ok(/^PG[A-Z0-9]{4}$/.test(c), 'v2.1 친구 방번호 6자리(PG+4) 형식: ' + c);
+    ok(!/^PGAME/.test(c) && c !== D2.SUPABASE.rankingRoom, 'v2.1 예약 코드(PGAME*/PGMRK1) 회피: ' + c);
+    ok(E2.isValidRoomCode(c), 'v2.1 isValidRoomCode 6자리 PG**** 허용: ' + c);
+  }
+  const uniq = new Set();
+  for (let i = 0; i < 300; i++) uniq.add(E2.generateFriendCode(Math.random));
+  ok(uniq.size >= 285, 'v2.1 친구 방번호 충돌 없음(300개 중 ' + uniq.size + '개 고유)');
+  ok(E2.isValidRoomCode('PG4829') && E2.isValidRoomCode('PGH7K2') && E2.isValidRoomCode('PGAMEK'), 'v2.1 PG4829·PGH7K2·기존 PGAME* 모두 허용');
+  ok(!E2.isValidRoomCode('PG123') && !E2.isValidRoomCode('PG4829X') && !E2.isValidRoomCode('AB1234') && !E2.isValidRoomCode('PG482!') && !E2.isValidRoomCode(''), 'v2.1 잘못된 방번호 거부(5자·7자·PG없음·특수문자)');
+  ok(E2.isReservedRoomCode('PGAMEK') && !E2.isReservedRoomCode('PG4829'), 'v2.1 기존 PGAME* 예약 판별 유지');
+  eq(E2.normalizeRoomCode('pg4829'), 'PG4829', 'v2.1 소문자 → 대문자 자동 변환');
+  eq(E2.normalizeRoomCode(' 48-29 '), 'PG4829', 'v2.1 숫자 4자리 → PG 자동 접두');
+  eq(E2.normalizeRoomCode('PG 4829'), 'PG4829', 'v2.1 공백·기호 제거');
+  eq(E2.normalizeRoomCode('pgamek'), 'PGAMEK', 'v2.1 기존 PGAME* 코드 호환');
+  eq(E2.normalizeRoomCode('PG12'), 'PG12', 'v2.1 PG로 시작하는 모자란 코드는 접두 중복 안 함');
+  ok(!E2.isValidRoomCode(E2.normalizeRoomCode('PG12')), 'v2.1 PG12 → 잘못된 방번호로 거부');
+  eq(D2.SUPABASE.friendPrefix, 'PG', 'v2.1 SUPABASE 친구 방 접두어 PG');
+
+  const mkRow = (id, pid, name, session, extra) => ({
+    id, room_code: 'PG4829', player_name: name, group_name: '여 · 청년', total_strokes: 0, total_par: 0, holes_done: 0, updated_at: '2026-12-24T10:00:0' + (extra && extra.t || 0) + 'Z',
+    holes_json: Object.assign({ pgame: 1, friend: 1, pid, session, gender: 'f', age: 'youth', color: '#FF9FB2', joinedAt: 100 + (extra && extra.j || 0), scores: [], parDone: 0 }, (extra && extra.hj) || {})
+  });
+  const rowsSample = [
+    mkRow('m1', '', '__ROOM__', '', { hj: { meta: 1, hostPid: 'p1', hostName: '주연', session: 'sessA', started: false, courseKey: 'A', holes: 9 }, t: 0 }),
+    mkRow('r1', 'p1', '주연', 'sessA', { j: 1 }),
+    mkRow('r2', 'p2', '민수', 'sessA', { j: 2, hj: { scores: [4, 5], parDone: 8 }, t: 5 }),
+    mkRow('r2b', 'p2', '민수', 'sessA', { j: 2, hj: { scores: [4, 3], parDone: 7, finished: true }, t: 9 }),
+    mkRow('r3', 'p3', '지영', 'sessA', { j: 3 }),
+    mkRow('old', 'p9', '지난라운드', 'sessOLD', { j: 0 })
+  ];
+  rowsSample[1].total_strokes = 0; rowsSample[4].total_strokes = 0;
+  const room = E2.friendRoomFromRows(rowsSample);
+  ok(!!room.meta && room.meta.session === 'sessA' && room.meta.hostPid === 'p1' && room.meta.started === false, 'v2.1 meta 행 파싱(방장·세션·시작 여부)');
+  eq(room.metaRowId, 'm1', 'v2.1 meta 행 id 추출');
+  eq(room.players.length, 3, 'v2.1 같은 세션 플레이어 3명(지난 세션 행 제외)');
+  ok(room.players.every(p => p.pid !== 'p9'), 'v2.1 이전 라운드(다른 세션) 행 무시');
+  const p2 = room.players.filter(p => p.pid === 'p2')[0];
+  ok(p2 && p2.scores.length === 2 && p2.scores[1] === 3 && p2.finished === true, 'v2.1 같은 pid 중복 행은 최신 updated_at 우선');
+  eq(room.players[0].pid, 'p1', 'v2.1 입장 순서(joinedAt) 정렬');
+
+  // (2) 정원·시작 규칙
+  const j3 = E2.friendCheckJoin(room, { pid: 'p4' });
+  eq(j3.ok, true, 'v2.1 3명 방에 4번째 입장 가능'); eq(j3.count, 4, 'v2.1 입장 후 4명');
+  const room4 = { meta: room.meta, players: room.players.concat([{ pid: 'p4', name: '넷째' }]) };
+  const j5 = E2.friendCheckJoin(room4, { pid: 'p5' });
+  ok(j5.ok === false && j5.reason === 'full' && j5.message === '정원이 4명 모두 찼어요', 'v2.1 5번째 입장 → "정원이 4명 모두 찼어요"');
+  ok(E2.friendCheckJoin(room4, { pid: 'p1' }).ok === true, 'v2.1 이미 들어있는 내 pid 재입장 허용');
+  const startedRoom = { meta: Object.assign({}, room.meta, { started: true }), players: room.players };
+  const jStart = E2.friendCheckJoin(startedRoom, { pid: 'p5' });
+  ok(jStart.ok === false && jStart.reason === 'started', 'v2.1 이미 시작된 방 입장 거부');
+  ok(E2.friendCheckJoin(room, { pid: 'p1' }).ok === true, 'v2.1 1명 방에 2번째 입장 가능');
+
+  // (3) 방장 시작 계획: 2~4명 그대로 / AI 채우기
+  const rp = (pid, name, gender, age) => ({ pid, name, gender, age, color: '#FFFFFF' });
+  const plan2 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth'), rp('p2', '민수', 'm', 'middle')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(plan2.ok && plan2.total === 2 && plan2.aiCount === 0 && plan2.realCount === 2, 'v2.1 2명 그대로 시작 가능(AI 0)');
+  ok(plan2.players[0].host === true && plan2.players[1].host === false && plan2.players.every(p => !p.isAI), 'v2.1 로스터 방장 표시·AI 없음');
+  const plan3 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth'), rp('p2', '민수', 'm', 'middle'), rp('p3', '지영', 'f', 'senior')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(plan3.ok && plan3.total === 3 && plan3.aiCount === 0, 'v2.1 3명 그대로 시작 가능');
+  const plan4 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth'), rp('p2', '민수', 'm', 'middle'), rp('p3', '지영', 'f', 'senior'), rp('p4', '넷째', 'm', 'child')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(plan4.ok && plan4.total === 4 && plan4.aiCount === 0, 'v2.1 4명 그대로 시작 가능');
+  const plan1 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(plan1.ok === false && plan1.reason === 'need-two' && plan1.message.indexOf('2명부터') >= 0, 'v2.1 혼자·AI 채우기 OFF → 시작 불가(2명부터 안내)');
+  const planAi1 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth')], hostPid: 'p1', aiFill: true, session: 'S1', rng: E2.makeRng(5) });
+  ok(planAi1.ok && planAi1.total === 4 && planAi1.aiCount === 3 && planAi1.players.slice(1).every(p => p.isAI && p.portraitKey), 'v2.1 빈자리 AI 채우기 → 혼자 시작 시 AI 3명 = 4인');
+  const planAi3 = E2.friendStartPlan({ players: [rp('p1', '주연', 'f', 'youth'), rp('p2', '민수', 'm', 'middle'), rp('p3', '지영', 'f', 'senior')], hostPid: 'p1', aiFill: true, session: 'S1', rng: E2.makeRng(7) });
+  ok(planAi3.ok && planAi3.total === 4 && planAi3.aiCount === 1 && planAi3.realCount === 3, 'v2.1 3명 + AI 1명 = 4인');
+  const planCap = E2.friendStartPlan({ players: [rp('p1', 'A', 'f', 'youth'), rp('p2', 'B', 'm', 'youth'), rp('p3', 'C', 'f', 'youth'), rp('p4', 'D', 'm', 'youth'), rp('p5', 'E', 'f', 'youth')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(planCap.ok && planCap.total === E2.FRIEND_MAX_PLAYERS && planCap.players.length === 4, 'v2.1 최대 4명 상한');
+  const planDup = E2.friendStartPlan({ players: [rp('p1', 'A', 'f', 'youth'), rp('p1', 'A중복', 'f', 'youth'), rp('p2', 'B', 'm', 'youth')], hostPid: 'p1', aiFill: false, session: 'S1' });
+  ok(planDup.ok && planDup.total === 2, 'v2.1 같은 pid 중복 제거');
+
+  // (4) 폰별 로컬 선수 구성 + 실시간 순위
+  const roster = planAi3.players;
+  const localGuest = E2.friendLocalPlayers(roster, 'p2');
+  ok(localGuest.length === 2 && localGuest[0].id === 'me' && localGuest[0].name === '민수' && localGuest[1].isAI === true, 'v2.1 내 폰 로컬 선수 = 나 + AI(1명), 다른 실제 친구는 제외');
+  const localAiRoom = E2.friendLocalPlayers(planAi1.players, 'p1');
+  ok(localAiRoom.length === 4 && localAiRoom[0].id === 'me' && localAiRoom.filter(p => p.isAI).length === 3, 'v2.1 AI 채우기 방은 나 + AI 3명이 로컬 플레이');
+  // 파 리스트: [4,3,4,...]
+  const parList = [4, 3, 4, 4, 4, 3, 4, 3, 4];
+  const std = E2.friendStandings(
+    [{ id: 'me', pid: 'p1', name: '주연', color: '#fff', isAI: false, scores: [4], strokes: 2, holedOut: false }],
+    [
+      { pid: 'p2', name: '민수', total: 5, holesDone: 2, parDone: 7, finished: false, scores: [4, 1] },
+      { pid: 'p3', name: '지영', total: 3, holesDone: 1, parDone: 4, finished: false },
+      { pid: 'p4', name: '넷째', total: 0, holesDone: 0, parDone: 0, finished: false }
+    ], parList);
+  eq(std.length, 4, 'v2.1 실시간 순위 4명 합산');
+  ok(std[0].name === '민수' && std[0].toPar === -2 && std[0].rank === 1, 'v2.1 민수 5타/2홀(파7) → -2 1위');
+  ok(std[1].name === '지영' && std[1].toPar === -1 && std[1].rank === 2, 'v2.1 지영 3타/1홀(파4) → -1 2위');
+  ok(std[2].isMe && std[2].total === 6 && std[2].toPar === 2 && std[2].rank === 3, 'v2.1 내 점수(완료 4 + 진행 2 = 6) → 3위');
+  ok(std[3].name === '넷째' && std[3].toPar === null && std[3].rank === 4, 'v2.1 아직 0홀인 친구는 맨 아래');
+  ok(E2.friendStandings([], [{ pid: 'p2', name: 'A', total: 4, holesDone: 1, parDone: 4 }], parList)[0].toPar === 0, 'v2.1 parDone 없으면 파 리스트로 계산');
+
+  // (5) 홈 vs 인게임 BGM 분리 (audio.js 순수 프로파일)
+  const domC = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const wC = domC.window; wC.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  const AU = wC.PG_AUDIO;
+  const lobbyPr = AU.bgmMp3Profile('spring', 'day', 'clear', 'lobby');
+  const lobbyPrNight = AU.bgmMp3Profile('summer', 'night', 'rain', 'lobby');
+  const playDay = AU.bgmMp3Profile('spring', 'day', 'clear', 'play');
+  const playNight = AU.bgmMp3Profile('spring', 'night', 'clear', 'play');
+  ok(lobbyPr.scene === 'lobby' && lobbyPr.track === 'evening' && lobbyPr.trackSrc === 'audio/parkgame-bgm-evening.mp3', 'v2.1 홈 BGM = 항상 evening 트랙');
+  ok(lobbyPr.playbackRate === 0.94 && lobbyPr.lowpassHz === 3600 && lobbyPr.volume < playDay.volume, 'v2.1 홈 BGM = 0.94배속 · 로우패스 3600Hz · 인게임보다 부드러운 볼륨 (' + lobbyPr.volume + ' < ' + playDay.volume + ')');
+  ok(lobbyPr.ambience.length === 0 && lobbyPr.layers.join(',') === 'mp3:evening', 'v2.1 홈 BGM 합성 자연음 0개 · evening만');
+  ok(JSON.stringify(lobbyPr) === JSON.stringify(lobbyPrNight), 'v2.1 홈 BGM은 계절·시간·날씨와 무관하게 차분한 동일 톤');
+  ok(playDay.scene === 'play' && playDay.track === 'sunny' && playDay.playbackRate !== lobbyPr.playbackRate && playDay.lowpassHz !== lobbyPr.lowpassHz, 'v2.1 인게임 낮 = sunny 트랙 · 홈과 속도·톤 분리');
+  ok(playNight.track === 'evening' && playNight.lowpassHz === 2800 && playNight.playbackRate === 0.94 && playNight.lowpassHz !== lobbyPr.lowpassHz, 'v2.1 인게임 밤 = evening(2.8kHz) — 홈(3.6kHz)과 톤 구분');
+  ok(AU.bgmMp3Profile('spring', 'day').track === 'sunny' && AU.bgmMp3Profile('spring', 'day').scene === 'play', 'v2.1 scene 미지정 시 기본 인게임 프로파일(기존 호환)');
+  let bgmThrew = false;
+  try {
+    AU.setEnabled(true, true); AU.setScene('lobby'); AU.setBgm('spring', 'day', true, 'clear', 'lobby');
+    AU.setScene('play'); AU.setBgm('spring', 'day', true, 'clear', 'play'); AU.setScene('lobby'); AU.stopBgm(); AU.setEnabled(true, false); AU.setEnabled(true, true);
+  } catch (e) { bgmThrew = true; console.log(e); }
+  ok(!bgmThrew, 'v2.1 AudioContext 없이 setScene(lobby↔play)·setBgm 예외 0건');
+  domC.window.close();
+
+  // (6) 이용 가이드 데이터
+  ok(Array.isArray(D2.GUIDES) && D2.GUIDES.length === 5, 'v2.1 이용 가이드 카드 5장');
+  ok(D2.GUIDES[0].id === 'shot' && D2.GUIDES[1].id === 'putting' && D2.GUIDES[2].id === 'gear' && D2.GUIDES[3].id === 'friend' && D2.GUIDES[4].id === 'video', 'v2.1 가이드 순서: 샷·퍼팅·장비·친구방·영상');
+  ok(D2.GUIDES.every(g => g.icon && g.title && g.lead && g.steps.length >= 2), 'v2.1 가이드 카드 5장 모두 제목·요약·단계 포함');
+  ok(D2.GUIDES[0].steps.join(' ').indexOf('PERFECT') >= 0 && D2.GUIDES[0].steps.join(' ').indexOf('DRAW') >= 0 && D2.GUIDES[0].steps.join(' ').indexOf('44px') >= 0, 'v2.1 가이드 1: 타이밍 PERFECT·DRAW/FADE·44px 게이지 설명');
+  ok(D2.GUIDES[1].steps.join(' ').indexOf('18m') >= 0 && D2.GUIDES[1].steps.join(' ').indexOf('+2벌타') >= 0, 'v2.1 가이드 2: 18m 이하 퍼터 모드·깃대 미제거 +2벌타 설명');
+  ok((D2.GUIDES[2].lead + ' ' + D2.GUIDES[2].steps.join(' ')).indexOf('300') >= 0 && (D2.GUIDES[2].lead + ' ' + D2.GUIDES[2].steps.join(' ')).indexOf('Lv.5') >= 0, 'v2.1 가이드 3: 초기 300코인·Lv.5 강화 설명');
+  ok(D2.GUIDES[3].steps.join(' ').indexOf('PG4829') >= 0 && D2.GUIDES[3].steps.join(' ').indexOf('정원이 4명 모두 찼어요') >= 0 && D2.GUIDES[3].steps.join(' ').indexOf('실시간 순위') >= 0, 'v2.1 가이드 4: 6자리 방번호·정원 4명·실시간 순위 설명');
+  ok(D2.GUIDE_VIDEO_URL === '', 'v2.1 GUIDE_VIDEO_URL 빈 값(영상 준비 중 자리)');
+}
+
+/* ============================================================
+   v2.1 앱(jsdom) 테스트 — 가짜 Supabase로 2세션(호스트·친구) 실시간 방·순위·결과 + 스코어카드 회귀
+   ============================================================ */
+function makeFakeSupabase() {
+  const db = { rooms: [], scores: [], seq: 1, clock: Date.parse('2026-12-24T10:00:00Z') };
+  function nowIso() { db.clock += 1000; return new Date(db.clock).toISOString(); }
+  function reply(status, data) { return Promise.resolve({ ok: status >= 200 && status < 300, status, text: () => Promise.resolve(data === undefined || data === null ? '' : JSON.stringify(data)) }); }
+  function fetchImpl(url, opts) {
+    opts = opts || {};
+    const u = new URL(url);
+    const table = u.pathname.split('/rest/v1/')[1];
+    const method = (opts.method || 'GET').toUpperCase();
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    const prefer = (opts.headers && (opts.headers.Prefer || opts.headers.prefer)) || '';
+    const params = u.searchParams;
+    if (method === 'GET') {
+      let out = (table === 'tournament_rooms' ? db.rooms : db.scores).slice();
+      params.forEach((v, k) => {
+        if (k === 'select' || k === 'order' || k === 'limit') return;
+        if (v.indexOf('eq.') === 0) { const val = v.slice(3); out = out.filter(r => String(r[k]) === val); }
+      });
+      const lim = Number(params.get('limit') || 0); if (lim) out = out.slice(0, lim);
+      out.sort((a, b) => String(a.updated_at || a.created_at || '').localeCompare(String(b.updated_at || b.created_at || '')));
+      return reply(200, out.map(r => JSON.parse(JSON.stringify(r))));
+    }
+    if (method === 'POST') {
+      if (table === 'tournament_rooms') {
+        if (db.rooms.some(r => r.code === body.code)) return reply(201, prefer.indexOf('representation') >= 0 ? [] : null);
+        const row = Object.assign({ created_at: nowIso() }, body); db.rooms.push(row);
+        return reply(201, prefer.indexOf('representation') >= 0 ? [JSON.parse(JSON.stringify(row))] : null);
+      }
+      const row = Object.assign({ id: 'row-' + (db.seq++), updated_at: nowIso() }, body);
+      db.scores.push(row);
+      return reply(201, prefer.indexOf('representation') >= 0 ? [JSON.parse(JSON.stringify(row))] : null);
+    }
+    if (method === 'PATCH') {
+      const idv = params.get('id') || ''; const rid = idv.indexOf('eq.') === 0 ? idv.slice(3) : '';
+      const hit = db.scores.filter(r => r.id === rid);
+      if (!hit.length) return reply(400, { code: 'PGRST116', message: 'no row' });
+      hit.forEach(r => { Object.assign(r, body); r.updated_at = nowIso(); });
+      return reply(200, prefer.indexOf('representation') >= 0 ? hit.map(r => JSON.parse(JSON.stringify(r))) : null);
+    }
+    return reply(405, { message: 'method not allowed' });
+  }
+  return { db, fetchImpl, nowIso };
+}
+
+async function makeV21App(db, opts) {
+  opts = opts || {};
+  const htmlSrc = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  const dom = new JSDOM(htmlSrc, { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const w = dom.window, doc = w.document;
+  const $ = (id) => doc.getElementById(id);
+  let fakeNow = 0, timerSeq = 1, timers = [], intervals = [];
+  w.setTimeout = (fn, ms) => { const id = timerSeq++; timers.push({ id, at: fakeNow + Math.max(0, Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = (id) => { timers = timers.filter(t => t.id !== id); };
+  w.setInterval = (fn, ms) => { const id = timerSeq++; const p = Math.max(1, Number(ms) || 0); intervals.push({ id, period: p, at: fakeNow + p, fn }); return id; };
+  w.clearInterval = (id) => { intervals = intervals.filter(it => it.id !== id); };
+  w.requestAnimationFrame = () => 1; w.cancelAnimationFrame = () => {};
+  try { Object.defineProperty(w.performance, 'now', { value: () => fakeNow, configurable: true, writable: true }); } catch (e) {}
+  const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(r => setImmediate(r)); };
+  async function tick(ms) {
+    const target = fakeNow + ms;
+    for (;;) {
+      await flush();
+      const dueT = timers.filter(t => t.at <= target).sort((a, b) => a.at - b.at)[0];
+      const dueI = intervals.filter(i => i.at <= target).sort((a, b) => a.at - b.at)[0];
+      const tAt = dueT ? dueT.at : Infinity, iAt = dueI ? dueI.at : Infinity;
+      if (tAt === Infinity && iAt === Infinity) break;
+      if (tAt <= iAt) { timers = timers.filter(t => t !== dueT); fakeNow = Math.max(fakeNow, dueT.at); dueT.fn(); }
+      else { const at = dueI.at; dueI.at = dueI.at + dueI.period; fakeNow = Math.max(fakeNow, at); dueI.fn(); }
+      await flush();
+    }
+    fakeNow = target; await flush();
+  }
+  const gradientStub = { addColorStop() {} };
+  const ctxBase = { measureText: () => ({ width: 10 }), createLinearGradient: () => gradientStub, createRadialGradient: () => gradientStub, createPattern: () => null };
+  const ctxStub = new Proxy(ctxBase, { get(t, k) { if (k === 'canvas') return null; if (k in t) return t[k]; if (!(k in t)) t[k] = () => {}; return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+  w.HTMLCanvasElement.prototype.getContext = function () { return ctxStub; };
+  const sState = { lastShot: null };
+  const fakeScene = {
+    renderer: { domElement: doc.createElement('canvas') }, pause() {}, resume() {}, resize() {}, loadHole() {}, setTheme() {}, setFlagOut() {},
+    setGolferCustom() {}, setBalls() {}, setActiveBall() {}, setPhase() {}, placeGolfer() {}, setAim() {}, setCharge() {}, setPower() {}, setShotConfig() {}, setBallPos() {},
+    setPuttingMode() {}, playShot(o) { sState.lastShot = o; return new Promise(res => w.setTimeout(res, 60)); }, project() { return { x: 100, y: 100, visible: true }; }, dispose() {}
+  };
+  w.PGScene = { available: true, create: () => fakeScene, createPreview: () => null };
+  w.fetch = db.fetchImpl;
+  w.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'app.js'), 'utf8'));
+  await new Promise(res => { if (doc.readyState !== 'loading') res(); else doc.addEventListener('DOMContentLoaded', res); });
+  await flush();
+  const App = w.PGApp, S = App.state;
+  if (opts.nick) App.dev.setCustom({ nick: opts.nick, gender: opts.gender || 'f', age: opts.age || 'youth' });
+  if (opts.settings) App.dev.setSettings(opts.settings);
+  return { dom, w, doc, $, App, S, tick, flush, close: () => dom.window.close() };
+}
+
+function addSyntheticFriend(db, code, index, name) {
+  const meta = db.db.scores.filter(r => r.room_code === code && r.holes_json && r.holes_json.meta)[0];
+  const session = meta.holes_json.session;
+  const row = {
+    id: 'syn-' + index, room_code: code, player_name: name, group_name: '남 · 청년', total_strokes: 0, total_par: 0, holes_done: 0, updated_at: db.nowIso(),
+    holes_json: { pgame: 1, friend: 1, pid: 'syn_pid_' + index, session, gender: 'm', age: 'youth', color: '#7FD4F5', joinedAt: Date.now() + index, scores: [], parDone: 0, finished: false }
+  };
+  db.db.scores.push(row);
+  return row;
+}
+
+async function runV21AppTest() {
+  const db = makeFakeSupabase();
+  const host = await makeV21App(db, { nick: '주연호스트', gender: 'f', age: 'youth' });
+  const guest = await makeV21App(db, { nick: '친구민수', gender: 'm', age: 'middle', settings: { course: 'C', holes: 18 } });
+  try {
+    // (A) 로비 UI — 친구 방 버튼 2개 + 이용 가이드 아이콘
+    ok(!!host.$('btnFriendCreate') && !!host.$('btnFriendJoin'), 'v2.1 로비 친구 방 만들기·방번호로 입장 버튼 존재');
+    ok(host.$('btnFriendCreate').textContent.indexOf('친구 방 만들기') >= 0 && host.$('btnFriendCreate').textContent.indexOf('🏠') >= 0, 'v2.1 로비 "🏠 친구 방 만들기" 버튼 라벨');
+    ok(host.$('btnFriendJoin').textContent.indexOf('방번호로 입장') >= 0 && host.$('btnFriendJoin').textContent.indexOf('🔑') >= 0, 'v2.1 로비 "🔑 방번호로 입장" 버튼 라벨');
+    ok(!!host.$('btnLobbyGuide') && host.$('btnLobbyGuide').textContent.indexOf('📖') >= 0, 'v2.1 로비 우상단 이용 가이드 아이콘');
+    ok(host.S.audioScene === 'lobby', 'v2.1 홈(로비) BGM 장면 = lobby');
+
+    // (B) 방 만들기
+    host.$('btnFriendCreate').click();
+    await host.tick(400);
+    const hf = host.App.dev.friendInfo();
+    ok(!!hf && hf.role === 'host' && /^PG[A-Z0-9]{4}$/.test(hf.code), 'v2.1 친구 방 만들기 → 6자리 방번호 즉시 생성', hf && hf.code);
+    ok(host.S.screen === 'friendroom' && host.$('frCode').textContent === hf.code, 'v2.1 대기실 화면 + 큰 방번호 표시', host.$('frCode').textContent);
+    ok(host.$('btnFrCopy').textContent.indexOf('방번호 복사') >= 0 && host.$('btnFrShare').textContent.indexOf('친구 초대 공유') >= 0, 'v2.1 📋 방번호 복사 · 📤 친구 초대 공유 버튼');
+    ok(db.db.rooms.some(r => r.code === hf.code), 'v2.1 Supabase tournament_rooms에 방 코드 등록');
+    ok(db.db.scores.filter(r => r.room_code === hf.code).length === 2, 'v2.1 meta 행(__ROOM__) + 방장 플레이어 행 생성');
+    ok(host.$('btnFrStart').disabled === true && host.$('frHint').textContent.indexOf('2명부터') >= 0, 'v2.1 혼자일 때 시작 비활성 + "2명부터" 안내');
+    ok(host.$('frSlots').querySelectorAll('.m-slot:not(.empty)').length === 1 && host.$('frSlots').textContent.indexOf('방장') >= 0, 'v2.1 대기실 1번 슬롯 나 + 👑 방장 배지');
+    ok(host.$('frStatus').textContent.indexOf('1명 입장') >= 0, 'v2.1 대기 상태 표시(1명 입장)', host.$('frStatus').textContent);
+
+    // (C) 방번호 입력 UI + 오류 안내
+    guest.$('btnFriendJoin').click(); await guest.tick(60);
+    ok(guest.$('sheetFriendJoin').classList.contains('open') && !!guest.$('inpRoomCode') && !!guest.$('btnRoomJoinGo'), 'v2.1 🔑 방번호로 입장 시트: 입력창 + 입장하기 버튼');
+    const inp = guest.$('inpRoomCode');
+    const typeCode = (v) => { inp.value = v; inp.dispatchEvent(new guest.w.Event('input', { bubbles: true })); };
+    typeCode('ab12'); ok(inp.value === 'PGAB12', 'v2.1 입력창 자동 대문자화 + PG 자동 접두', inp.value);
+    typeCode('pgh7k2'); ok(inp.value === 'PGH7K2', 'v2.1 입력창 6자 대문자 유지', inp.value);
+    typeCode('pg9999'); guest.$('btnRoomJoinGo').click(); await guest.tick(300);
+    ok(guest.$('roomJoinError').textContent === '방번호를 찾을 수 없어요. 다시 확인해 주세요.' && guest.S.screen !== 'friendroom', 'v2.1 없는 방번호 → "방번호를 찾을 수 없어요. 다시 확인해 주세요."', guest.$('roomJoinError').textContent);
+    typeCode('PG123'); guest.$('btnRoomJoinGo').click(); await guest.tick(80);
+    ok(guest.$('roomJoinError').textContent.indexOf('PG + 숫자/영문 4자리') >= 0, 'v2.1 형식이 틀린 방번호 → 입력 형식 안내', guest.$('roomJoinError').textContent);
+
+    // (D) 정상 입장 → 2명 대기실 (2초 폴링)
+    typeCode(hf.code.toLowerCase()); guest.$('btnRoomJoinGo').click(); await guest.tick(500);
+    ok(guest.S.screen === 'friendroom' && !guest.$('sheetFriendJoin').classList.contains('open'), 'v2.1 친구가 방번호로 입장 → 친구 방 대기실');
+    await host.tick(2300); await guest.tick(2300);
+    ok(host.App.dev.friendInfo().players.length === 2 && guest.App.dev.friendInfo().players.length === 2, 'v2.1 2초 폴링 → 호스트·친구 대기실에 둘 다 2명 표시');
+    ok(host.$('frSlots').querySelectorAll('.m-slot:not(.empty)').length === 2 && host.$('frSlots').textContent.indexOf('친구민수') >= 0, 'v2.1 대기실 슬롯에 친구 닉네임·초상화 실시간 표시');
+    ok(host.$('frSlots').textContent.indexOf('방장') >= 0 && host.$('frSlots').textContent.indexOf('준비') >= 0, 'v2.1 대기실 👑 방장 · ✔ 준비 배지');
+    ok(host.$('btnFrStart').disabled === false && host.$('btnFrStart').textContent.indexOf('게임 시작 (2명)') >= 0, 'v2.1 방장 시작 버튼 "🚀 게임 시작 (2명)" 활성');
+    ok(guest.$('btnFrStart').style.display === 'none' && guest.$('frHint').textContent.indexOf('방장이 시작하기를 기다리는 중') >= 0, 'v2.1 게스트는 시작 버튼 대신 방장 대기 안내');
+    ok(guest.$('frSlots').textContent.indexOf('방장') >= 0 && guest.$('frAiToggleWrap').style.display === 'none', 'v2.1 게스트 화면에도 방장 배지 표시 · AI 채우기 토글은 방장만');
+
+    // (E) 3명 · 4명 입장 + 5번째 정원 초과
+    addSyntheticFriend(db, hf.code, 3, '친구지영');
+    await host.tick(2300);
+    ok(host.App.dev.friendInfo().players.length === 3 && host.$('btnFrStart').textContent.indexOf('게임 시작 (3명)') >= 0, 'v2.1 3명 입장 → "게임 시작 (3명)"');
+    addSyntheticFriend(db, hf.code, 4, '친구넷째');
+    await host.tick(2300);
+    ok(host.App.dev.friendInfo().players.length === 4 && host.$('btnFrStart').textContent.indexOf('게임 시작 (4명)') >= 0 && host.$('frSlots').querySelectorAll('.m-slot:not(.empty)').length === 4, 'v2.1 4명 정원 → "게임 시작 (4명)" · 슬롯 4칸 표시', host.$('btnFrStart').textContent);
+    ok(host.$('frStatus').textContent.indexOf('정원이 모두 찼어요') >= 0, 'v2.1 4명일 때 정원 충원 안내', host.$('frStatus').textContent);
+    const fifth = await makeV21App(db, { nick: '다섯번째' });
+    fifth.$('btnFriendJoin').click(); await fifth.tick(40);
+    fifth.$('inpRoomCode').value = hf.code; fifth.$('inpRoomCode').dispatchEvent(new fifth.w.Event('input', { bubbles: true }));
+    fifth.$('btnRoomJoinGo').click(); await fifth.tick(400);
+    ok(fifth.$('roomJoinError').textContent.indexOf('정원이 4명 모두 찼어요') >= 0 && fifth.S.screen !== 'friendroom', 'v2.1 5번째 입장 → "정원이 4명 모두 찼어요" 안내', fifth.$('roomJoinError').textContent);
+    fifth.close();
+
+    // (F) 방장 시작 → 대기 중인 친구 폰 자동 감지 · 같은 코스/홀로 동시 출발
+    host.$('btnFrStart').click(); await host.tick(600);
+    ok(host.S.screen === 'play' && host.S.round.mode === 'friend' && host.S.round.roomCode === hf.code, 'v2.1 방장 🚀 게임 시작 → 라운딩 시작(친구 방 코드)');
+    ok(host.S.round.players.length === 1 && host.S.round.players[0].id === 'me', 'v2.1 친구 방 = 각자 자기 폰에서 플레이(로컬 선수는 나만)');
+    ok(host.S.audioScene === 'play', 'v2.1 인게임 라운딩 BGM 장면 = play');
+    await guest.tick(2500);
+    ok(guest.S.screen === 'play' && guest.S.round.mode === 'friend' && guest.S.round.roomCode === hf.code, 'v2.1 대기 중인 친구 폰 자동 감지 → 동시 출발');
+    ok(guest.S.round.courseKey === host.S.round.courseKey && guest.S.round.holeCount === host.S.round.holeCount && guest.S.round.holeList[0].no === 1, 'v2.1 방장 설정과 같은 코스·같은 홀수로 출발(친구 로컬 설정 무시)', JSON.stringify({ gk: guest.S.round.courseKey, hk: host.S.round.courseKey, gh: guest.S.round.holeCount }));
+    ok(guest.S.audioScene === 'play', 'v2.1 친구 폰도 인게임 장면 = play');
+
+    // (G) 실시간 타수·순위 동기화 (홀 완료 PATCH → 3.5초 폴링 → 순위 칩)
+    await host.tick(3700); await guest.tick(3700);
+    ok(host.App.dev.friendLive().remotes.length === 3, 'v2.1 플레이 중 3.5초 폴링으로 같은 방 친구 3명(총 4인) 진행도 수신', JSON.stringify(host.App.dev.friendLive().remotes.map(r => r.name)));
+    await host.App.dev.friendSimScores([4]); await guest.App.dev.friendSimScores([3]);
+    await host.tick(150); await guest.tick(150);
+    await host.tick(3700); await guest.tick(3700);
+    const hs = host.App.dev.friendStandings();
+    const gPar1 = host.S.round.holeList[0].par;
+    ok(hs[0].name === '친구민수' && hs[0].isRemote && hs[0].rank === 1 && hs[0].total === 3 && hs[0].holesDone === 1, 'v2.1 친구 3타(1홀) → 실시간 1위', JSON.stringify(hs[0]));
+    ok(hs.some(r => r.isMe && r.rank === 2 && r.total === 4), 'v2.1 내 4타(1홀) → 실시간 2위', JSON.stringify(hs.find(r => r.isMe)));
+    ok(hs[0].toPar === 3 - gPar1 && hs.find(r => r.isMe).toPar === 4 - gPar1, 'v2.1 순위는 완료 홀 타수-파(toPar) 기준');
+    ok(host.$('rankChipList').querySelectorAll('li').length === 4 && !!host.doc.querySelector('#rankChipList .rc-no.r1') && !!host.doc.querySelector('#rankChipList .rc-no.r2') && !!host.doc.querySelector('#rankChipList .rc-no.r3'), 'v2.1 좌상단 4인 실시간 순위 칩: 1위 금·2위 은·3위 동 배지');
+    ok(host.$('rankChipList').textContent.indexOf('친구') >= 0 && host.doc.querySelector('#rankChipList .rc-no.r1').parentNode.textContent.indexOf('친구민수') >= 0 && host.$('rankChipList').textContent.indexOf('1홀') >= 0, 'v2.1 순위 칩: 친구 이름·타수·홀 진행도 실시간 갱신', host.$('rankChipList').textContent.replace(/\s+/g, ' ').slice(0, 120));
+    ok(getComputedStyleSafe(host, 'rankChip') !== 'none', 'v2.1 친구 방 순위 칩 표시');
+
+    // (H) 결과 화면 친구 방 결과표
+    host.App.dev.resultDemo('friend'); await host.tick(400);
+    ok(host.S.screen === 'result' && host.S.result.mode === 'friend', 'v2.1 친구 방 라운딩 완료 → 결과 화면');
+    ok(host.$('resultFriends').textContent.indexOf('친구 방 결과') >= 0 && host.$('resultFriends').textContent.indexOf('친구민수') >= 0, 'v2.1 결과 화면에 친구 방 결과표 공유(친구 이름 포함)', host.$('resultFriends').textContent.replace(/\s+/g, ' ').slice(0, 120));
+    ok(host.$('resultFriends').querySelectorAll('.rf-row').length === 4, 'v2.1 결과표: 친구 3명 + 나 = 4명');
+    const guestRow = db.db.scores.filter(r => r.room_code === hf.code && r.holes_json && r.holes_json.pid && r.player_name === '친구민수')[0];
+    ok(guestRow && guestRow.total_strokes === 3 && guestRow.holes_done === 1, 'v2.1 Supabase tournament_scores에 친구 점수 PATCH 저장(total 3, 1홀)');
+    const myRow = db.db.scores.filter(r => r.room_code === hf.code && r.player_name === '주연호스트')[0];
+    ok(myRow && myRow.holes_done === 9 && myRow.holes_json.finished === true, 'v2.1 내 최종 점수 PATCH(finished=true, 9홀)');
+
+    // (I) 이용 가이드 (도감 1순위 + 로비 1탭)
+    host.S.result = null; host.S.round = null; host.App.dev.show('lobby');
+    host.$('btnLobbyGuide').click(); await host.tick(60);
+    ok(host.S.screen === 'glossary' && host.S.glossaryTab === 'guide' && host.doc.querySelectorAll('#glossaryTabs .subtab')[0].dataset.gt === 'guide', 'v2.1 로비 📖 아이콘 → 도감 1순위 이용 가이드 탭');
+    ok(host.doc.querySelectorAll('#glossaryBody .guide-card').length === 5, 'v2.1 이용 가이드 카드 5장 표시');
+    const gtxt = host.$('glossaryBody').textContent;
+    ok(gtxt.indexOf('샷 & 커브 조작법') >= 0 && gtxt.indexOf('퍼팅 격자 & 깃대 뽑기') >= 0 && gtxt.indexOf('코인·가방·장비 강화') >= 0 && gtxt.indexOf('방번호로 2~4명 친구 같이 치기') >= 0 && gtxt.indexOf('영상 가이드') >= 0, 'v2.1 가이드 5카드: 샷·퍼팅·장비·친구방·영상');
+    ok(gtxt.indexOf('곧 영상 가이드가 올라올 예정이에요') >= 0 && !host.doc.querySelector('#glossaryBody .guide-video-btn'), 'v2.1 GUIDE_VIDEO_URL 빈 값 → "곧 영상 가이드가 올라올 예정이에요!" 안내');
+    ok(!!host.doc.querySelector('#glossaryTabs .subtab[data-gt="terms"]') && !!host.doc.querySelector('#glossaryTabs .subtab[data-gt="rules"]') && !!host.doc.querySelector('#glossaryTabs .subtab[data-gt="equip"]'), 'v2.1 기존 용어·규칙·용품 서브탭 유지');
+  } catch (e) {
+    fail++; failures.push('v2.1 앱 jsdom 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v2.1 앱 jsdom 예외', e && e.stack || e);
+  }
+  host.close(); guest.close();
+
+  // (J) 빈자리 AI 채우기 — 혼자여도 4명으로 시작
+  try {
+    const db2 = makeFakeSupabase();
+    const solo = await makeV21App(db2, { nick: '혼자방장', settings: { course: 'B', holes: 9 } });
+    solo.$('btnFriendCreate').click(); await solo.tick(400);
+    ok(solo.$('btnFrStart').disabled === true && solo.$('frAiFill').checked === false, 'v2.1 (새 방) 빈자리 AI 채우기 기본 OFF → 혼자 시작 비활성');
+    solo.$('frAiFill').checked = true; solo.$('frAiFill').dispatchEvent(new solo.w.Event('change', { bubbles: true })); await solo.tick(80);
+    ok(solo.$('btnFrStart').disabled === false && solo.$('btnFrStart').textContent.indexOf('4명') >= 0 && solo.$('frHint').textContent.indexOf('AI 3명') >= 0, 'v2.1 빈자리 AI 채우기 ON → "게임 시작 (4명)" · AI 3명 안내', solo.$('btnFrStart').textContent + ' / ' + solo.$('frHint').textContent);
+    solo.$('btnFrStart').click(); await solo.tick(600);
+    ok(solo.S.round && solo.S.round.mode === 'friend' && solo.S.round.courseKey === 'B' && solo.S.round.players.length === 4 && solo.S.round.players.filter(p => p.isAI).length === 3, 'v2.1 AI 채우기 시작 → 나 + AI 3명 = 4인 라운딩');
+    solo.close();
+  } catch (e) { fail++; failures.push('v2.1 AI 채우기 예외: ' + (e && e.stack || e)); console.log('FAIL: v2.1 AI 채우기 예외', e && e.stack || e); }
+
+  // (K) 스코어카드 C1 누락 버그 회귀 — 대회 18홀 C+A: C1 완료 → C2에서 스코어카드 4명 전원 숫자 표시
+  try {
+    const db3 = makeFakeSupabase();
+    const sc = await makeV21App(db3, { nick: '파크주연', settings: { course: 'C', holes: 18 } });
+    sc.S.settings.course = 'C'; sc.S.settings.holes = 18;
+    sc.App.dev.startRound({ mode: 'tournament', courseKey: 'C', holes: 18 });
+    await sc.tick(1000);
+    ok(sc.S.round.holeCount === 18 && sc.S.round.holeList[0].courseKey === 'C' && sc.S.round.holeList[9].courseKey === 'A', 'v2.1 대회 18홀 C+A 구성(C1~C9, A1~A9)');
+    const players = sc.S.round.players;
+    players.forEach((p, i) => { if (i > 0) { p.strokes = 4 + i; p.holedOut = true; } });
+    sc.S.round.turnId = 'me'; sc.S.round.canShoot = true; sc.S.round.busy = false;
+    sc.App.dev.forceHoleOut(4);
+    await sc.tick(2800);
+    ok(sc.$('sheetHole').classList.contains('open'), 'v2.1 C1 홀 완료 시트 열림');
+    ok(players.every(p => p.scores[0] >= 4) && sc.S.round.holeScores.length === 1 && sc.S.round.holeScores[0].scores.me === 4, 'v2.1 C1 완료 즉시 4명 scores[0] + 원장(holeScores[0]) 기록');
+    sc.$('holeNextBtn').click(); await sc.tick(150);
+    ok(sc.S.round.holeIndex === 1 && sc.S.round.holeList[1].courseKey === 'C' && sc.S.round.holeList[1].no === 2 && sc.$('holeChip').textContent.indexOf('고급 2홀') >= 0, 'v2.1 C1 완료 → C2(고급 2홀) 진입', sc.$('holeChip').textContent);
+    ok(players.every(p => p.scores.length === 1 && p.scores[0] >= 4), 'v2.1 C2 진입 후에도 4명 C1 점수 유지');
+    sc.App.dev.scorecardDemo(); await sc.tick(60);
+    const readRows = () => Array.from(sc.doc.querySelectorAll('#scorecardBody tr')).map(tr => Array.from(tr.children).map(td => td.textContent.trim()));
+    let rows = readRows();
+    let c1 = rows.find(r => r[0] === 'C1');
+    ok(!!c1 && c1.length === 6 && c1.slice(2).every(v => /^\d+$/.test(v)), 'v2.1 [회귀] C2에서 연 스코어카드: C1 칸 4명 전원 점수 숫자 표시', JSON.stringify(c1));
+    ok(c1 && c1[2] === '4' && c1[3] === '5' && c1[4] === '6' && c1[5] === '7', 'v2.1 스코어카드 C1 값 = 내 4타·AI 5·6·7타', JSON.stringify(c1));
+    const sumRow = rows.find(r => r[0] === '합계');
+    ok(!!sumRow && sumRow[2] === '4' && sumRow[3] === '5' && sumRow[5] === '7', 'v2.1 스코어카드 합계 행에도 C1 타수 반영', JSON.stringify(sumRow));
+    ok(sc.doc.querySelectorAll('#scorecardBody .sc-sign-cell.stamped').length === 4 && sc.$('scorecardBody').textContent.indexOf('서명 확인') >= 0, 'v2.1 스코어카드 서명 박스 4칸: 완료 선수 서명 확인 스탬프 표시');
+    sc.App.dev.closeSheet('sheetScorecard');
+    // 보고된 증상 재현: scores[]가 비워진 상태에서도 원장으로 표시 복구
+    players.forEach(p => { p.scores = []; });
+    sc.App.dev.scorecardDemo(); await sc.tick(30);
+    rows = readRows(); c1 = rows.find(r => r[0] === 'C1');
+    ok(!!c1 && c1.slice(2).every(v => /^\d+$/.test(v)), 'v2.1 scores[] 소실 상태에서도 원장(holeScores)으로 C1 점수 표시(누락 재발 방지)', JSON.stringify(c1));
+    sc.App.dev.closeSheet('sheetScorecard');
+    // 이번 홀 다시 시작 → 원장에서 scores 복원
+    sc.$('btnPlayExit').click(); await sc.tick(60);
+    sc.$('pauseRestart').click(); await sc.tick(900);
+    ok(players.every(p => p.scores.length === 1 && p.scores[0] >= 4), 'v2.1 "이번 홀 다시 시작" 후에도 원장에서 완료 홀 점수 복원', JSON.stringify(players.map(p => p.scores)));
+    // C2 완료 → 다음 홀 연타에도 홀 건너뜀 없음 + C1·C2 순차 기록
+    players.forEach((p, i) => { if (i > 0) { p.strokes = 3 + i; p.holedOut = true; } });
+    sc.S.round.turnId = 'me'; sc.S.round.canShoot = true; sc.S.round.busy = false;
+    sc.App.dev.forceHoleOut(3); await sc.tick(2800);
+    sc.$('holeNextBtn').click(); sc.$('holeNextBtn').click(); await sc.tick(400);
+    ok(sc.S.round.holeIndex === 2 && players.every(p => p.scores.length === 2 && p.scores[0] >= 4 && p.scores[1] >= 3), 'v2.1 "다음 홀" 연타에도 홀 건너뜀 없음 · C1·C2 순차 기록', JSON.stringify({ hi: sc.S.round.holeIndex, sc: players.map(p => p.scores) }));
+    sc.App.dev.scorecardDemo(); await sc.tick(30);
+    rows = readRows();
+    const c2 = rows.find(r => r[0] === 'C2');
+    ok(!!c2 && c2.slice(2).every(v => /^\d+$/.test(v)) && c2[2] === '3', 'v2.1 C3에서 연 스코어카드: C1·C2 모두 4명 숫자 표시', JSON.stringify(c2));
+    sc.close();
+  } catch (e) { fail++; failures.push('v2.1 스코어카드 회귀 예외: ' + (e && e.stack || e)); console.log('FAIL: v2.1 스코어카드 회귀 예외', e && e.stack || e); }
+}
+function getComputedStyleSafe(app, id) { try { const el = app.$(id); return el ? (el.style.display || 'block') : 'none'; } catch (e) { return 'none'; } }
+
 (async function () {
   try {
     runV12StaticTests();
@@ -1809,6 +2236,8 @@ async function runV20AppTest() {
     await runV11AppTest();
     await runV12AppTest();
     await runV20AppTest();
+    runV21StaticTests();
+    await runV21AppTest();
 
   } catch (e) {
     fail++; failures.push('v1.1 앱 jsdom 예외: ' + (e && e.stack || e));

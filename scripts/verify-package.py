@@ -61,7 +61,7 @@ def main():
     check("audio/parkgame-bgm-sunny.mp3" in html and "audio/parkgame-bgm-evening.mp3" in html, "index.html MP3 BGM 상대경로 참조")
     check("MeshToonMaterial" in html and "bgmMp3Profile" in html, "v1.3 셀셰이딩 3D + 계절·날씨·시간대 MP3 BGM 코드")
     # v2.0 슈퍼크루 에디션 — 타이밍 샷·커브·퍼팅 그리드·장비·투어·3D 고도화
-    check("v2.0.0" in html and pkg["version"] == "2.0.0", "v2.0.0 버전 표기")
+    check("v2.1.0" in html and pkg["version"] == "2.1.0", "v2.1.0 버전 표기")
     check("id=\"timingBar\"" in html and "id=\"timingNeedle\"" in html and "judgeTiming" in html, "v2.0 타이밍 샷 게이지(왕복 바늘·판정)")
     check("id=\"curveDraw\"" in html and "id=\"curveFade\"" in html and "curveLateral" in html, "v2.0 DRAW/FADE 스핀 커브")
     check("putt-grid" in html and "setPuttingMode" in html and "id=\"btnFlag\"" in html, "v2.0 퍼팅 경사 격자 + 깃대 뽑기/꽂기 토글")
@@ -70,7 +70,14 @@ def main():
     check("id=\"sheetUpgrade\"" in html and "id=\"sheetBox\"" in html, "v2.0 강화·보상 가방 모달")
     check("rimLight" in html and "trailGlow" in html and "hairHi" in html and "tmaBase" not in html and "teeMat3d" in html, "v2.0 3D 캐릭터·필드 고도화")
     check("var AMBIENCE_ENABLED = false" in html, "v1.3.1 합성 자연음 OFF 유지")
-    check("parkgame-v2.0.0" in (ROOT / "www" / "sw.js").read_text(encoding="utf-8"), "sw.js 캐시 v2.0.0")
+    check("parkgame-v2.1.0" in (ROOT / "www" / "sw.js").read_text(encoding="utf-8"), "sw.js 캐시 v2.1.0")
+    # v2.1 친구 방번호 2~4명 실시간 라운딩 · 홈/인게임 BGM 분리 · 이용 가이드 · 스코어카드 원장
+    check("id=\"btnFriendCreate\"" in html and "id=\"btnFriendJoin\"" in html and "id=\"scr-friendroom\"" in html and "id=\"sheetFriendJoin\"" in html, "v2.1 친구 방 만들기·방번호로 입장·대기실 UI")
+    check("isValidRoomCode" in html and "generateFriendCode" in html and "friendStartPlan" in html and "friendStandings" in html and "friendRoomFromRows" in html, "v2.1 6자리 PG**** 방번호·2~4명 시작·실시간 순위 코드")
+    check("__ROOM__" in html and "started: true" in html.replace("started: true", "started: true") and "tournament_scores?id=eq." in html, "v2.1 Supabase 기존 테이블 재사용(PATCH 점수·시작 신호)")
+    check("LOBBY_MP3" in html and "setScene" in html and "audioScene" in html and "lowpassHz: LOBBY_MP3.lowpassHz" in html, "v2.1 홈 차분한 evening BGM / 인게임 BGM 분리")
+    check("id=\"glossaryTabs\"" in html and "data-gt=\"guide\"" in html and "GUIDES" in html and "GUIDE_VIDEO_URL" in html and "id=\"btnLobbyGuide\"" in html, "v2.1 이용 가이드 5카드(도감 1순위·로비 1탭·영상 자리)")
+    check("recordHoleScores" in html and "syncScoresFromLedger" in html and "holeScores" in html and "advanceArmed" in html, "v2.1 스코어카드 누락 방지(holeScores 원장·다음 홀 연타 가드)")
     print(f"\n=== verify-package: {OK} PASS / {FAIL} FAIL ===")
     sys.exit(1 if FAIL else 0)
 

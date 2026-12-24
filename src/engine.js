@@ -1124,6 +1124,173 @@
     });
   }
 
+  /* ---------- v2.1 친구 방번호 2~4명 실시간 라운딩 (순수 함수) ---------- */
+  // 방번호: PG + 4자리 숫자/대문자 (혼동 글자 I·O·0·1 제외 32문자 → 32^4 ≈ 105만 가지)
+  var FRIEND_MAX_PLAYERS = 4;
+  var FRIEND_META_NAME = '__ROOM__';
+  var FRIEND_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function normalizeRoomCode(input) {
+    var v = String(input == null ? '' : input).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (v.length === 4 && !/^PG/.test(v)) v = 'PG' + v;   // 숫자/영문 4자리만 넣으면 PG 자동 접두
+    if (v.length > 6) v = v.slice(0, 6);
+    return v;
+  }
+  // 6자리 PG**** 전체 허용 — 친구 방(PG4829)과 기존 랜덤 매칭 예약 방(PGAMEK) 모두 포함
+  function isValidRoomCode(code) {
+    return /^PG[A-Z0-9]{4}$/.test(String(code == null ? '' : code).toUpperCase());
+  }
+  function generateFriendCode(rng) {
+    rng = rng || Math.random;
+    var reserved = D && D.SUPABASE ? String(D.SUPABASE.rankingRoom || 'PGMRK1') : 'PGMRK1';
+    for (var tries = 0; tries < 24; tries++) {
+      var code = 'PG';
+      for (var i = 0; i < 4; i++) code += FRIEND_ALPHABET[Math.floor(rng() * FRIEND_ALPHABET.length) % FRIEND_ALPHABET.length];
+      if (/^PGAME/.test(code)) continue;         // 랜덤 매칭 예약 방(PGAME*)과 충돌 회피
+      if (code === reserved) continue;           // 전국 랭킹전 예약 방(PGMRK1)과 충돌 회피
+      return code;
+    }
+    return 'PG' + FRIEND_ALPHABET[Math.floor(rng() * FRIEND_ALPHABET.length) % FRIEND_ALPHABET.length] + 'Z' + Math.floor(rng() * 89 + 10);
+  }
+  function parseFriendRow(r) {
+    var m = (r && r.holes_json && typeof r.holes_json === 'object') ? r.holes_json : {};
+    var scores = Array.isArray(m.scores) ? m.scores.map(function (v) { return Number(v) || 0; }) : [];
+    var total = Number(r && r.total_strokes);
+    if (!isFinite(total) || total < 0) total = 0;
+    if (!total && scores.length) total = scores.reduce(function (s, v) { return s + v; }, 0);
+    var holesDone = Number(r && r.holes_done);
+    if (!isFinite(holesDone) || holesDone < 0) holesDone = scores.length;
+    return {
+      rowId: (r && r.id) || null, isMeta: !!(m.friend && m.meta), pid: String(m.pid || ''),
+      name: String((r && r.player_name) || ''), group: String((r && r.group_name) || ''),
+      gender: m.gender === 'f' ? 'f' : (m.gender === 'm' ? 'm' : null), age: m.age || null,
+      color: m.color || '#7FD4F5', session: String(m.session || ''), scores: scores,
+      total: total, holesDone: holesDone, parDone: Number(m.parDone) || 0,
+      finished: !!m.finished, joinedAt: Number(m.joinedAt) || 0, updatedAt: (r && r.updated_at) || '', meta: m
+    };
+  }
+  // Supabase tournament_scores 행 목록 → { meta, metaRowId, session, players[] }
+  // 규칙: meta 행(__ROOM__ · holes_json.meta=1)의 session과 같은 행만 현재 방 멤버로 인정 (지난 라운드 행 무시)
+  function friendRoomFromRows(rows) {
+    var list = (Array.isArray(rows) ? rows : []).map(parseFriendRow);
+    var metaRow = null;
+    for (var i = 0; i < list.length; i++) if (list[i].isMeta) metaRow = list[i]; // 마지막(= 최신) meta 행 우선
+    var meta = null;
+    if (metaRow) {
+      var mm = metaRow.meta;
+      meta = {
+        session: metaRow.session, hostPid: String(mm.hostPid || ''), hostName: String(mm.hostName || ''),
+        started: !!mm.started, startedAt: Number(mm.startedAt) || 0,
+        courseKey: ['A', 'B', 'C'].indexOf(mm.courseKey) >= 0 ? mm.courseKey : 'A', holes: Number(mm.holes) === 18 ? 18 : 9,
+        aiFill: !!mm.aiFill, roster: Array.isArray(mm.players) ? mm.players : null
+      };
+    }
+    var session = meta ? meta.session : '';
+    var byPid = {}, order = [];
+    list.forEach(function (p) {
+      if (p.isMeta || !p.pid) return;
+      if (session && p.session && p.session !== session) return;
+      if (!byPid[p.pid]) { byPid[p.pid] = p; order.push(p.pid); return; }
+      // 같은 pid 중복 행(재입장 등)은 최신 updated_at 우선
+      if (String(p.updatedAt) >= String(byPid[p.pid].updatedAt)) byPid[p.pid] = p;
+    });
+    var players = order.map(function (pid) { return byPid[pid]; });
+    players.sort(function (a, b) { if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt; return String(a.updatedAt).localeCompare(String(b.updatedAt)); });
+    return { meta: meta, metaRowId: metaRow ? metaRow.rowId : null, session: session, players: players };
+  }
+  // 입장 가능 판정: 정원 초과(5번째) · 이미 시작 · 정상
+  function friendCheckJoin(room, opts) {
+    opts = opts || {};
+    var pid = String(opts.pid || '');
+    var players = (room && room.players) || [];
+    var already = players.some(function (p) { return p.pid === pid; });
+    if (room && room.meta && room.meta.started && !already) return { ok: false, reason: 'started', message: '이미 라운딩이 시작된 방이에요. 방장에게 새 방을 부탁해 주세요.' };
+    if (!already && players.length >= FRIEND_MAX_PLAYERS) return { ok: false, reason: 'full', message: '정원이 4명 모두 찼어요' };
+    return { ok: true, reason: null, count: already ? players.length : players.length + 1 };
+  }
+  // 방장 시작 계획: 실제 친구 2~4명 그대로, aiFill이면 모자란 자리만 AI로 채워 4명
+  function friendStartPlan(opts) {
+    opts = opts || {};
+    var hostPid = String(opts.hostPid || '');
+    var seen = {}, uniq = [];
+    ((opts.players) || []).forEach(function (p) {
+      if (!p || !p.pid || p.isAI || seen[p.pid]) return;
+      seen[p.pid] = 1; uniq.push(p);
+    });
+    uniq = uniq.slice(0, FRIEND_MAX_PLAYERS);
+    if (!uniq.length) return { ok: false, reason: 'empty', message: '방에 플레이어가 없어요' };
+    var aiFill = !!opts.aiFill;
+    if (uniq.length < 2 && !aiFill) return { ok: false, reason: 'need-two', count: uniq.length, message: '친구가 한 명 더 들어오면 시작할 수 있어요 (2명부터)' };
+    var ageOk = ['child', 'youth', 'middle', 'senior'];
+    var out = uniq.map(function (p) {
+      var g = p.gender === 'f' ? 'f' : 'm';
+      var a = ageOk.indexOf(p.age) >= 0 ? p.age : 'youth';
+      return { pid: String(p.pid), name: String(p.name || '골퍼').slice(0, 12), gender: g, age: a, portraitKey: g + '_' + a, color: p.color || '#7FD4F5', isAI: false, host: String(p.pid) === hostPid };
+    });
+    var aiCount = 0;
+    if (aiFill && out.length < FRIEND_MAX_PLAYERS) {
+      var fill = matchingFill({
+        joined: out.map(function (p) { return { id: p.pid, name: p.name, gender: p.gender, age: p.age }; }),
+        timerExpired: true, rng: opts.rng || Math.random, seedSuffix: 'f' + (opts.session || '')
+      });
+      fill.aiAdded.forEach(function (a, i) {
+        out.push({ pid: 'ai_' + i + '_' + (opts.session || 'f'), name: a.name, gender: a.gender, age: a.age, portraitKey: a.portraitKey, color: a.color || '#7FD4F5', isAI: true, host: false });
+        aiCount++;
+      });
+    }
+    return { ok: true, players: out, realCount: uniq.length, aiCount: aiCount, total: out.length };
+  }
+  // 시작된 로스터 → 이 폰에서 실제로 칠 로컬 선수(나 + AI 채움). 다른 실사용자 친구는 각자 폰에서 치고 네트워크로 동기화
+  function friendLocalPlayers(roster, myPid) {
+    var out = [];
+    (roster || []).forEach(function (p, i) {
+      if (!p) return;
+      if (p.isAI) { out.push({ id: 'ai_fr_' + i, name: p.name, gender: p.gender, age: p.age, isAI: true, color: p.color || '#7FD4F5' }); return; }
+      if (String(p.pid) === String(myPid)) {
+        out.unshift({ id: 'me', name: p.name, gender: p.gender, age: p.age, isAI: false, color: p.color || '#FFFFFF', pid: p.pid });
+      }
+    });
+    return out;
+  }
+  // 실시간 순위: 로컬 선수(나·AI) + 같은 방 친구들의 서버 진행도(total·holesDone·parDone)를 합쳐 타수-파(toPar) 순 정렬
+  function friendStandings(localPlayers, remotes, parList) {
+    var pars = Array.isArray(parList) ? parList : [];
+    var out = [];
+    function parSum(n) { var s = 0; for (var i = 0; i < n && i < pars.length; i++) s += Number(pars[i]) || 0; return s; }
+    (localPlayers || []).forEach(function (p) {
+      var sc = Array.isArray(p.scores) ? p.scores : [];
+      var total = 0, done = 0;
+      sc.forEach(function (v) { if (v != null && !isNaN(v)) { total += Number(v); done++; } });
+      var inProgress = !p.holedOut && Number(p.strokes) > 0;
+      if (inProgress) total += Number(p.strokes);
+      var pd = parSum(done);
+      out.push({
+        pid: String(p.pid || p.id), id: p.id || null, name: p.name, color: p.color, isMe: p.id === 'me', isAI: !!p.isAI, isRemote: false,
+        total: total, holesDone: done, parDone: pd, toPar: done ? total - pd : null, finished: !!p.finished, inProgress: inProgress
+      });
+    });
+    (remotes || []).forEach(function (r) {
+      if (!r || r.isMeta || !r.pid) return;
+      var done = Number(r.holesDone) || 0;
+      var pd = Number(r.parDone) || parSum(done);
+      var total = Number(r.total) || 0;
+      out.push({
+        pid: String(r.pid), id: null, name: r.name, color: r.color || '#7FD4F5', isMe: false, isAI: false, isRemote: true,
+        total: total, holesDone: done, parDone: pd, toPar: done ? total - pd : null, finished: !!r.finished, inProgress: false
+      });
+    });
+    out.sort(function (a, b) {
+      var an = a.toPar == null, bn = b.toPar == null;
+      if (an !== bn) return an ? 1 : -1;
+      if (!an && a.toPar !== b.toPar) return a.toPar - b.toPar;
+      if (a.holesDone !== b.holesDone) return b.holesDone - a.holesDone;
+      if (a.total !== b.total) return a.total - b.total;
+      if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    out.forEach(function (r, i) { r.rank = i + 1; });
+    return out;
+  }
+
   /* ---------- 내보내기 ---------- */
   var Engine = {
     PENALTY_STROKES: PENALTY_STROKES, RELIEF_CLUBS: RELIEF_CLUBS, CLUB_MAX_LEN_CM: CLUB_MAX_LEN_CM,
@@ -1159,6 +1326,10 @@
     distanceForPower: distanceForPower, powerForDistance: powerForDistance, evaluateShot: evaluateShot,
     generateRoomCode: generateRoomCode, isReservedRoomCode: isReservedRoomCode, isFriendCode: isFriendCode,
     matchingFill: matchingFill, makeAIGroup: makeAIGroup,
+    FRIEND_MAX_PLAYERS: FRIEND_MAX_PLAYERS, FRIEND_META_NAME: FRIEND_META_NAME, FRIEND_ALPHABET: FRIEND_ALPHABET,
+    normalizeRoomCode: normalizeRoomCode, isValidRoomCode: isValidRoomCode, generateFriendCode: generateFriendCode,
+    parseFriendRow: parseFriendRow, friendRoomFromRows: friendRoomFromRows, friendCheckJoin: friendCheckJoin,
+    friendStartPlan: friendStartPlan, friendLocalPlayers: friendLocalPlayers, friendStandings: friendStandings,
     sortRankingRows: sortRankingRows, mergeRanking: mergeRanking, seasonTimeOf: seasonTimeOf
   };
 

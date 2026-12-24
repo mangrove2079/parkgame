@@ -157,7 +157,22 @@
     return sp >= 2.2 ? 'windy' : 'clear';
   }
 
-  function bgmMp3Profile(season, time, weather) {
+  // v2.1: 홈(로비·내 골퍼·랭킹·도감·대기실) vs 인게임 라운딩 BGM 분리
+  //  - 홈: 항상 저녁 트랙(evening)을 0.94배속 · 3600Hz 로우패스 · 살짝 부드러운 볼륨으로 차분하게
+  //  - 인게임: 기존 계절×시간대×날씨 프로파일 (낮/아침 sunny, 노을/야간 evening)
+  var LOBBY_MP3 = { track: 'evening', rate: 0.94, lowpassHz: 3600, highShelfDb: -2.0, lowShelfDb: 1.0, reverbWet: 0.12, volume: 0.70 };
+  function bgmMp3Profile(season, time, weather, scene) {
+    var sc = scene === 'lobby' ? 'lobby' : 'play';
+    if (sc === 'lobby') {
+      return {
+        scene: 'lobby', season: 'calm', time: 'lobby', weather: 'clear',
+        track: LOBBY_MP3.track, trackSrc: MP3_TRACKS[LOBBY_MP3.track],
+        playbackRate: LOBBY_MP3.rate, lowpassHz: LOBBY_MP3.lowpassHz,
+        highShelfDb: LOBBY_MP3.highShelfDb, lowShelfDb: LOBBY_MP3.lowShelfDb,
+        reverbWet: LOBBY_MP3.reverbWet, volume: LOBBY_MP3.volume,
+        ambience: [], layers: ['mp3:' + LOBBY_MP3.track]
+      };
+    }
     var se = SEASON_MP3[season] ? season : 'spring';
     var ti = TIME_MP3[time] ? time : 'day';
     var we = normalizeWeather(weather);
@@ -175,7 +190,7 @@
     addLayer(W.layer, W.layerGain);
     var ambience = AMBIENCE_ENABLED ? Object.keys(layers).map(function (id) { return { id: id, gain: Math.round(layers[id] * 1000) / 1000 }; }) : [];
     return {
-      season: se, time: ti, weather: we,
+      scene: 'play', season: se, time: ti, weather: we,
       track: T.track, trackSrc: MP3_TRACKS[T.track],
       playbackRate: Math.round(rate * 1000) / 1000,
       lowpassHz: lowpassHz, highShelfDb: Math.round(highShelfDb * 100) / 100, lowShelfDb: Math.round(lowShelfDb * 100) / 100,
@@ -186,6 +201,7 @@
   }
   function sameMp3Profile(a, b) {
     if (!a || !b) return false;
+    if ((a.scene || 'play') !== (b.scene || 'play')) return false;
     if (a.season !== b.season || a.time !== b.time || a.weather !== b.weather || a.track !== b.track) return false;
     if (Math.abs(a.playbackRate - b.playbackRate) > 1e-3 || a.lowpassHz !== b.lowpassHz) return false;
     if (Math.abs(a.highShelfDb - b.highShelfDb) > 1e-3 || Math.abs(a.lowShelfDb - b.lowShelfDb) > 1e-3) return false;
@@ -203,7 +219,7 @@
     ctx: null, master: null, sfxBus: null, bgmBus: null, bgmFilter: null,
     sfxOn: true, bgmOn: true,
     weather: 'clear',
-    bgm: { timer: 0, profile: null, mp3Profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day', mode: 'idle' },
+    bgm: { timer: 0, profile: null, mp3Profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day', mode: 'idle', scene: 'lobby' },
     mp3: {
       buffer: {}, loading: {}, loaded: {}, failed: {}, mode: 'idle',
       src: null, srcTrack: null, gain: null, low: null, high: null, lowshelf: null, dry: null, conv: null, wet: null, chainReady: false,
@@ -696,12 +712,13 @@
     if (done) A.bgm.fadeTimer = global.setTimeout(done, ms + 20);
   }
 
-  function currentMp3Profile() { return bgmMp3Profile(A.bgm.season, A.bgm.time, A.weather); }
+  function currentMp3Profile() { return bgmMp3Profile(A.bgm.season, A.bgm.time, A.weather, A.bgm.scene); }
 
-  // 계절/시간대 설정 + ON/OFF (+ v1.3: 날씨). ON이면 부드럽게 전환.
-  function setBgm(season, time, on, weather) {
+  // 계절/시간대 설정 + ON/OFF (+ v1.3: 날씨, + v2.1: scene 'lobby'|'play'). ON이면 부드럽게 전환.
+  function setBgm(season, time, on, weather, scene) {
     var pr = bgmProfile(season || 'spring', time || 'day');
     A.bgm.season = pr.season; A.bgm.time = pr.time;
+    if (scene !== undefined && scene !== null) A.bgm.scene = scene === 'lobby' ? 'lobby' : 'play';
     if (weather !== undefined && weather !== null) A.weather = normalizeWeather(weather);
     var mpr = currentMp3Profile();
     A.bgmOn = !!on;
@@ -746,6 +763,29 @@
     }
     return mpr;
   }
+  // v2.1: 홈(로비·메뉴·대기실) ↔ 인게임 라운딩 BGM 장면 전환 — 부드러운 크로스페이드
+  function setScene(scene) {
+    var sc = scene === 'play' ? 'play' : 'lobby';
+    if (A.bgm.scene === sc) return currentMp3Profile();
+    A.bgm.scene = sc;
+    var mpr = currentMp3Profile();
+    if (!A.bgmOn || !A.bgm.running || !A.ctx) { A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr; return mpr; }
+    A.bgm.mp3Profile = mpr; A.bgm.appliedMp3 = mpr;
+    if (A.mp3.playing && A.mp3.mode === 'mp3' && A.mp3.srcTrack === mpr.track) {
+      // 같은 트랙이면 재시작 없이 속도·로우패스·볼륨을 부드럽게 글라이드(크로스페이드)
+      applyMp3Chain(mpr);
+      applyAmbience(mpr);
+      return mpr;
+    }
+    fadeBgmTo(0, 140, function () {
+      if (!A.bgm.running || !A.bgmOn) return;
+      var cur = A.bgm.mp3Profile || currentMp3Profile();
+      startMp3Flow(cur);
+      applyAmbience(cur);
+      fadeBgmTo(1, 460);
+    });
+    return mpr;
+  }
   function stopBgm() {
     stopBgmTimer(); stopAmbience();
     A.bgm.running = false; A.bgm.mode = 'idle';
@@ -757,10 +797,11 @@
     if (!A.bgmOn) { stopBgmTimer(); stopAmbience(); A.bgm.running = false; A.bgm.mode = 'idle'; stopMp3Source(); if (A.ctx) fadeBgmTo(0, 250); }
     else if (!A.bgm.running && A.ctx) setBgm(A.bgm.season, A.bgm.time, true);
   }
-  function unlock(season, time) {
+  function unlock(season, time, scene) {
     ensure();
     if (season) { A.bgm.season = season; }
     if (time) { A.bgm.time = time; }
+    if (scene) { A.bgm.scene = scene === 'play' ? 'play' : 'lobby'; }
     if (A.bgmOn && !A.bgm.running) setBgm(A.bgm.season, A.bgm.time, true);
   }
 
@@ -800,6 +841,8 @@
     },
     setBgm: setBgm,
     setWeather: setWeather,
+    setScene: setScene,
+    LOBBY_MP3: LOBBY_MP3,
     stopBgm: stopBgm,
     setEnabled: setEnabled,
     unlock: unlock,
@@ -808,7 +851,7 @@
       return {
         hasCtx: !!ctx, ctxState: ctx ? ctx.state : null,
         sfxOn: A.sfxOn, bgmOn: A.bgmOn, bgmRunning: A.bgm.running, mode: A.mp3.mode || A.bgm.mode,
-        season: A.bgm.season, time: A.bgm.time, weather: A.weather,
+        season: A.bgm.season, time: A.bgm.time, weather: A.weather, scene: A.bgm.scene,
         profile: A.bgm.profile, mp3Profile: A.bgm.mp3Profile,
         mp3: {
           loaded: { sunny: !!m.loaded.sunny, evening: !!m.loaded.evening },
