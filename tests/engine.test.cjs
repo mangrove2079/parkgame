@@ -453,5 +453,459 @@ srcFiles.forEach(f => {
   ok(doc.body.innerHTML.indexOf('거대') < 0, '거대 반투명 박스 없음');
 }
 
-console.log('\n=== 파크게임 v1 jsdom 테스트: ' + pass + ' PASS / ' + fail + ' FAIL ===');
-if (fail) { console.log(failures.join('\n')); process.exit(1); }
+/* ============================================================
+   12. v1.1 — 그린 뒤 OB 완충 · 안전 구제 · 숏게임 자동모드 · 타수 상한
+   ============================================================ */
+{
+  const g3 = E.buildHole({ no: 1, par: 3, len: 49, bend: 0, elev: 0.4 });
+  // 그린 뒤 완충(그린 반경 +14m) & 옆 확장(+5m)
+  near(g3.obBehind, g3.greenR + 14, 1e-9, 'v1.1 그린 뒤 완충 = 그린 반경 + 14m');
+  eq(g3.greenSideExtra, 5, 'v1.1 그린 옆 OB 확장 5m');
+  eq(E.classifyLie(g3, 0, -(49 + 4.2 + 10)), 'rough', '그린 뒤 10m 러프(완충)는 OB 아님');
+  eq(E.classifyLie(g3, 0, -(49 + g3.obBehind - 0.3)), 'rough', '그린 뒤 완충 경계 안쪽은 러프');
+  eq(E.classifyLie(g3, 0, -(49 + g3.obBehind + 0.5)), 'OB', '그린 뒤 완충 경계 바깥은 OB');
+  eq(E.classifyLie(g3, 12, -47), 'rough', '그린 옆 확장(반폭 15m) 안쪽 x=12는 러프');
+  eq(E.classifyLie(g3, 16, -47), 'OB', '그린 옆 확장 바깥 x=16은 OB');
+  eq(E.classifyLie(g3, 12, -20), 'OB', '그린 앞쪽은 기존 OB 반폭 유지(x=12)');
+  near(E.obLimitAt(g3, 20), 10, 1e-9, '그린 16m 앞은 기존 OB 반폭');
+  near(E.obLimitAt(g3, 47), 15, 1e-9, '그린 옆은 확장 반폭 15m');
+  near(E.obBehindOf(g3), 18.2, 1e-9, 'obBehindOf = 18.2m');
+  [D.COURSES.A, D.COURSES.B, D.COURSES.C].forEach((c, ci) => {
+    c.holes.forEach((h, i) => {
+      const g = E.buildHole({ no: i + 1, par: h[1], len: h[0], bend: c.bends[i], elev: c.elevs[i] });
+      ok(g.obBehind >= g.greenR + 14 - 1e-9, '모든 홀 그린 뒤 완충 ≥14m ' + (ci ? '' : 'A') + (i + 1));
+      ok(E.classifyLie(g, g.cup.x, g.cup.z + g.obBehind - 0.6) !== 'OB', '그린 뒤 완충 안쪽은 무조건 인바운드 (' + i + ')');
+    });
+  });
+
+  // 안전 구제: 그린 뒤 OB → 반드시 코스 안전 영역 안쪽
+  const crossBack = { x: 0, z: -g3.obBehind - 49 };
+  const safeBack = E.safeReliefPosition(g3, { cross: crossBack, back: { x: 0, z: 1 }, option: 'center' });
+  ok(E.classifyLie(g3, safeBack.x, safeBack.z) !== 'OB', '그린 뒤 OB 구제 위치는 OB 아님');
+  ok(-safeBack.z <= 49 + g3.obBehind - 1.0, '구제 위치 s ≤ OB 경계 - 1m');
+  ok(E.classifyLie(g3, safeBack.rawX, safeBack.rawZ) !== 'OB' || safeBack.clamped, '원 구제점이 OB면 clamped=true');
+  // 모든 홀 × 모든 OB 경계(뒤·좌우 모서리) × 후방 벡터 × 3옵션에서 절대 OB 아니고 여유 확보
+  [D.COURSES.A, D.COURSES.B].forEach((c) => {
+    c.holes.forEach((h, i) => {
+      const g = E.buildHole({ no: i + 1, par: h[1], len: h[0], bend: c.bends[i], elev: c.elevs[i] });
+      const L = g.len, sMax = L + g.obBehind;
+      const crosses = [
+        { x: g.cup.x, z: -sMax },
+        { x: E.centerXOf(L, g.bend, L) + E.obLimitAt(g, sMax), z: -sMax },
+        { x: E.centerXOf(L, g.bend, L) - E.obLimitAt(g, sMax), z: -sMax },
+        { x: E.centerXOf(L, g.bend, 30) + E.obLimitAt(g, 30), z: -30 },
+        { x: E.centerXOf(L, g.bend, 30) - E.obLimitAt(g, 30), z: -30 }
+      ];
+      const backs = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: 0.7, z: 0.7 }, { x: -0.7, z: 0.7 }];
+      crosses.forEach((cr) => backs.forEach((bk) => ['center', 'left', 'right'].forEach((opt) => {
+        const rp = E.safeReliefPosition(g, { cross: cr, back: bk, option: opt });
+        const lie = E.classifyLie(g, rp.x, rp.z);
+        if (lie === 'OB') { ok(false, 'v1.1 안전 구제 OB 누락 L' + L + ' opt=' + opt); }
+        else pass++;
+        const s = -rp.z;
+        if (s < 1.15 || s > L + g.obBehind - 1.05) ok(false, 'v1.1 안전 구제 s 범위 이탈 L' + L);
+        else pass++;
+      })));
+    });
+  });
+  // 구제 후 핀 정면 조준(상대 조준): 그린 뒤·옆 어디서든 aimBaseToCup 방향이 컵을 향해야 함
+  [[0, -65.5], [5, -54], [-3.2, -56], [-8, -49], [8, -49], [0, -64]].forEach((pt) => {
+    const a = E.aimBaseToCup(g3, pt[0], pt[1]);
+    const dx = Math.sin(a), dz = -Math.cos(a);
+    const tx = g3.cup.x - pt[0], tz = g3.cup.z - pt[1];
+    const len = Math.hypot(tx, tz) || 1;
+    near(dx * tx / len + dz * tz / len, 1, 1e-9, 'aimBaseToCup 정면 조준 ' + pt.join(','));
+  });
+  ok(Math.abs(E.aimBaseToCup(g3, 0, -54.5)) > Math.PI / 2, '그린 뒤에서는 기준각이 뒤쪽(±90° 초과)을 향함');
+
+  // 숏게임 자동 모드
+  const cfgGreen = E.shotConfigFor('green', 3);
+  eq(cfgGreen.mode, 'putter', '그린 위 → 퍼터 모드');
+  eq(cfgGreen.shortGame, true, '퍼터 모드 shortGame');
+  eq(cfgGreen.maxDist, 12, '그린 위 최대 사거리 = max(12, 3×1.45) = 12');
+  eq(cfgGreen.exp, 1.25, '숏게임 exp 1.25');
+  const cfg7 = E.shotConfigFor('fairway', 7.1);
+  eq(cfg7.mode, 'approach', '7.1m 평지 → 어프로치 모드');
+  eq(cfg7.shortGame, true, '어프로치 shortGame');
+  near(cfg7.maxDist, 12, 1e-9, '7.1m 최대 사거리 = max(12, 7.1×1.45)=12');
+  const cfg18 = E.shotConfigFor('fairway', 18);
+  near(cfg18.maxDist, 18 * 1.45, 1e-9, '18m 최대 사거리 = 18×1.45');
+  eq(cfg18.mode, 'approach', '18m 경계 → 어프로치 모드');
+  const cfg19 = E.shotConfigFor('fairway', 18.01);
+  eq(cfg19.shortGame, false, '18.01m → 일반 모드');
+  eq(cfg19.maxDist, 105, '일반 페어웨이 최대 사거리 105');
+  eq(E.shotConfigFor('rough', 12).shortGame, true, '러프 12m도 숏게임');
+  eq(E.shotConfigFor('bunker', 10).mode, 'approach', '벙커 10m도 어프로치');
+  eq(E.shotConfigFor('tee', 49).shortGame, false, '티샷 49m는 일반 모드');
+  ok(E.shotModeOf('fairway', 30) === null, '30m는 숏게임 아님');
+
+  // 7.1m 숏게임 파워 정확도: 금색 존 = 실제 distToPin 정확 안착(컵인 0.72m 이내)
+  const ball7 = { x: 5, z: -54 };
+  const dist7 = E.distToCup(g3, ball7.x, ball7.z);
+  near(dist7, 7.07, 0.01, '7.1m 시나리오 거리(≈7.07m)');
+  const c7 = E.shotConfigFor('fairway', dist7);
+  const need7 = E.powerForDistance(dist7, c7.maxDist, c7.exp);
+  near(E.distanceForPower(need7, c7.maxDist, c7.exp), dist7, 1e-9, 'power→distance 일치');
+  const aim7 = E.aimBaseToCup(g3, ball7.x, ball7.z);
+  let worst7 = 0;
+  [0, 45, 90, 135, 180, 225, 270, 315].forEach((wd) => {
+    const gg = Object.assign({}, g3, { wind: { dirDeg: wd, speed: 2.8 } });
+    for (let seed = 1; seed <= 6; seed++) {
+      const ev = E.evaluateShot({ power: need7, needPower: need7, maxDist: c7.maxDist, exp: c7.exp, rng: E.makeRng(seed) });
+      ok(ev.perfect === true, '7.1m 금색 존 → perfect');
+      const ep = E.shotEndpoint(gg, { fromX: ball7.x, fromZ: ball7.z, aim: aim7, dist: ev.dist, errorDeg: ev.errorDeg, lie: 'fairway', shortGame: true });
+      const dc = E.distToCup(gg, ep.toX, ep.toZ);
+      worst7 = Math.max(worst7, dc);
+      ok(dc <= 0.72, '7.1m 금색 존 샷 컵인 0.72m 이내 (wind ' + wd + ' seed ' + seed + ' → ' + dc.toFixed(3) + 'm)');
+    }
+  });
+  ok(worst7 <= 0.4, '7.1m 최악 오차도 0.4m 이내 (' + worst7.toFixed(3) + ')');
+  // 그린 위 퍼터·그린 뒤/옆 여러 지점에서도 금색 존 = 컵 안착
+  [[0, -54.5], [-3.2, -56], [3, -60], [0, -64], [-1.2, -50.6], [0, -47], [2.8, -46]].forEach((pt) => {
+    const d = E.distToCup(g3, pt[0], pt[1]);
+    const lie = E.classifyLie(g3, pt[0], pt[1]);
+    const cfg = E.shotConfigFor(lie, d);
+    ok(cfg.shortGame === true, 'v1.1 근거리 자동 숏게임 (' + pt.join(',') + ' d=' + d.toFixed(1) + ')');
+    const nd = E.powerForDistance(d, cfg.maxDist, cfg.exp);
+    const ev = E.evaluateShot({ power: nd, needPower: nd, maxDist: cfg.maxDist, exp: cfg.exp, rng: E.makeRng(7) });
+    const ep = E.shotEndpoint(g3, { fromX: pt[0], fromZ: pt[1], aim: E.aimBaseToCup(g3, pt[0], pt[1]), dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: true });
+    const dc = E.distToCup(g3, ep.toX, ep.toZ);
+    ok(dc <= 0.72, '숏게임 금색 존 → 컵인 (' + pt.join(',') + ' → ' + dc.toFixed(3) + 'm)');
+  });
+  // 숏게임 풀파워(145%)도 그린 뒤 OB 경계까지 닿지 않음
+  const epFull = E.shotEndpoint(g3, { fromX: ball7.x, fromZ: ball7.z, aim: aim7, dist: 12, errorDeg: 0, lie: 'fairway', shortGame: true });
+  ok(E.classifyLie(g3, epFull.toX, epFull.toZ) !== 'OB', '숏게임 풀파워도 OB 아님');
+
+  // 일반 샷: 러프/벙커 감속 + OB 완충 바운스
+  const gNoWind = Object.assign({}, g3, { wind: { dirDeg: 0, speed: 0 } });
+  const epFair = E.shotEndpoint(gNoWind, { fromX: 0, fromZ: -20, aim: 0, dist: 60, errorDeg: 0, lie: 'fairway', shortGame: false });
+  const epRough = E.shotEndpoint(gNoWind, { fromX: 0, fromZ: -20, aim: 0, dist: 60, errorDeg: 0, lie: 'rough', shortGame: false });
+  const epBunker = E.shotEndpoint(gNoWind, { fromX: 0, fromZ: -20, aim: 0, dist: 60, errorDeg: 0, lie: 'bunker', shortGame: false });
+  ok(epRough.effDist < epFair.effDist, '러프 감속(같은 파워 → 더 짧게)');
+  ok(epBunker.effDist < epRough.effDist, '벙커 감속(러프보다 더 짧게)');
+  // 그린 뒤 경계를 살짝 넘는 샷(2m)은 완충 러프에 튕겨 멈춤
+  const boundaryS = 49 + g3.obBehind;
+  const distToBoundary = boundaryS - 20 + 2;
+  const fullDist = distToBoundary / 0.92; // 오르막 0.92 보정 후 경계를 2m 초과
+  const epBounce = E.shotEndpoint(gNoWind, { fromX: 0, fromZ: -20, aim: 0, dist: fullDist, errorDeg: 0, lie: 'fairway', shortGame: false });
+  ok(epBounce.bounced === true, '경계를 2m 살짝 넘으면 OB 완충 바운스');
+  ok(E.classifyLie(g3, epBounce.toX, epBounce.toZ) !== 'OB', '바운스 후 인바운드');
+  ok(-epBounce.toZ > 49, '바운스 후에도 그린 뒤 완충 구역');
+  // 크게 벗어나는 샷(105m)은 그대로 OB
+  const epBig = E.shotEndpoint(gNoWind, { fromX: 0, fromZ: -20, aim: 0, dist: 105, errorDeg: 0, lie: 'fairway', shortGame: false });
+  eq(E.classifyLie(g3, epBig.toX, epBig.toZ), 'OB', '크게 벗어나는 샷은 그대로 OB');
+  eq(epBig.bounced, false, '큰 미스는 bounced=false');
+
+  // 홀 타수 상한(파×2, 최대 10타)
+  eq(E.holeStrokeLimit(3), 6, '파3 상한 = 6타(더블파)');
+  eq(E.holeStrokeLimit(4), 8, '파4 상한 = 8타');
+  eq(E.holeStrokeLimit(5), 10, '파5 상한 = 10타');
+  eq(E.MAX_STROKES_PER_HOLE, 10, '홀 최대 10타');
+  ok(E.holeLimitInfo(5, 3).reached === false, '파3 5타는 아직 미도달');
+  ok(E.holeLimitInfo(6, 3).reached === true && E.holeLimitInfo(6, 3).hardCap === false, '파3 6타 → 더블파 안내, 자동마감 아님');
+  ok(E.holeLimitInfo(10, 3).hardCap === true, '파3 10타 → 자동 마감');
+  ok(E.holeLimitInfo(8, 4).reached === true && E.holeLimitInfo(8, 4).hardCap === false, '파4 8타 도달');
+  ok(E.holeLimitInfo(10, 5).reached && E.holeLimitInfo(10, 5).hardCap, '파5 10타는 도달=자동마감');
+  ok(E.holeLimitInfo(11, 3).hardCap === true, '11타(OB 누적)도 자동 마감');
+}
+
+/* ============================================================
+   13. v1.1 빌드 HTML — 파워 게이지 직접 조절 UI · 숏게임 모드 배지
+   ============================================================ */
+{
+  const html = fs.readFileSync(path.join(WS, 'downloads', 'parkgame.html'), 'utf8');
+  ok(html.indexOf('id="pgTrack"') >= 0, 'v1.1 게이지 트랙 id=pgTrack');
+  ok(html.indexOf('id="pgHint"') >= 0, 'v1.1 게이지 힌트 id=pgHint');
+  ok(html.indexOf('id="shotModeBadge"') >= 0, 'v1.1 숏게임 모드 배지 id=shotModeBadge');
+  ok(html.indexOf('id="powerGauge"') >= 0 && html.indexOf('role="slider"') >= 0, 'v1.1 게이지 슬라이더 접근성');
+  ok(html.indexOf('드래그로') >= 0, 'v1.1 게이지 드래그 힌트 문구');
+  ok(/\.power-gauge\s*\{[^}]*width:\s*44px/.test(html), 'v1.1 게이지 폭 44px 투명 히트 영역');
+  ok(/\.power-gauge\s*\{[^}]*touch-action:\s*none/.test(html), 'v1.1 게이지 touch-action none');
+  ok(/\.pg-hint\s*\{/.test(html), 'v1.1 pg-hint CSS');
+  ok(/\.shot-mode-badge\s*\{/.test(html), 'v1.1 숏게임 모드 배지 CSS');
+  ok(/\.pg-knob\s*\{[^}]*border-radius:\s*50%/.test(html), 'v1.1 게이지 둥근 손잡이(핸들) CSS');
+  ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
+  ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
+  ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
+  ok(html.indexOf('v1.1.0') >= 0, 'v1.1 버전 표기');
+}
+
+/* ============================================================
+   14. v1.1 앱 컨트롤러 jsdom 통합 (가짜 3D 씬 + 가짜 시계)
+       - 오른쪽 세로 게이지 직접 탭·드래그 조절(5~100%) · 실시간 표시/미리보기
+       - 게이지 예약 후 샷 버튼 짧은 탭 = 예약 세기 발사 / 꾹 누르면 충전 발사
+       - 7.1m 숏게임 자동 어프로치 모드: 금색 존 → 컵인
+       - 그린 뒤 OB → 안전 구역 구제 + 홀컵 정방향 자동 재정렬
+       - 파×2 도달 더블파 마감 / 10타 자동 마감
+   ============================================================ */
+async function runV11AppTest() {
+  const htmlSrc = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  const domA = new JSDOM(htmlSrc, { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const w = domA.window;
+  const doc = w.document;
+  const $ = (id) => doc.getElementById(id);
+
+  // --- 가짜 시계·타이머·rAF ---
+  let fakeNow = 0;
+  let timerSeq = 1;
+  let timers = [];
+  w.setTimeout = function (fn, ms) { const id = timerSeq++; timers.push({ id, at: fakeNow + Math.max(0, Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = function (id) { timers = timers.filter(t => t.id !== id); };
+  w.setInterval = function () { return 0; };
+  w.clearInterval = function () {};
+  w.requestAnimationFrame = function () { return 1; };
+  w.cancelAnimationFrame = function () {};
+  try { Object.defineProperty(w.performance, 'now', { value: () => fakeNow, configurable: true, writable: true }); }
+  catch (e) { w.performance.now = () => fakeNow; }
+  const flush = () => new Promise(r => setImmediate(r));
+  async function tick(ms) {
+    const target = fakeNow + ms;
+    for (;;) {
+      await flush();
+      const due = timers.filter(t => t.at <= target).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      timers = timers.filter(t => t !== due);
+      fakeNow = Math.max(fakeNow, due.at);
+      due.fn();
+      await flush(); await flush();
+    }
+    fakeNow = target;
+    await flush();
+  }
+  // --- 캔버스 2d 컨텍스트 스텁 ---
+  const ctxStub = new Proxy({}, {
+    get(t, k) { if (k === 'canvas') return null; if (!(k in t)) t[k] = () => {}; return t[k]; },
+    set(t, k, v) { t[k] = v; return true; }
+  });
+  w.HTMLCanvasElement.prototype.getContext = function () { return ctxStub; };
+
+  // --- 가짜 3D 씬 ---
+  const sState = { power: 0, needPower: null, config: null, lastShot: null, aim: 0, phase: 'idle', powerCalls: [], ballPos: {} };
+  const fakeScene = {
+    renderer: { domElement: doc.createElement('canvas') },
+    pause() {}, resume() {}, resize() {}, loadHole() {}, setTheme() {}, setFlagOut() {}, setGolferCustom() {},
+    setBalls() {}, setActiveBall() {}, setPhase(p) { sState.phase = p; }, placeGolfer() {},
+    setAim(a) { sState.aim = a; }, setCharge() {},
+    setPower(p, n) { sState.power = p; sState.needPower = n; sState.powerCalls.push(p); },
+    setShotConfig(c) { sState.config = c; },
+    setBallPos(id, x, z) { sState.ballPos[id] = { x, z }; },
+    playShot(o) { sState.lastShot = Object.assign({}, o); return new Promise(res => w.setTimeout(res, 60)); },
+    project() { return { x: 100, y: 100, visible: true }; },
+    dispose() {}
+  };
+  w.PGScene = { available: true, create: () => fakeScene, createPreview: () => null };
+  w.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'app.js'), 'utf8'));
+  const E = w.PG_ENGINE, App = w.PGApp, S = App.state;
+  // 예측 가능한 샷을 위해 창 난수 고정(0.5 → 정확도 편차 0)
+  w.Math.random = () => 0.5;
+  ok(!!App && !!S.round === false, 'v1.1 앱 jsdom 로드(초기 라운드 없음)');
+  ok(S.scene === null, 'v1.1 초기 씬 없음');
+
+  // 게이지 트랙 렉트 (상단 y=400, 하단 y=600 → 높이 200px)
+  const TRACK = { top: 400, bottom: 600, height: 200, y: 400, left: 370, right: 382, width: 12, x: 370 };
+  $('pgTrack').getBoundingClientRect = () => TRACK;
+  const yForPower = (p) => 600 - p * 200;
+  function ptr(el, type, props) {
+    const e = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 1, clientX: 20, clientY: 20, isPrimary: true }, props || {});
+    el.dispatchEvent(e);
+    return e;
+  }
+  function shotHold(ms) {
+    ptr($('shotBtn'), 'pointerdown', {});
+    fakeNow += ms;
+    ptr($('shotBtn'), 'pointerup', {});
+  }
+
+  // ---------- (A) 티샷: 게이지 직접 탭 조절 + 짧은 탭 발사 ----------
+  App.dev.startPractice(1);
+  await tick(900);
+  let info = App.dev.getShotInfo();
+  eq(info.turnId, 'me', 'v1.1(A) 티샷 내 차례');
+  eq(info.shotMode, 'full', 'v1.1(A) 49m 티샷은 일반 모드');
+  eq(info.maxDist, 105, 'v1.1(A) 티샷 최대 105m');
+  eq(info.aimErrDeg, 0, 'v1.1(A) 티샷 핀 정면 조준');
+  eq($('pgLabel').textContent, '0%', 'v1.1(A) 초기 게이지 0%');
+  // 게이지 30% 지점 탭
+  ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(0.30) });
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(0.30) });
+  near(S.round.presetPower, 0.30, 0.004, 'v1.1(A) 게이지 탭 → 예약 파워 30%');
+  eq($('pgLabel').textContent, '30%', 'v1.1(A) 게이지 0% 숫자 실시간 30%');
+  eq($('pgFill').style.height, '30.0%', 'v1.1(A) 게이지 채움 바 30%');
+  eq($('pgKnob').style.bottom, '30.0%', 'v1.1(A) 게이지 핸들 30%');
+  ok($('powerGauge').classList.contains('preset'), 'v1.1(A) 게이지 preset 강조');
+  ok($('shotBtnSub').textContent.indexOf('30%') >= 0, 'v1.1(A) 샷 버튼에 탭 발사 안내');
+  near(sState.power, 0.30, 1e-9, 'v1.1(A) 3D 씬 미리보기 파워 실시간 반영');
+  // 게이지 드래그로 5% 최소값 확인 (아래 끝 밖으로)
+  ptr($('powerGauge'), 'pointerdown', { clientY: 700 });
+  near(S.round.presetPower, 0.05, 1e-9, 'v1.1(A) 게이지 최소 5% 클램프');
+  eq($('pgLabel').textContent, '5%', 'v1.1(A) 게이지 5% 표시');
+  // 다시 30%로 드래그(pointermove)
+  ptr($('powerGauge'), 'pointermove', { clientY: yForPower(0.30) });
+  near(S.round.presetPower, 0.30, 0.004, 'v1.1(A) 게이지 위아래 드래그 실시간 조절');
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(0.30) });
+  ok(!S.gauge.dragging, 'v1.1(A) 드래그 종료');
+  // 샷 버튼 짧은 탭(60ms) → 예약 30%로 발사
+  shotHold(60);
+  eq(S.round.players[0].strokes, 1, 'v1.1(A) 짧은 탭 → 스트로크 1');
+  eq(S.round.presetPower, 0, 'v1.1(A) 발사 후 예약 파워 초기화');
+  ok(!$('powerGauge').classList.contains('preset'), 'v1.1(A) 발사 후 preset 해제');
+  await tick(260);
+  ok(!!sState.lastShot, 'v1.1(A) playShot 호출됨');
+  const dA = Math.hypot(sState.lastShot.toX - sState.lastShot.fromX, sState.lastShot.toZ - sState.lastShot.fromZ);
+  const expDA = E.distanceForPower(0.30, 105, 1.6) * 0.92; // 오르막 0.92
+  ok(Math.abs(dA - expDA) <= 3.2, 'v1.1(A) 짧은 탭 = 예약 30% 세기로 발사 (' + dA.toFixed(1) + 'm vs ' + expDA.toFixed(1) + 'm)');
+  await tick(1300);
+  eq(App.dev.getShotInfo().turnId, 'me', 'v1.1(A) 샷 후 다시 내 차례');
+
+  // ---------- (B) 꾹 누르면 충전 → 떼기 발사(기존 방식 유지) ----------
+  const beforeHold = S.round.players[0].strokes;
+  shotHold(600); // 600/950 = 63.2%
+  eq(S.round.players[0].strokes, beforeHold + 1, 'v1.1(B) 꾹 누르기 → 스트로크 증가');
+  await tick(260);
+  const dB = Math.hypot(sState.lastShot.toX - sState.lastShot.fromX, sState.lastShot.toZ - sState.lastShot.fromZ);
+  const expDB = E.distanceForPower(600 / 950, 105, 1.6) * 0.92;
+  ok(Math.abs(dB - expDB) <= 5.5, 'v1.1(B) 꾹 누르기 = 충전 세기(63%)로 발사 (' + dB.toFixed(1) + 'm vs ' + expDB.toFixed(1) + 'm)');
+  ok(dB > dA + 15, 'v1.1(B) 30% 탭보다 63% 꾹 누르기가 훨씬 멀리');
+  await tick(1300);
+  // 짧은 탭(60ms)인데 예약 파워가 없으면 기존처럼 최소 파워 미달 → 취소
+  const stCanc = S.round.players[0].strokes;
+  shotHold(40);
+  eq(S.round.players[0].strokes, stCanc, 'v1.1(B) 예약 없이 너무 짧은 탭은 취소(스트로크 미가산)');
+
+  // ---------- (C) 7.1m 숏게임 자동 어프로치 모드: 금색 존 → 컵인 ----------
+  App.dev.startPractice(1);
+  await tick(900);
+  App.dev.placeMyBall(5, -54);
+  await tick(100);
+  info = App.dev.getShotInfo();
+  near(info.distToPin, 7.07, 0.02, 'v1.1(C) 그린 뒤 오른쪽 7.1m');
+  eq(info.shotMode, 'approach', 'v1.1(C) 7.1m → 자동 어프로치 모드');
+  eq(info.shortGame, true, 'v1.1(C) shortGame=true');
+  near(info.maxDist, 12, 1e-9, 'v1.1(C) 최대 사거리 = max(12, 7.07×1.45) = 12');
+  eq(info.exp, 1.25, 'v1.1(C) 숏게임 exp 1.25');
+  eq(info.aimErrDeg, 0, 'v1.1(C) 그린 뒤에서도 핀 정면(aimErr 0)');
+  ok(info.aimDeg < -90, 'v1.1(C) 그린 뒤 기준각(-135°)을 그대로 사용');
+  ok($('shotModeBadge').style.display !== 'none' && $('shotModeBadge').textContent.indexOf('어프로치 모드') >= 0, 'v1.1(C) 어프로치 모드 배지 표시');
+  ok($('shotModeBadge').textContent.indexOf('7.1m') >= 0, 'v1.1(C) 배지에 남은 거리 표시');
+  ok($('pgGold').style.display === 'block', 'v1.1(C) 금색 존 표시');
+  const needC = info.needPower;
+  near(E.distanceForPower(needC, info.maxDist, info.exp), info.distToPin, 0.011, 'v1.1(C) 금색 존 파워 → 거리 정확 일치');
+  // 게이지를 금색 존 근처로 드래그 → 자석 스냅
+  ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(needC + 0.015) });
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(needC + 0.015) });
+  near(S.round.presetPower, needC, 1e-9, 'v1.1(C) 금색 존 근처 → needPower로 자동 스냅');
+  eq($('pgLabel').textContent, Math.round(needC * 100) + '%', 'v1.1(C) 게이지 숫자 = 금색 존 %');
+  ok($('pgHint').textContent.length > 0, 'v1.1(C) 게이지 힌트 표시');
+  // 짧은 탭 발사 → 금색 존 정확 안착 → 컵인
+  shotHold(50);
+  await tick(260);
+  ok(!!sState.lastShot, 'v1.1(C) 어프로치 샷 발사');
+  const dC = Math.hypot(sState.lastShot.toX - S.round.cup.x, sState.lastShot.toZ - S.round.cup.z);
+  ok(dC <= 0.72, 'v1.1(C) 금색 존 탭 → 컵 0.72m 이내 안착 (' + dC.toFixed(3) + 'm)');
+  await tick(400);
+  ok(S.round.players[0].holedOut === true, 'v1.1(C) 7.1m 숏게임 컵인 성공');
+  eq(S.round.players[0].strokes, 2, 'v1.1(C) 컵인 타수 2타(버디)');
+  await tick(2000);
+  ok($('sheetHole').classList.contains('open'), 'v1.1(C) 홀 완료 시트 열림');
+  ok($('holeSheetBody').innerHTML.indexOf('버디') >= 0 && $('holeSheetBody').innerHTML.indexOf('2타') >= 0, 'v1.1(C) 홀 완료 시트 버디 2타');
+  App.dev.closeSheet('sheetHole');
+
+  // ---------- (D) OB → 안전 구역 구제 + 홀컵 정방향 자동 재정렬 ----------
+  App.dev.startPractice(1);
+  await tick(900);
+  App.dev.placeMyBall(0, -30); // 19m 앞 페어웨이(일반 모드 · 평지)
+  await tick(100);
+  eq(App.dev.getShotInfo().shortGame, false, 'v1.1(D) 19m는 일반 모드');
+  ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(1.0) });
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(1.0) });
+  near(S.round.presetPower, 1.0, 0.004, 'v1.1(D) 게이지 100% 예약');
+  shotHold(50);
+  await tick(260);
+  await tick(400); // 착지 → OB 판정
+  ok($('sheetOb').classList.contains('open'), 'v1.1(D) OB 시트 열림');
+  const obBtns = Array.from(doc.querySelectorAll('#obBody [data-ob]'));
+  ok(obBtns.length >= 2, 'v1.1(D) OB 구제 선택지 존재(' + obBtns.length + ')');
+  const gD = S.round.geom;
+  let allSafe = true;
+  obBtns.forEach((b) => {
+    if (b.dataset.ob === 'tee') return;
+    const x = Number(b.dataset.x), z = Number(b.dataset.z);
+    if (E.classifyLie(gD, x, z) === 'OB') allSafe = false;
+    const s = -z, cx = E.centerXOf(gD.len, gD.bend, Math.min(s, gD.len));
+    if (Math.abs(x - cx) > E.obLimitAt(gD, s) - 1.0) allSafe = false;
+  });
+  ok(allSafe, 'v1.1(D) OB 구제 후보 전부 코스 안전 영역 안쪽');
+  const centerBtn = obBtns.filter(b => b.dataset.ob === 'center')[0] || obBtns[0];
+  const rx = Number(centerBtn.dataset.x), rz = Number(centerBtn.dataset.z);
+  ok(E.classifyLie(gD, rx, rz) !== 'OB', 'v1.1(D) 선택한 구제 위치는 OB 아님');
+  ok(-rz <= gD.len + gD.obBehind - 1.0 && -rz > gD.len, 'v1.1(D) 그린 뒤 완충 구역 안쪽으로 구제 (' + (-rz).toFixed(1) + 'm)');
+  centerBtn.dispatchEvent(new w.Event('click', { bubbles: true }));
+  await tick(100);
+  near(S.round.players[0].x, rx, 0.011, 'v1.1(D) 구제 위치로 공 이동(x)');
+  near(S.round.players[0].z, rz, 0.011, 'v1.1(D) 구제 위치로 공 이동(z)');
+  eq(S.round.players[0].strokes, 4, 'v1.1(D) placeMyBall 1타 + 샷 1타 + OB 2벌타 = 4타');
+  await tick(500); // advanceTurn → setupTurn → beginPlayerTurn
+  info = App.dev.getShotInfo();
+  eq(info.turnId, 'me', 'v1.1(D) 구제 후 내 차례');
+  eq(info.aimErrDeg, 0, 'v1.1(D) 구제 후 홀컵 정방향 aim 자동 재정렬');
+  eq(info.shortGame, true, 'v1.1(D) 그린 뒤 16.5m 남음 → 자동 어프로치 모드');
+  ok(info.distToPin <= 18, 'v1.1(D) 구제 후 남은 거리 ≤ 18m (' + info.distToPin + 'm)');
+  ok(E.classifyLie(gD, S.round.players[0].x, S.round.players[0].z) !== 'OB', 'v1.1(D) 구제 후 공은 인바운드');
+  ok(info.aimDeg > 90, 'v1.1(D) 그린 뒤에서 핀 쪽(뒤→앞)을 정면으로 조준');
+
+  // ---------- (E) 파×2 도달 → 더블파 마감 시트 → 마감 ----------
+  App.dev.startPractice(1);
+  await tick(900);
+  App.dev.placeMyBall(5, -54);
+  await tick(100);
+  S.round.players[0].strokes = 5; // 6타째 도전
+  ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(0.10) });
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(0.10) });
+  shotHold(50);
+  await tick(260);
+  await tick(500); // 착지 → finishShotCommon → checkStrokeLimit
+  ok(!!$('sheetLimit') && $('sheetLimit').classList.contains('open'), 'v1.1(E) 파3 6타 도달 → 더블파 마감 안내 시트');
+  ok(!!$('limitCloseBtn') && !!$('limitContBtn'), 'v1.1(E) 마감/계속 치기 선택지');
+  ok($('limitBody').innerHTML.indexOf('6타') >= 0, 'v1.1(E) 안내에 6타 기준 표시');
+  $('limitCloseBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
+  await tick(100);
+  eq(S.round.players[0].holedOut, true, 'v1.1(E) 더블파 마감 → 홀아웃');
+  eq(S.round.players[0].strokes, 6, 'v1.1(E) 더블파 마감 스코어 = 6타');
+  ok(!$('sheetLimit').classList.contains('open'), 'v1.1(E) 마감 시트 닫힘');
+  await tick(2000);
+  ok($('sheetHole').classList.contains('open'), 'v1.1(E) 홀 완료 시트');
+  eq(S.round.players[0].scores[0], 6, 'v1.1(E) 스코어카드에 6타 기록');
+  App.dev.closeSheet('sheetHole');
+
+  // ---------- (F) 10타 도달 → 자동 마감 ----------
+  App.dev.startPractice(1);
+  await tick(900);
+  App.dev.placeMyBall(5, -54);
+  await tick(100);
+  S.round.players[0].strokes = 9;
+  S.round.players[0].limitPrompted = true;
+  ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(0.10) });
+  ptr($('powerGauge'), 'pointerup', { clientY: yForPower(0.10) });
+  shotHold(50);
+  await tick(260);
+  await tick(500);
+  eq(S.round.players[0].holedOut, true, 'v1.1(F) 10타 도달 → 자동 마감');
+  eq(S.round.players[0].strokes, 10, 'v1.1(F) 자동 마감 스코어 10타 상한');
+  ok(!$('sheetLimit').classList.contains('open'), 'v1.1(F) 자동 마감은 시트 없이 진행');
+
+  domA.window.close();
+}
+
+(async function () {
+  try {
+    await runV11AppTest();
+  } catch (e) {
+    fail++; failures.push('v1.1 앱 jsdom 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v1.1 앱 jsdom 예외', e && e.stack || e);
+  }
+  console.log('\n=== 파크게임 v1 jsdom 테스트: ' + pass + ' PASS / ' + fail + ' FAIL ===');
+  if (fail) { console.log(failures.join('\n')); process.exit(1); }
+})();

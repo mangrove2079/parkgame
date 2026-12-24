@@ -18,6 +18,15 @@
   var MAX_ACC_DEG = 12;             // 정확도 실패 시 좌우 최대 편차 ±12°
   var AIM_MAX_RAD = 34 * Math.PI / 180;
   var HOLE_PLAY_RANGE = { 3: [40, 60], 4: [60, 100], 5: [100, 150] };
+  // ── v1.1: 그린 뒤 OB 완충 · 숏게임 자동 모드 · 홀 타수 상한 ──
+  var SHORT_GAME_DIST_M = 18;       // 남은 거리 ≤ 18m → 자동 퍼터/어프로치 모드
+  var SHORT_GAME_MIN_MAX_M = 12;    // 숏게임 최대 사거리 하한
+  var SHORT_GAME_SCALE = 1.45;      // 숏게임 최대 사거리 = max(12, distToPin × 1.45)
+  var GREEN_BEHIND_BUFFER_M = 14;   // 그린 반경 뒤 러프 완충(OB 경계 = 그린 뒤 +14m)
+  var GREEN_SIDE_EXTRA_M = 5;       // 그린 옆 OB 경계 확장
+  var GREEN_WIDE_START_M = 16;      // 그린 16m 앞부터 옆 경계가 넓어짐
+  var MAX_STROKES_PER_HOLE = 10;    // 홀 최대 타수(자동 마감)
+  var OB_BOUNCE_M = 3.5;            // 완충 러프를 살짝 넘는 샷은 산줄기에 튕겨 안쪽에 멈춤
 
   var PENALTY_EVENTS = {
     OB: {
@@ -223,6 +232,137 @@
     return { x: c.x + dx * radius, z: c.z + dz * radius, radius: radius, option: opt, dist: radius };
   }
 
+  // 코스 안전 영역(페어웨이·그린·러프 완충) 안쪽으로 클램프한다.
+  // margin: OB 경계에서 최소 이격(m).
+  function clampToSafeArea(geom, x, z, margin) {
+    var m = (margin == null) ? 1.1 : Number(margin);
+    var obBehind = obBehindOf(geom);
+    var sIn = -z;
+    var sMin = 1.2, sMax = geom.len + obBehind - m;
+    var s = clamp(sIn, sMin, sMax);
+    var cx = centerXOf(geom.len, geom.bend, Math.min(s, geom.len));
+    var lim = Math.max(1.2, obLimitAt(geom, s) - m);
+    var lx = clamp(x - cx, -lim, lim);
+    return {
+      x: cx + lx, z: -s,
+      clamped: Math.abs(s - sIn) > 1e-6 || Math.abs(lx - (x - cx)) > 1e-6
+    };
+  }
+  // v1.1 OB·언플레이어블 구제: 2클럽 후방 반원 후보를 반드시 코스 안전 영역 안쪽으로 클램프.
+  function safeReliefPosition(geom, opts) {
+    opts = opts || {};
+    var raw = reliefPosition(opts);
+    var m = opts.margin == null ? 1.1 : Number(opts.margin);
+    var safe = clampToSafeArea(geom, raw.x, raw.z, m);
+    if (classifyLie(geom, safe.x, safe.z) === 'OB') safe = clampToSafeArea(geom, safe.x, safe.z, 2.4);
+    return {
+      x: safe.x, z: safe.z, radius: raw.radius, option: raw.option,
+      clamped: safe.clamped, rawX: raw.x, rawZ: raw.z
+    };
+  }
+  // 홀컵 방향(월드 각도: 0 = -Z, 시계방향 +). 어디서든 핀을 정면으로 조준하기 위한 기준각.
+  function aimBaseToCup(geom, x, z) {
+    var dx = geom.cup.x - x, dz = geom.cup.z - z;
+    if (Math.abs(dx) < 1e-9 && Math.abs(dz) < 1e-9) return 0;
+    return Math.atan2(dx, -dz);
+  }
+
+  /* ---------- v1.1 숏게임 자동 모드(퍼터/어프로치) & 샷 설정 ---------- */
+  function shotModeOf(lie, distToPin) {
+    var dist = Math.max(0, Number(distToPin) || 0);
+    var onGreen = lie === 'green';
+    if (!onGreen && dist > SHORT_GAME_DIST_M) return null;
+    var maxDist = Math.max(SHORT_GAME_MIN_MAX_M, dist * SHORT_GAME_SCALE);
+    return {
+      mode: onGreen ? 'putter' : 'approach', shortGame: true, lie: lie,
+      maxDist: maxDist, exp: 1.25,
+      label: onGreen ? '퍼터 모드' : '어프로치 모드'
+    };
+  }
+  function shotConfigFor(lie, distToPin) {
+    var shortCfg = shotModeOf(lie, distToPin);
+    if (shortCfg) return shortCfg;
+    switch (lie) {
+      case 'rough': return { mode: 'full', shortGame: false, lie: lie, maxDist: 86, exp: 1.6, label: '일반 샷' };
+      case 'bunker': return { mode: 'full', shortGame: false, lie: lie, maxDist: 68, exp: 1.6, label: '일반 샷' };
+      case 'tee': case 'fairway': return { mode: 'full', shortGame: false, lie: lie, maxDist: 105, exp: 1.6, label: '일반 샷' };
+      default: return { mode: 'full', shortGame: false, lie: lie, maxDist: 100, exp: 1.6, label: '일반 샷' };
+    }
+  }
+  // from → to 선분에서 마지막으로 코스 안(비-OB)인 지점 (이분 탐색)
+  function findInBoundsPoint(geom, fromX, fromZ, toX, toZ) {
+    if (classifyLie(geom, fromX, fromZ) === 'OB') return null;
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 24; i++) {
+      var mid = (lo + hi) / 2;
+      var x = fromX + (toX - fromX) * mid, z = fromZ + (toZ - fromZ) * mid;
+      if (classifyLie(geom, x, z) === 'OB') hi = mid; else lo = mid;
+    }
+    return { x: fromX + (toX - fromX) * lo, z: fromZ + (toZ - fromZ) * lo, t: lo };
+  }
+  // v1.1 샷 착지 지점 순수 계산 (app.js computeShotResult · 3D 미리보기와 동일 규칙)
+  // opts: { fromX, fromZ, aim, dist, errorDeg, lie, wind?, shortGame? }
+  function shotEndpoint(geom, opts) {
+    var o = opts || {};
+    var fromX = Number(o.fromX) || 0, fromZ = Number(o.fromZ) || 0;
+    var aim = Number(o.aim) || 0;
+    var errRad = (Number(o.errorDeg) || 0) * Math.PI / 180;
+    var dirA = aim + errRad;
+    var dx = Math.sin(dirA), dz = -Math.cos(dirA);
+    var rx = Math.cos(aim), rz = Math.sin(aim);
+    var lie = o.lie || 'fairway';
+    var dist = Math.max(0, Number(o.dist) || 0);
+    var wind = o.wind || geom.wind;
+    var we = windEffect(wind, aim, dist);
+    var shortGame = o.shortGame != null ? !!o.shortGame : (lie === 'green' || dist <= SHORT_GAME_DIST_M);
+    var eff, driftMul;
+    if (shortGame) {
+      // 퍼터·어프로치: 경사 배율 없음 · 바람 영향 최소 → 금색 존에서 누르면 컵에 정확히 안착
+      eff = Math.max(0.35, dist + we.distAdd * 0.06);
+      driftMul = 0.18;
+    } else {
+      var slope = slopeLabel(geom, fromX, fromZ);
+      var mul = slope === '오르막' ? 0.92 : slope === '내리막' ? 1.08 : 1;
+      if (lie === 'rough') mul *= 0.9;         // 러프 감속
+      else if (lie === 'bunker') mul *= 0.86;  // 벙커 감속
+      eff = Math.max(0.8, (dist + we.distAdd) * mul);
+      driftMul = 1;
+    }
+    var toX = fromX + dx * eff + rx * we.driftX * driftMul;
+    var toZ = fromZ + dz * eff + rz * we.driftX * driftMul;
+    var bounced = false;
+    // OB 완충: 그린 뒤·옆 완충 러프를 살짝 넘는 샷은 산줄기에 막혀 안쪽 러프에 멈춘다.
+    if (!shortGame && classifyLie(geom, toX, toZ) === 'OB') {
+      var inPt = findInBoundsPoint(geom, fromX, fromZ, toX, toZ);
+      if (inPt) {
+        var total = hypot2(toX - fromX, toZ - fromZ) || 1;
+        var inside = hypot2(inPt.x - fromX, inPt.z - fromZ);
+        if (total - inside <= OB_BOUNCE_M) {
+          var ratio = Math.max(0, (inside - 0.6) / total);
+          toX = fromX + (toX - fromX) * ratio;
+          toZ = fromZ + (toZ - fromZ) * ratio;
+          eff = hypot2(toX - fromX, toZ - fromZ);
+          bounced = true;
+        }
+      }
+    }
+    return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we };
+  }
+  // v1.1 홀 타수 상한: 파×2(최대 10타) 도달 시 더블파 마감/계속 치기 안내
+  function holeStrokeLimit(par) {
+    var p = Math.max(3, Number(par) || 3);
+    return Math.min(p * 2, MAX_STROKES_PER_HOLE);
+  }
+  function holeLimitInfo(strokes, par) {
+    var n = Number(strokes) || 0;
+    var limit = holeStrokeLimit(par);
+    return {
+      limit: limit, doublePar: Math.max(3, Number(par) || 3) * 2,
+      reached: n >= limit, hardCap: n >= MAX_STROKES_PER_HOLE,
+      over: Math.max(0, n - limit), label: '더블파(' + limit + '타)'
+    };
+  }
+
   /* ---------- 홀 형상 & 라이 ---------- */
   // holeDef: {no, par, len, bend, elev}
   function buildHole(holeDef) {
@@ -249,6 +389,8 @@
     return {
       no: no, par: par, parName: parName, len: L, bend: bend, elev: Number(holeDef.elev) || 0,
       fwHalf: fwHalf, obHalf: obHalf, greenR: GREEN_RADIUS_M, cup: cup,
+      obBehind: GREEN_RADIUS_M + GREEN_BEHIND_BUFFER_M,
+      greenSideExtra: GREEN_SIDE_EXTRA_M, greenWideStart: L - GREEN_WIDE_START_M,
       bunkers: bunkers, wind: { dirDeg: windDir, speed: windSpeed }
     };
   }
@@ -267,18 +409,32 @@
   function objectiveOf(x, z) { // 목적지까지 남은 거리·좌우 오프셋
     return { x: x, z: z };
   }
+  // 진행 방향(s)별 OB 좌우 경계 반폭 — 그린 근처(앞 16m~그린 뒤)는 옆 완충이 넓어진다.
+  function obLimitAt(geom, s) {
+    var base = Number(geom.obHalf) || 10;
+    var extra = geom.greenSideExtra == null ? GREEN_SIDE_EXTRA_M : Number(geom.greenSideExtra);
+    if (!extra) return base;
+    var start = geom.greenWideStart == null ? (Number(geom.len) || 50) - GREEN_WIDE_START_M : geom.greenWideStart;
+    var t = clamp01((Number(s) - start) / 12);
+    t = t * t * (3 - 2 * t);
+    return base + extra * t;
+  }
+  function obBehindOf(geom) {
+    return geom.obBehind == null ? geom.greenR + GREEN_BEHIND_BUFFER_M : geom.obBehind;
+  }
   function classifyLie(geom, x, z) {
     var s = -z;
     var dCup = hypot2(x - geom.cup.x, z - geom.cup.z);
     if (dCup <= geom.greenR) return 'green';
-    if (s < -2.0 || s > geom.len + 6) return 'OB';
+    if (s < -2.0 || s > geom.len + obBehindOf(geom)) return 'OB';
     var lx = x - centerX(geom, z);
-    if (Math.abs(lx) > geom.obHalf) return 'OB';
+    if (Math.abs(lx) > obLimitAt(geom, s)) return 'OB';
     for (var i = 0; i < geom.bunkers.length; i++) {
       var b = geom.bunkers[i];
       if (hypot2(x - b.x, z - b.z) <= b.r + 0.3) return 'bunker';
     }
     if (s <= 3.5 && Math.abs(lx) <= 3.0) return 'tee';
+    if (s > geom.len - 2.5) return 'rough';   // 그린 앞 프린지 너머 · 그린 뒤 완충 구역은 러프
     if (Math.abs(lx) <= geom.fwHalf) return 'fairway';
     return 'rough';
   }
@@ -574,6 +730,9 @@
     PENALTY_STROKES: PENALTY_STROKES, RELIEF_CLUBS: RELIEF_CLUBS, CLUB_MAX_LEN_CM: CLUB_MAX_LEN_CM,
     RELIEF_RADIUS_M: RELIEF_RADIUS_M, GREEN_RADIUS_M: GREEN_RADIUS_M, SWEET_BAND: SWEET_BAND,
     MAX_ACC_DEG: MAX_ACC_DEG, AIM_MAX_RAD: AIM_MAX_RAD, HOLE_PLAY_RANGE: HOLE_PLAY_RANGE,
+    SHORT_GAME_DIST_M: SHORT_GAME_DIST_M, SHORT_GAME_MIN_MAX_M: SHORT_GAME_MIN_MAX_M, SHORT_GAME_SCALE: SHORT_GAME_SCALE,
+    GREEN_BEHIND_BUFFER_M: GREEN_BEHIND_BUFFER_M, GREEN_SIDE_EXTRA_M: GREEN_SIDE_EXTRA_M,
+    MAX_STROKES_PER_HOLE: MAX_STROKES_PER_HOLE, OB_BOUNCE_M: OB_BOUNCE_M,
     PENALTY_EVENTS: PENALTY_EVENTS,
     LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
@@ -582,6 +741,10 @@
     defaultSettings: defaultSettings, sanitizeSettings: sanitizeSettings, loadSettings: loadSettings, saveSettings: saveSettings,
     defaultStats: defaultStats, loadStats: loadStats, saveStats: saveStats, recordRound: recordRound,
     applyPenalty: applyPenalty, reliefPosition: reliefPosition,
+    clampToSafeArea: clampToSafeArea, safeReliefPosition: safeReliefPosition, aimBaseToCup: aimBaseToCup,
+    obLimitAt: obLimitAt, obBehindOf: obBehindOf,
+    shotModeOf: shotModeOf, shotConfigFor: shotConfigFor, shotEndpoint: shotEndpoint, findInBoundsPoint: findInBoundsPoint,
+    holeStrokeLimit: holeStrokeLimit, holeLimitInfo: holeLimitInfo,
     buildHole: buildHole, centerX: centerX, centerXOf: centerXOf, classifyLie: classifyLie,
     distToCup: distToCup, slopeDelta: slopeDelta, slopeLabel: slopeLabel, windLabel: windLabel, windEffect: windEffect,
     computeTeeOrder: computeTeeOrder, farthestFirst: farthestFirst,

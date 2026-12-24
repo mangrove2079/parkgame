@@ -117,7 +117,7 @@
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.0.0</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.1.0</p>
       </div>
     </div>
   </section>
@@ -317,6 +317,8 @@
       </div>
       <!-- 상단 중앙: 스윙 단계 배지 -->
       <div class="phase-badge" id="phaseBadge">어드레스</div>
+      <!-- v1.1: 자동 퍼터/어프로치 모드 배지 -->
+      <div class="shot-mode-badge" id="shotModeBadge" style="display:none"></div>
       <!-- 깃대 위 플로팅 거리 태그 -->
       <div class="flag-tag" id="flagTag">49.0m ↑0.3m</div>
       <!-- 축하 배너 -->
@@ -327,14 +329,15 @@
       <div class="term-banner" id="termBanner"><b id="termBannerTerm">어드레스</b><span id="termBannerText">공 뒤 정중앙에 클럽을 정렬한 준비 자세</span></div>
       <!-- 좌하단 이모지 리액션 -->
       <div class="emoji-line" id="emojiLine"></div>
-      <!-- 우측 초슬림 파워 게이지 -->
-      <div class="power-gauge" id="powerGauge">
-        <div class="pg-track">
+      <!-- 우측 초슬림 파워 게이지 (v1.1: 폭 44px 투명 히트 영역 · 직접 탭/드래그 조절) -->
+      <div class="power-gauge" id="powerGauge" role="slider" aria-label="파워 게이지: 직접 탭하거나 위아래로 드래그해 세기 조절(5~100%), 샷 버튼을 짧게 탭하면 그 세기로 발사">
+        <div class="pg-track" id="pgTrack">
           <div class="pg-gold" id="pgGold"></div>
           <div class="pg-fill" id="pgFill"></div>
-          <div class="pg-knob" id="pgKnob"></div>
+          <div class="pg-knob" id="pgKnob"><i></i></div>
         </div>
         <div class="pg-label" id="pgLabel">0%</div>
+        <div class="pg-hint" id="pgHint">드래그로<br>세기 조절</div>
       </div>
       <!-- 우하단 원형 샷 버튼 -->
       <button class="shot-btn" id="shotBtn" aria-label="샷 버튼: 꾹 눌러 충전, 떼면 스윙">

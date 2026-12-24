@@ -283,6 +283,11 @@ img { -webkit-user-drag: none; }
 .phase-badge.ph-impact { background: linear-gradient(160deg, #FFD0B8, #C9643F); color: #FFF6EC; transform: translateX(-50%) scale(1.12); }
 .phase-badge.ph-finish { background: linear-gradient(160deg, #CDE9DA, #6FBF96); color: #0B3D2E; }
 .phase-badge.ph-wait { background: rgba(7,49,32,.8); color: var(--cream); border-color: rgba(212,175,55,.5); }
+.shot-mode-badge { position: absolute; top: calc(42px + var(--safe-top)); left: 50%; transform: translateX(-50%); padding: 4px 11px; border-radius: 999px;
+  font-size: 10px; font-weight: 900; letter-spacing: .01em; white-space: nowrap; pointer-events: none; color: #FFF3C8;
+  background: rgba(11,61,46,.92); border: 1.5px solid var(--gold); box-shadow: 0 3px 10px rgba(0,0,0,.28); }
+.shot-mode-badge.putter { background: linear-gradient(160deg, #1E6B4C, #0B3D2E); color: #FFE9A8; }
+.shot-mode-badge.approach { background: linear-gradient(160deg, #8A4B2F, #5B2C18); color: #FFE3CC; border-color: #F4D3BE; }
 .flag-tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -120%); pointer-events: none; display: none;
   font-size: 10.5px; font-weight: 900; padding: 4px 8px; border-radius: 9px; background: rgba(7,49,32,.88); color: #FFF5D0; border: 1.5px solid var(--gold); white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.32); }
 .flag-tag::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--gold); border-bottom: none; }
@@ -305,13 +310,22 @@ img { -webkit-user-drag: none; }
   background: rgba(255,253,246,.92); border-radius: 12px 12px 12px 4px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0,0,0,.18); opacity: 0; transform: translateY(5px); transition: opacity .2s, transform .2s; pointer-events: none; line-height: 1.35; }
 .emoji-line.show { opacity: 1; transform: translateY(0); }
 
-/* 슬림 파워 게이지 */
-.power-gauge { position: absolute; right: 8px; bottom: 128px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.pg-track { position: relative; width: 12px; height: 205px; border-radius: 8px; background: rgba(7,49,32,.55); border: 1.5px solid rgba(248,244,232,.9); box-shadow: 0 2px 10px rgba(0,0,0,.32); }
+/* 슬림 파워 게이지 — v1.1: 폭 44px 투명 히트 영역(직접 탭·드래그 조절) + 둥근 손잡이 */
+.power-gauge { position: absolute; right: 0; bottom: 122px; width: 44px; padding: 10px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.power-gauge.dragging .pg-track { box-shadow: 0 0 0 3px rgba(255,228,92,.28), 0 2px 10px rgba(0,0,0,.32); }
+.pg-track { position: relative; width: 12px; height: 200px; border-radius: 8px; background: rgba(7,49,32,.55); border: 1.5px solid rgba(248,244,232,.9); box-shadow: 0 2px 10px rgba(0,0,0,.32); pointer-events: none; }
 .pg-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; border-radius: 0 0 6px 6px; background: linear-gradient(0deg, #D4AF37 0%, #FFE9A8 70%, #FFFDF6 100%); transition: height .04s linear; }
-.pg-gold { position: absolute; left: -5px; right: -5px; height: 9px; border-radius: 4px; background: #FFE45C; border: 1.5px solid #7A5E17; box-shadow: 0 0 10px rgba(255,228,92,.9); bottom: 0%; display: none; }
-.pg-knob { position: absolute; left: -6px; right: -6px; height: 3px; border-radius: 2px; background: #FFFDF6; box-shadow: 0 0 6px rgba(255,255,255,.9); bottom: 0%; }
-.pg-label { font-size: 9.5px; font-weight: 900; color: var(--cream); background: rgba(7,49,32,.8); padding: 2px 6px; border-radius: 999px; border: 1px solid rgba(212,175,55,.6); min-width: 40px; text-align: center; }
+.pg-gold { position: absolute; left: -5px; right: -5px; height: 9px; border-radius: 4px; background: #FFE45C; border: 1.5px solid #7A5E17; box-shadow: 0 0 10px rgba(255,228,92,.9); bottom: 0%; display: none; pointer-events: none; }
+.pg-knob { position: absolute; left: 50%; width: 20px; height: 20px; border-radius: 50%; bottom: 0%; transform: translate(-50%, 50%);
+  background: radial-gradient(circle at 35% 30%, #FFFDF6, #F3E4B4 55%, #D4AF37 100%); border: 2px solid #7A5E17;
+  box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 0 0 2px rgba(255,253,246,.35); pointer-events: none; transition: bottom .04s linear, transform .12s, background .15s; }
+.pg-knob i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #7A5E17; opacity: .75; }
+.power-gauge.preset .pg-knob { background: radial-gradient(circle at 35% 30%, #FFFDF6, #FFE45C 60%, #E0A800 100%); box-shadow: 0 0 12px rgba(255,228,92,.95), 0 2px 8px rgba(0,0,0,.4); }
+.power-gauge.preset .pg-label { background: linear-gradient(160deg, #FFE9A8, #D4AF37); color: #3B2A00; border-color: #FFF3C8; }
+.power-gauge.dragging .pg-knob { transform: translate(-50%, 50%) scale(1.18); }
+.pg-label { font-size: 10.5px; font-weight: 900; color: var(--cream); background: rgba(7,49,32,.8); padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(212,175,55,.6); min-width: 42px; text-align: center; pointer-events: none; }
+.pg-hint { font-size: 7.5px; line-height: 1.15; font-weight: 800; color: rgba(248,244,232,.92); text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.65); pointer-events: none; letter-spacing: -.02em; }
 .shot-btn { position: absolute; right: 14px; bottom: calc(18px + var(--safe-bot)); width: 92px; height: 92px; border-radius: 50%;
   background: radial-gradient(circle at 35% 28%, #2A8A63 0%, #14543D 46%, #0B3D2E 100%); border: 3px solid var(--gold);
   box-shadow: 0 6px 20px rgba(0,0,0,.4), inset 0 2px 6px rgba(255,255,255,.18); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;

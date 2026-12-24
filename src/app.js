@@ -13,6 +13,8 @@
   var MIN_POWER = 0.08;         // 너무 짧게 떼면 취소
   var SINK_R = 0.72;            // 홀컵 컵인 반경(m)
   var AIM_LIMIT = 58 * Math.PI / 180;
+  var TAP_MS = 220;             // 샷 버튼 짧은 탭(≤220ms) = 게이지 예약 세기로 바로 발사
+  var PRESET_MIN_POWER = 0.05;  // 게이지 직접 조절 최소 5%
   var REF_MS = 3400, TERM_MS = 3000, EMOJI_MS = 2600, CELE_MS = 1500;
 
   var A = {
@@ -25,6 +27,7 @@
     rank: { rows: [], source: 'local', filter: 'all', loaded: false, busy: false },
     glossaryTab: 'terms', glossaryQ: '',
     charge: { holding: false, t0: 0, power: 0, raf: 0 },
+    gauge: { dragging: false, pointerId: null },
     uiLoop: 0,
     timers: {},
     dev: {}
@@ -822,7 +825,8 @@
       mode: mode, courseKey: courseKey, holeCount: holeList.length, holeList: holeList,
       players: players, holeIndex: 0, geom: null, cup: null, teeOrder: [], ownerId: null, turnId: null,
       busy: false, canShoot: false, charging: false, finished: false,
-      flagOut: true, aim: 0, needPower: null, lie: 'tee', maxDist: 105, exp: 1.6,
+      flagOut: true, aim: 0, aimBase: 0, aimOff: 0, needPower: null, lie: 'tee', maxDist: 105, exp: 1.6,
+      shortGame: false, shotMode: 'full', presetPower: 0,
       theme: theme, roomCode: opts.roomCode || null, totalPar: totalPar,
       startedAt: Date.now(), attempts: 0
     };
@@ -848,15 +852,18 @@
     var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev });
     round.geom = geom; round.cup = geom.cup;
     round.players.forEach(function (p, i) {
-      p.strokes = 0; p.holedOut = false; p.teedOff = false;
+      p.strokes = 0; p.holedOut = false; p.teedOff = false; p.limitPrompted = false;
       p.lie = 'tee'; p.x = TEE_SPOTS[i % 4].x; p.z = TEE_SPOTS[i % 4].z;
     });
     var scores = {};
     round.players.forEach(function (p) { scores[p.id] = p.scores.slice(); });
     round.teeOrder = E.computeTeeOrder(round.players, index, scores, Math.random);
     round.ownerId = round.teeOrder[0];
-    round.flagOut = true; round.needPower = null; round.aim = 0;
+    round.flagOut = true; round.needPower = null; round.aim = 0; round.aimBase = 0; round.aimOff = 0;
+    round.shortGame = false; round.shotMode = 'full'; round.presetPower = 0;
     round.busy = false; round.canShoot = false; round.charging = false;
+    resetGaugePresetUi();
+    updateShotModeBadge(null);
 
     A.scene.loadHole(geom, hole.courseKey);
     applyThemeToScene();
@@ -901,11 +908,12 @@
       return { id: pl.id, x: pl.x, z: pl.z, color: pl.id === 'me' ? hexOfBall(A.custom.ball) : pl.color };
     }));
     A.scene.setActiveBall(id);
-    // 조준 초기값 = 홀컵 방향
-    var dx = round.cup.x - p.x, dz = round.cup.z - p.z;
-    var aim = clamp(Math.atan2(dx, -dz) || 0, -AIM_LIMIT, AIM_LIMIT);
-    round.aim = aim;
+    // 조준 초기값 = 홀컵 방향(상대 조준: 그린 뒤·옆 어디서든 핀이 정면 + 좌우 드래그는 핀 기준 ±58°)
+    var aim = E.aimBaseToCup(round.geom, p.x, p.z);
+    round.aimBase = aim; round.aimOff = 0; round.aim = aim;
     updateTurnChip(); updateRankChip(); updateWindBadge(); updateMinimap(); updateFlagButtons();
+    resetGaugePresetUi();
+    updateShotModeBadge(null);
 
     if (p.id === 'me') {
       A.scene.setGolferCustom(A.custom);
@@ -931,32 +939,56 @@
       }, 780);
     }
   }
-  function shotConfigFor(lie) {
-    switch (lie) {
-      case 'green': return { lie: lie, maxDist: 15, exp: 1.25 };
-      case 'rough': return { lie: lie, maxDist: 86, exp: 1.6 };
-      case 'bunker': return { lie: lie, maxDist: 68, exp: 1.6 };
-      case 'tee': case 'fairway': return { lie: lie, maxDist: 105, exp: 1.6 };
-      default: return { lie: lie, maxDist: 100, exp: 1.6 };
-    }
+  // v1.1: 그린 위 또는 남은 거리 ≤ 18m → 자동 퍼터/어프로치 모드(엔진 shotConfigFor)
+  function shotConfigFor(lie, distToPin) {
+    return E.shotConfigFor(lie, distToPin);
   }
   function computeNeedPower(geom, p, cfg) {
     var dist = E.distToCup(geom, p.x, p.z);
-    if (dist > cfg.maxDist * 0.999) return null;
+    if (dist > cfg.maxDist * 0.9999) return null;
     return clamp(E.powerForDistance(dist, cfg.maxDist, cfg.exp), 0.1, 1);
+  }
+  function updateShotModeBadge(cfg, distToPin) {
+    var el = $('shotModeBadge'); if (!el) return;
+    if (cfg && cfg.shortGame) {
+      el.style.display = '';
+      el.className = 'shot-mode-badge ' + (cfg.mode === 'putter' ? 'putter' : 'approach');
+      el.textContent = (cfg.mode === 'putter' ? '⛳ 퍼터 모드' : '🎯 어프로치 모드') + ' · ' + Number(distToPin).toFixed(1) + 'm · 최대 ' + cfg.maxDist.toFixed(1) + 'm';
+    } else {
+      el.style.display = 'none';
+      el.className = 'shot-mode-badge';
+      el.textContent = '';
+    }
+  }
+  function resetGaugePresetUi() {
+    var round = A.round; if (round) round.presetPower = 0;
+    var g = $('powerGauge'); if (g) g.classList.remove('preset', 'dragging');
+    var sub = $('shotBtnSub'); if (sub) sub.textContent = '꾹 눌러 충전';
+    A.gauge.dragging = false; A.gauge.pointerId = null;
   }
   function beginPlayerTurn(p) {
     var round = A.round, geom = round.geom;
     var lie = E.classifyLie(geom, p.x, p.z);
-    if (lie === 'OB') lie = 'rough';
+    if (lie === 'OB') {
+      // 방어: OB 위치로 턴이 넘어오면 안전 영역 안쪽으로 클램프하고 핀 방향 조준 재정렬
+      var safe = E.clampToSafeArea(geom, p.x, p.z, 1.1);
+      p.x = safe.x; p.z = safe.z; A.scene.setBallPos(p.id, p.x, p.z);
+      lie = E.classifyLie(geom, p.x, p.z);
+      if (lie === 'OB') lie = 'rough';
+      round.aimBase = E.aimBaseToCup(geom, p.x, p.z); round.aimOff = 0; round.aim = round.aimBase;
+      A.scene.setAim(round.aim); A.scene.placeGolfer(p.x, p.z, round.aim);
+    }
     p.lie = lie; round.lie = lie;
-    var cfg = shotConfigFor(lie);
+    var distToPin = E.distToCup(geom, p.x, p.z);
+    var cfg = shotConfigFor(lie, distToPin);
     round.maxDist = cfg.maxDist; round.exp = cfg.exp;
+    round.shortGame = !!cfg.shortGame; round.shotMode = cfg.mode;
     round.needPower = computeNeedPower(geom, p, cfg);
     round.needPowerRaw = round.needPower;
+    round.presetPower = 0;
     var slope = E.slopeLabel(geom, p.x, p.z);
     var slopeSign = slope === '오르막' ? 0.6 : slope === '내리막' ? 1.5 : 1;
-    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: round.needPower, slopeSign: slopeSign });
+    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: round.needPower, slopeSign: slopeSign, shortGame: !!cfg.shortGame, mode: cfg.mode });
     A.scene.setPhase('address');
     A.scene.setAim(round.aim);
     A.scene.setCharge(0);
@@ -965,6 +997,8 @@
     $('shotBtn').classList.remove('disabled', 'ai-turn', 'charging');
     $('shotBtnMain').textContent = '샷';
     $('shotBtnSub').textContent = '꾹 눌러 충전';
+    resetGaugePresetUi();
+    updateShotModeBadge(cfg, distToPin);
     setPhaseBadge('어드레스', '');
     updateGauge(0);
     updateWindBadge();
@@ -1016,6 +1050,7 @@
     round.charging = true; round.canShoot = false;
     A.charge.holding = true; A.charge.t0 = now(); A.charge.power = 0;
     $('shotBtn').classList.add('charging');
+    $('powerGauge').classList.remove('preset');
     A.scene.setPhase('backswing');
     setPhaseBadge('백스윙', 'ph-backswing');
     termBanner('backswing');
@@ -1026,21 +1061,90 @@
     var round = A.round;
     if (!round || !round.charging) return;
     round.charging = false;
-    // rAF 프레임이 늦어도 떼는 순간의 실제 경과 시간으로 파워 확정
-    var power = clamp01((now() - A.charge.t0) / CHARGE_MS);
+    var elapsed = now() - A.charge.t0;
     cancelChargeLoop();
     $('shotBtn').classList.remove('charging');
+    // v1.1: 게이지로 세기를 미리 맞춘 상태에서 샷 버튼을 짧게 탭하면 그 세기로 바로 발사
+    if (elapsed <= TAP_MS && round.presetPower > 0) {
+      var preset = clamp(round.presetPower, PRESET_MIN_POWER, 1);
+      round.presetPower = 0;
+      resetGaugePresetUi();
+      executeMyShot(preset);
+      return;
+    }
+    // rAF 프레임이 늦어도 떼는 순간의 실제 경과 시간으로 파워 확정
+    var power = clamp01(elapsed / CHARGE_MS);
     if (power < MIN_POWER) {
       // 취소 — 스트로크 아님
       round.canShoot = true;
-      A.scene.setPhase('address'); A.scene.setCharge(0); A.scene.setPower(0, round.needPower);
+      A.scene.setPhase('address'); A.scene.setCharge(0);
+      if (round.presetPower > 0) {
+        A.scene.setPower(round.presetPower, round.needPower);
+        updateGauge(round.presetPower);
+        $('powerGauge').classList.add('preset');
+      } else {
+        A.scene.setPower(0, round.needPower);
+        updateGauge(0);
+      }
       setPhaseBadge('어드레스', '');
-      updateGauge(0);
       termBanner('address');
-      toast('조금 더 꾹 눌러 충전해 주세요');
+      toast(round.presetPower > 0 ? '샷 버튼을 짧게 탭하면 예약한 세기로 발사돼요' : '조금 더 꾹 눌러 충전해 주세요');
       return;
     }
+    round.presetPower = 0;
+    resetGaugePresetUi();
     executeMyShot(power);
+  }
+
+  /* ---------- v1.1: 오른쪽 세로 파워 게이지 직접 탭·드래그 조절 ---------- */
+  function gaugePowerFromEvent(e) {
+    var track = $('pgTrack');
+    var r = track && track.getBoundingClientRect ? track.getBoundingClientRect() : null;
+    var h = (r && r.height > 0) ? r.height : 205;
+    var top = r ? r.top : 0;
+    var p = clamp((top + h - e.clientY) / h, PRESET_MIN_POWER, 1);
+    var round = A.round;
+    // 금색 존(거리 마커) 근처가으면 자동 스냅 → 누르면 핀에 정확히 안착
+    if (round && round.needPower != null && Math.abs(p - round.needPower) <= 0.032) p = round.needPower;
+    return p;
+  }
+  function setPresetPower(power) {
+    var round = A.round; if (!round || round.finished) return false;
+    if (round.turnId !== 'me' || !round.canShoot || round.busy || round.charging) return false;
+    var p = clamp(Number(power) || 0, PRESET_MIN_POWER, 1);
+    round.presetPower = p;
+    A.scene.setPower(p, round.needPower);       // 바닥 착지 원·점선 궤적 실시간 갱신
+    updateGauge(p);                             // 0% 숫자·채움 바·핸들 실시간 갱신
+    var g = $('powerGauge'); if (g) g.classList.add('preset');
+    var sub = $('shotBtnSub'); if (sub) sub.textContent = '탭하면 ' + Math.round(p * 100) + '% 발사';
+    return true;
+  }
+  function bindPowerGauge() {
+    var g = $('powerGauge'); if (!g) return;
+    g.style.touchAction = 'none';
+    g.addEventListener('pointerdown', function (e) {
+      var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot || round.busy || round.charging) return;
+      e.preventDefault(); e.stopPropagation();
+      A.gauge.dragging = true; A.gauge.pointerId = e.pointerId == null ? 1 : e.pointerId;
+      try { if (g.setPointerCapture) g.setPointerCapture(A.gauge.pointerId); } catch (err) {}
+      g.classList.add('dragging');
+      setPresetPower(gaugePowerFromEvent(e));
+    });
+    g.addEventListener('pointermove', function (e) {
+      if (!A.gauge.dragging) return;
+      if (e.pointerId != null && A.gauge.pointerId != null && e.pointerId !== A.gauge.pointerId) return;
+      e.preventDefault();
+      setPresetPower(gaugePowerFromEvent(e));
+    });
+    function endGauge(e) {
+      if (!A.gauge.dragging) return;
+      if (e && e.pointerId != null && A.gauge.pointerId != null && e.pointerId !== A.gauge.pointerId) return;
+      A.gauge.dragging = false; A.gauge.pointerId = null;
+      g.classList.remove('dragging');
+    }
+    g.addEventListener('pointerup', endGauge);
+    g.addEventListener('pointercancel', endGauge);
+    g.addEventListener('lostpointercapture', endGauge);
   }
   function swingSequence(p, shot, isPutt, then) {
     // 임팩트 → 피니시 → 비행 → then
@@ -1066,38 +1170,31 @@
     }, 120);
   }
   function computeShotResult(p, aim, ev, lie, geom) {
-    var errRad = ev.errorDeg * Math.PI / 180;
-    var dirA = aim + errRad;
-    var dx = Math.sin(dirA), dz = -Math.cos(dirA);
-    var rx = Math.cos(aim), rz = Math.sin(aim);
-    var we = E.windEffect(geom.wind, aim, ev.dist);
-    var slope = E.slopeLabel(geom, p.x, p.z);
-    var eff;
-    if (lie === 'green') {
-      eff = Math.max(0.45, ev.dist + we.distAdd * 0.15);
-    } else {
-      var mul = slope === '오르막' ? 0.92 : slope === '내리막' ? 1.08 : 1;
-      eff = Math.max(0.8, (ev.dist + we.distAdd) * mul);
-    }
-    var drift = we.driftX;
+    var round = A.round;
+    var shortGame = !!(round && round.shortGame);
+    var ep = E.shotEndpoint(geom, {
+      fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame
+    });
+    var isGreen = lie === 'green';
+    var eff = ep.effDist;
     return {
-      fromX: p.x, fromZ: p.z, toX: p.x + dx * eff + rx * drift, toZ: p.z + dz * eff + rz * drift,
-      effDist: eff, carryFrac: lie === 'green' ? 0.93 : 0.8,
-      flightMs: lie === 'green' ? 360 : clamp(520 + eff * 5.5, 560, 1150),
-      rollMs: lie === 'green' ? clamp(260 + eff * 60, 300, 760) : clamp(320 + eff * 3.5, 340, 820),
-      apex: lie === 'green' ? 0.03 : clamp(0.9 + eff * 0.055, 1.1, 6.8),
+      fromX: p.x, fromZ: p.z, toX: ep.toX, toZ: ep.toZ,
+      effDist: eff, carryFrac: isGreen ? 0.93 : (shortGame ? 0.92 : 0.8),
+      flightMs: isGreen ? 360 : (shortGame ? clamp(400 + eff * 16, 420, 900) : clamp(520 + eff * 5.5, 560, 1150)),
+      rollMs: isGreen ? clamp(260 + eff * 60, 300, 760) : (shortGame ? clamp(220 + eff * 12, 240, 560) : clamp(320 + eff * 3.5, 340, 820)),
+      apex: isGreen ? 0.03 : (shortGame ? clamp(0.28 + eff * 0.035, 0.3, 1.2) : clamp(0.9 + eff * 0.055, 1.1, 6.8)),
       perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
-      fromLie: lie
+      fromLie: lie, shortGame: shortGame, bounced: ep.bounced
     };
   }
   function executeMyShot(power) {
     var round = A.round, p = myPlayer(), geom = round.geom;
     round.canShoot = false; round.busy = true;
     p.strokes += 1; p.teedOff = true;
-    var cfg = shotConfigFor(round.lie);
+    var cfg = { maxDist: round.maxDist, exp: round.exp };
     var ev = E.evaluateShot({ power: power, needPower: round.needPower, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
     var shot = computeShotResult(p, round.aim, ev, round.lie, geom);
-    if (ev.perfect) toast('퍼펙트 스트라이크! 금색 존 정확命中 🎯', 1400);
+    if (ev.perfect) toast(round.shortGame ? '퍼펙트! 금색 존 정확 안착 🎯' : '퍼펙트 스트라이크! 금색 존 정확命中 🎯', 1400);
     updateRankChip();
     swingSequence(p, shot, round.lie === 'green', function () { afterShotLanded(p, shot, false); });
   }
@@ -1107,18 +1204,20 @@
     var round = A.round, geom = round.geom; if (!round || round.finished) return;
     var lie = E.classifyLie(geom, p.x, p.z); if (lie === 'OB') lie = 'rough';
     p.lie = lie; round.lie = lie;
-    var cfg = shotConfigFor(lie);
     var dist = E.distToCup(geom, p.x, p.z);
+    var cfg = shotConfigFor(lie, dist);
+    round.maxDist = cfg.maxDist; round.exp = cfg.exp; round.shortGame = !!cfg.shortGame; round.shotMode = cfg.mode;
     var need = clamp(E.powerForDistance(dist, cfg.maxDist, cfg.exp), 0.1, 1);
     var skill = p.skill || 0.72;
     var noise = (Math.random() - 0.5) * 2;
     // 실력이 높을수록 필요 파워에 가깝게
     var power = clamp(need + noise * (1 - skill) * 0.34 + (Math.random() < 0.25 ? noise * 0.08 : 0), 0.1, 1);
-    var aimTarget = clamp(Math.atan2(geom.cup.x - p.x, -(geom.cup.z - p.z)) || 0, -AIM_LIMIT, AIM_LIMIT);
-    round.aim = aimTarget;
+    // AI도 핀 정면 기준 조준(그린 뒤에서도 정확히 핀을 향함)
+    var aimTarget = E.aimBaseToCup(geom, p.x, p.z);
+    round.aimBase = aimTarget; round.aimOff = 0; round.aim = aimTarget;
     A.scene.setAim(aimTarget);
     A.scene.placeGolfer(p.x, p.z, aimTarget);
-    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: need, slopeSign: 1 });
+    A.scene.setShotConfig({ ballPos: { x: p.x, z: p.z }, lie: lie, maxDist: cfg.maxDist, exp: cfg.exp, needPower: need, slopeSign: 1, shortGame: !!cfg.shortGame, mode: cfg.mode });
     var ev = E.evaluateShot({ power: power, needPower: need, maxDist: cfg.maxDist, exp: cfg.exp, rng: Math.random });
     // AI는 금색 존 아니어도 실력에 따라 오차를 줄임
     if (!ev.perfect) ev.errorDeg = ev.errorDeg * (0.45 + (1 - skill) * 0.9) + noise * (1 - skill) * 9;
@@ -1146,6 +1245,7 @@
     p.x = shot.toX; p.z = shot.toZ;
     A.scene.setBallPos(p.id, p.x, p.z);
     updateMinimap();
+    if (shot.bounced && !isAI) toast('완충 러프에 멈춤 · OB를 면했어요 🍀', 1300);
     var dCup = E.distToCup(geom, p.x, p.z);
 
     // 1) 깃대 미제거 + 그린 퍼팅이 홀컵 근처 → 깃대 맞음 2벌타
@@ -1184,12 +1284,84 @@
   }
   function finishShotCommon(p) {
     updateRankChip(); updateMinimap(); updateWindBadge();
+    // v1.1: 홀 타수 상한(파×2, 최대 10타) 안내/자동 마감
+    if (p && !p.holedOut && checkStrokeLimit(p)) return;
     setTimer('nextTurn', function () {
       if (!A.round || A.round.finished) return;
       advanceTurn();
     }, p && p.id === 'me' ? 380 : 320);
   }
-  function holeOut(p, isAI) {
+
+  /* ---------- v1.1: 홀 타수 상한(더블파/10타) 안내 & 자동 마감 ---------- */
+  var limitSheetEl = null;
+  function ensureLimitSheet() {
+    if (limitSheetEl) return limitSheetEl;
+    limitSheetEl = doc.createElement('div');
+    limitSheetEl.className = 'sheet'; limitSheetEl.id = 'sheetLimit';
+    limitSheetEl.innerHTML = '<div class="sheet-card"><div class="sheet-head"><b id="limitSheetTitle">홀 타수 안내</b></div><div class="sheet-body" id="limitBody"></div></div>';
+    $('app').appendChild(limitSheetEl);
+    return limitSheetEl;
+  }
+  function finishHoleByLimit(p, mode) {
+    var round = A.round, geom = round.geom; if (!round || round.finished) return;
+    closeSheet('sheetLimit');
+    var info = E.holeLimitInfo(p.strokes, geom.par);
+    if (mode === 'double') p.strokes = info.limit;   // 더블파 마감 = 기준 타수로 기록
+    else p.strokes = Math.min(p.strokes, Math.max(info.limit, E.MAX_STROKES_PER_HOLE)); // 자동 10타 마감은 최대 10타로 상한
+    p.x = geom.cup.x; p.z = geom.cup.z;
+    A.scene.setBallPos(p.id, p.x, p.z);
+    updateMinimap();
+    toast(mode === 'double' ? '더블파(' + info.limit + '타)로 홀을 마감했어요' : '최대 10타 도달 · 자동으로 홀을 마감했어요', 1800);
+    holeOut(p, false, true);
+  }
+  function showLimitSheet(p, info) {
+    var round = A.round, geom = round.geom;
+    var el = ensureLimitSheet();
+    $('limitSheetTitle').textContent = '⏱ ' + info.limit + '타 도달 · 홀 마감 안내';
+    $('limitBody').innerHTML =
+      '<div class="ob-pen">🚩 이 홀에서 지금 ' + p.strokes + '타째예요 · PAR ' + geom.par + ' · 기준 더블파 ' + info.limit + '타</div>' +
+      '<p>같은 홀에서 타수가 너무 길어지지 않도록 <b>더블파 마감</b>이나 <b>계속 치기</b> 중에서 골라 주세요.</p>' +
+      '<div class="opt-list">' +
+      '<button class="opt-btn" id="limitCloseBtn"><span>✅ 더블파(' + info.limit + '타)로 마감<small>스코어를 ' + info.limit + '타로 기록하고 다음으로 넘어가요</small></span><span class="opt-em">마감 ›</span></button>' +
+      '<button class="opt-btn warn" id="limitContBtn"><span>🏌️ 계속 치기<small>최대 10타에 도달하면 자동으로 마감돼요</small></span><span class="opt-em">계속 ›</span></button>' +
+      '</div>';
+    $('limitCloseBtn').onclick = function () { Sound.click(); finishHoleByLimit(p, 'double'); };
+    $('limitContBtn').onclick = function () {
+      Sound.click(); closeSheet('sheetLimit');
+      round.busy = false;
+      updateRankChip();
+      setTimer('nextTurn', function () { if (A.round && !A.round.finished) advanceTurn(); }, 60);
+    };
+    openSheet('sheetLimit');
+    Sound.click();
+    return el;
+  }
+  // 반환 true = 이번 턴을 여기서 마감/정지(마감 시트 또는 holeOut 예약)
+  function checkStrokeLimit(p) {
+    var round = A.round, geom = round.geom; if (!round || round.finished || p.holedOut) return false;
+    var info = E.holeLimitInfo(p.strokes, geom.par);
+    if (!info.reached) return false;
+    if (p.id !== 'me') {
+      // AI는 한도 도달 시 자동 마감(더블파 상한)
+      p.strokes = Math.min(p.strokes, info.limit);
+      p.x = geom.cup.x; p.z = geom.cup.z;
+      A.scene.setBallPos(p.id, p.x, p.z);
+      holeOut(p, true, true);
+      return true;
+    }
+    if (info.hardCap) {
+      // 10타 도달 → 자동 마감
+      finishHoleByLimit(p, 'max');
+      return true;
+    }
+    if (!p.limitPrompted) {
+      p.limitPrompted = true;
+      showLimitSheet(p, info);
+      return true;
+    }
+    return false;
+  }
+  function holeOut(p, isAI, byLimit) {
     var round = A.round, geom = round.geom;
     p.holedOut = true; p.lie = 'hole';
     var sc = p.strokes;
@@ -1210,7 +1382,7 @@
     } else {
       setTimer('nextTurn', function () {
         if (A.round && !A.round.finished) advanceTurn();
-      }, 1500);
+      }, byLimit ? 900 : 1500);
     }
   }
   function findCrossPoint(geom, fromX, fromZ, toX, toZ) {
@@ -1237,24 +1409,30 @@
     refSay('ob'); termBanner('ob');
     updateMinimap();
     if (isAI) {
-      var rel = E.reliefPosition({ cross: cross, back: { x: bx, z: bz }, option: 'center' });
+      // v1.1: AI 구제도 안전 영역 안쪽으로 클램프
+      var rel = E.safeReliefPosition(geom, { cross: cross, back: { x: bx, z: bz }, option: 'center' });
       p.x = rel.x; p.z = rel.z;
       A.scene.setBallPos(p.id, p.x, p.z); updateMinimap(); updateRankChip();
       finishShotCommon(p);
       return;
     }
-    // 내 차례 → 구제 선택 시트
+    // 내 차례 → 구제 선택 시트 (v1.1: 후보를 반드시 코스 안전 영역 안쪽으로 클램프)
     var body = $('obBody');
     $('obTitle').textContent = 'OB! +2벌타';
-    var opts = ['center', 'left', 'right'].map(function (opt) {
-      var rp = E.reliefPosition({ cross: cross, back: { x: bx, z: bz }, option: opt });
+    var options = ['center', 'left', 'right'].map(function (opt) {
+      var rp = E.safeReliefPosition(geom, { cross: cross, back: { x: bx, z: bz }, option: opt });
       var d = E.distToCup(geom, rp.x, rp.z);
-      return { option: opt, x: rp.x, z: rp.z, d: d, label: opt === 'center' ? '중앙 후방' : opt === 'left' ? '왼쪽 후방' : '오른쪽 후방' };
+      return { option: opt, x: rp.x, z: rp.z, d: d, clamped: rp.clamped, label: opt === 'center' ? '중앙 후방' : opt === 'left' ? '왼쪽 후방' : '오른쪽 후방' };
+    });
+    // 클램프로 같은 지점이 된 후보는 하나로 합침(최소 1개 유지)
+    var opts = [];
+    options.forEach(function (o) {
+      if (!opts.some(function (u) { return Math.hypot(u.x - o.x, u.z - o.z) < 0.35; })) opts.push(o);
     });
     body.innerHTML = '<div class="ob-pen">🚩 OB +2벌타 적용 · 남은 거리와 함께 구제 위치를 고르세요</div>' +
-      '<p>마지막 OB 말뚝·라인을 벗어난 <b>추정 지점</b>에서 <b>2클럽 후방 반원</b>(약 1.72m) 안에 공을 놓습니다.</p>' +
+      '<p>마지막 OB 말뚝·라인을 벗어난 <b>추정 지점</b>에서 <b>2클럽 후방 반원</b>(약 1.72m) 안에 공을 놓습니다. <b>코스 안전 영역 안쪽</b>으로 자동 보정되고, 다음 샷은 <b>홀컵을 정면으로</b> 조준합니다.</p>' +
       '<div class="opt-list">' + opts.map(function (o) {
-        return '<button class="opt-btn" data-ob="' + o.option + '" data-x="' + o.x.toFixed(2) + '" data-z="' + o.z.toFixed(2) + '"><span>2클럽 후방 반원 · ' + o.label + '<small>홀컵까지 ' + o.d.toFixed(1) + 'm</small></span><span class="opt-em">선택 ›</span></button>';
+        return '<button class="opt-btn" data-ob="' + o.option + '" data-x="' + o.x.toFixed(2) + '" data-z="' + o.z.toFixed(2) + '"><span>2클럽 후방 반원 · ' + o.label + '<small>홀컵까지 ' + o.d.toFixed(1) + 'm' + (o.clamped ? ' · 안전 구역 보정' : '') + '</small></span><span class="opt-em">선택 ›</span></button>';
       }).join('') +
       '<button class="opt-btn warn" data-ob="tee"><span>OB 티에서 치기<small>티잉 그라운드 · 홀컵까지 ' + E.distToCup(geom, teePos.x, teePos.z).toFixed(1) + 'm</small></span><span class="opt-em">선택 ›</span></button></div>' +
       '<p class="pause-note">경기규칙 제23조: OB는 2벌타. 2클럽 후방 반원 또는 OB 티에서 다음 샷을 칩니다.</p>';
@@ -1267,6 +1445,9 @@
         closeSheet('sheetOb');
         p.x = nx; p.z = nz;
         A.scene.setBallPos(p.id, p.x, p.z);
+        // 홀컵 방향으로 조준 자동 재정렬
+        round.aimBase = E.aimBaseToCup(geom, nx, nz); round.aimOff = 0; round.aim = round.aimBase;
+        A.scene.setAim(round.aim); A.scene.placeGolfer(nx, nz, round.aim);
         updateMinimap(); updateRankChip();
         if (opt === 'tee') { refSay('obTee'); toast('OB 티에서 다음 샷!'); }
         finishShotCommon(p);
@@ -1637,7 +1818,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.0.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v1.1.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -1737,7 +1918,7 @@
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', function (e) {
       var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot || round.busy) return;
-      drag = { id: e.pointerId, x: e.clientX, aim: round.aim };
+      drag = { id: e.pointerId, x: e.clientX, off: round.aimOff || 0 };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       e.preventDefault();
     });
@@ -1745,10 +1926,13 @@
       if (!drag || e.pointerId !== drag.id) return;
       var round = A.round; if (!round || round.turnId !== 'me' || !round.canShoot) return;
       var w = canvas.clientWidth || 390;
+      // v1.1: 핀 방향(aimBase) 기준 -58°~+58° 상대 조준 → 그린 뒤·옆 어디서든 핀이 정면
       var delta = (e.clientX - drag.x) / (w * 0.5) * AIM_LIMIT * 1.4;
-      round.aim = clamp(drag.aim + delta, -AIM_LIMIT, AIM_LIMIT);
+      round.aimOff = clamp(drag.off + delta, -AIM_LIMIT, AIM_LIMIT);
+      round.aim = round.aimBase + round.aimOff;
       A.scene.setAim(round.aim);
       A.scene.placeGolfer(myPlayer().x, myPlayer().z, round.aim);
+      updateMinimap();
       e.preventDefault();
     });
     function end(e) { if (drag && (!e || e.pointerId === drag.id)) { drag = null; } }
@@ -1843,14 +2027,14 @@
     ctx.clearRect(0, 0, W, H);
     // 배경
     ctx.fillStyle = 'rgba(7,49,32,.55)'; roundRect(ctx, 0, 0, W, H, 20); ctx.fill();
-    // 좌표 변환: x ∈ [-(obHalf+4), +(obHalf+4)+bend], s ∈ [-2, L+6] → top = far
-    var minX = -(geom.obHalf + 3), maxX = geom.obHalf + 3 + Math.abs(bend);
-    if (bend > 0) minX = -geom.obHalf + bend * 0 - 3; // keep symmetric around center
-    minX = Math.min(-geom.obHalf - 3, bend - geom.obHalf - 3);
-    maxX = Math.max(geom.obHalf + 3, bend + geom.obHalf + 3);
+    // 좌표 변환: 그린 뒤 OB 완충(obBehind)까지 표시
+    var obBehind = E.obBehindOf(geom);
+    var sideMax = geom.obHalf + (geom.greenSideExtra || 0);
+    var minX = Math.min(-sideMax - 3, bend - sideMax - 3);
+    var maxX = Math.max(sideMax + 3, bend + sideMax + 3);
     var pad = 12;
     var sx = (W - pad * 2) / (maxX - minX);
-    var sTop = L + 4, sBot = -4;
+    var sTop = L + obBehind + 2, sBot = -4;
     var sy = (H - pad * 2) / (sTop - sBot);
     var sc = Math.min(sx, sy);
     var ox = W / 2 - ((minX + maxX) / 2) * sc;
@@ -1862,16 +2046,35 @@
     for (var s = 0; s <= L; s += L / 16) { var x = E.centerXOf(L, bend, s); if (s === 0) ctx.moveTo(MX(x - geom.fwHalf), MZ(s)); else ctx.lineTo(MX(x - geom.fwHalf), MZ(s)); }
     for (var s2 = L; s2 >= 0; s2 -= L / 16) { var x2 = E.centerXOf(L, bend, s2); ctx.lineTo(MX(x2 + geom.fwHalf), MZ(s2)); }
     ctx.closePath(); ctx.fillStyle = 'rgba(111,183,112,.85)'; ctx.fill();
-    // OB 경계선
+    // 그린 뒤·옆 완충 구역(연한 러프)
+    ctx.beginPath();
+    var steps = 24, sEnd = L + obBehind;
+    for (var sa = 0; sa <= sEnd; sa += sEnd / steps) {
+      var cxa = E.centerXOf(L, bend, Math.min(sa, L)); var xa = cxa - E.obLimitAt(geom, sa);
+      if (sa === 0) ctx.moveTo(MX(xa), MZ(sa)); else ctx.lineTo(MX(xa), MZ(sa));
+    }
+    for (var sb = sEnd; sb >= 0; sb -= sEnd / steps) {
+      var cxb = E.centerXOf(L, bend, Math.min(sb, L)); var xb = cxb + E.obLimitAt(geom, sb);
+      ctx.lineTo(MX(xb), MZ(sb));
+    }
+    ctx.closePath(); ctx.fillStyle = 'rgba(58,124,80,.55)'; ctx.fill();
+    // OB 경계선 (그린 옆 확장 + 그린 뒤 완충선 포함)
     ctx.strokeStyle = 'rgba(248,244,232,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]);
     [-1, 1].forEach(function (side) {
       ctx.beginPath();
-      for (var s3 = 0; s3 <= L; s3 += L / 16) {
-        var x3 = E.centerXOf(L, bend, s3) + side * geom.obHalf;
+      for (var s3 = 0; s3 <= sEnd; s3 += sEnd / steps) {
+        var x3 = E.centerXOf(L, bend, Math.min(s3, L)) + side * E.obLimitAt(geom, s3);
         if (s3 === 0) ctx.moveTo(MX(x3), MZ(s3)); else ctx.lineTo(MX(x3), MZ(s3));
       }
       ctx.stroke();
     });
+    // 그린 뒤 OB 완충 경계선
+    ctx.beginPath();
+    for (var xr = -E.obLimitAt(geom, sEnd); xr <= E.obLimitAt(geom, sEnd); xr += 2) {
+      var xrr = E.centerXOf(L, bend, L) + xr;
+      if (xr === -E.obLimitAt(geom, sEnd)) ctx.moveTo(MX(xrr), MZ(sEnd)); else ctx.lineTo(MX(xrr), MZ(sEnd));
+    }
+    ctx.stroke();
     ctx.setLineDash([]);
     // 벙커
     geom.bunkers.forEach(function (b) {
@@ -1882,6 +2085,9 @@
     ctx.beginPath(); ctx.arc(MX(geom.cup.x), MZ(L), geom.greenR * sc, 0, Math.PI * 2);
     ctx.fillStyle = '#A8E29C'; ctx.fill();
     ctx.strokeStyle = '#F8F4E8'; ctx.lineWidth = 2; ctx.stroke();
+    // 그린 뒤 완충 러프 표식(연두색 고리)
+    ctx.beginPath(); ctx.arc(MX(geom.cup.x), MZ(L), (geom.greenR + 14) * sc, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(168,226,156,.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.stroke(); ctx.setLineDash([]);
     // 깃대
     var fx = MX(geom.cup.x), fy = MZ(L);
     ctx.strokeStyle = '#FFF3C8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 15); ctx.stroke();
@@ -2051,7 +2257,7 @@
     var body = $('reliefBody');
     var evL = E.PENALTY_EVENTS.LOST, evU = E.PENALTY_EVENTS.UNPLAYABLE;
     var opts = ['center', 'left', 'right'].map(function (opt) {
-      var rp = E.reliefPosition({ cross: { x: p.x, z: p.z }, back: { x: bx, z: bz }, option: opt });
+      var rp = E.safeReliefPosition(geom, { cross: { x: p.x, z: p.z }, back: { x: bx, z: bz }, option: opt });
       return { option: opt, x: rp.x, z: rp.z, d: E.distToCup(geom, rp.x, rp.z), label: opt === 'center' ? '중앙 후방' : opt === 'left' ? '왼쪽 후방' : '오른쪽 후방' };
     });
     body.innerHTML =
@@ -2068,11 +2274,13 @@
         closeSheet('sheetRelief');
         var opt = b.dataset.relief;
         var nx, nz;
-        if (opt === 'prev') { nx = p.x + bx * 3; nz = p.z + bz * 3; }
+        if (opt === 'prev') { var sp = E.clampToSafeArea(geom, p.x + bx * 3, p.z + bz * 3, 1.1); nx = sp.x; nz = sp.z; }
         else { nx = Number(b.dataset.x); nz = Number(b.dataset.z); }
         p.strokes += E.PENALTY_STROKES; p.penalties += E.PENALTY_STROKES;
         p.x = nx; p.z = nz;
+        round.aimBase = E.aimBaseToCup(geom, nx, nz); round.aimOff = 0; round.aim = round.aimBase;
         A.scene.setBallPos(p.id, p.x, p.z);
+        A.scene.setAim(round.aim); A.scene.placeGolfer(nx, nz, round.aim);
         Sound.penalty();
         celebrate('구제 +2벌타', opt === 'prev' ? '이전 샷 방향으로 이동' : '2클럽 후방 반원에서 다음 샷');
         refSay(opt === 'prev' ? 'unplayable' : (round.lie === 'rough' ? 'lost' : 'unplayable'));
@@ -2086,6 +2294,7 @@
   }
   function bindPlay() {
     var btn = $('shotBtn');
+    bindPowerGauge();
     btn.addEventListener('pointerdown', shotPointerDown);
     btn.addEventListener('pointerup', shotPointerUp);
     btn.addEventListener('pointercancel', shotPointerUp);
@@ -2160,15 +2369,44 @@
     },
     forceAim: function (rad) {
       var round = A.round; if (!round) return;
-      round.aim = clamp(rad, -AIM_LIMIT, AIM_LIMIT);
+      // 절대 월드 각도로 지정 → 핀 기준 상대 오프셋으로 환산
+      var off = rad - (round.aimBase || 0);
+      while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+      round.aimOff = clamp(off, -AIM_LIMIT, AIM_LIMIT);
+      round.aim = round.aimBase + round.aimOff;
       A.scene.setAim(round.aim); A.scene.placeGolfer(myPlayer().x, myPlayer().z, round.aim);
+      updateMinimap();
     },
+    forceAimOffset: function (rad) {
+      var round = A.round; if (!round) return;
+      round.aimOff = clamp(rad, -AIM_LIMIT, AIM_LIMIT);
+      round.aim = round.aimBase + round.aimOff;
+      A.scene.setAim(round.aim); A.scene.placeGolfer(myPlayer().x, myPlayer().z, round.aim);
+      updateMinimap();
+    },
+    setPreset: function (p) { return setPresetPower(p); },
     placeMyBall: function (x, z) {
       var round = A.round, p = myPlayer(); if (!round || !p) return;
       p.x = x; p.z = z; p.strokes = p.strokes || 1;
       A.scene.setBallPos('me', x, z);
       round.lie = E.classifyLie(round.geom, x, z);
       setupTurn('me');
+    },
+    getShotInfo: function () {
+      var st = A, r = st.round; if (!r || !r.geom) return null;
+      var p = myPlayer(); var g = r.geom;
+      var toCup = Math.atan2(g.cup.x - p.x, -(g.cup.z - p.z));
+      var err = r.aim - toCup;
+      while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
+      var cam = st.scene && st.scene.camera ? st.scene.camera.position : null;
+      return {
+        turnId: r.turnId, lie: r.lie, distToPin: +E.distToCup(g, p.x, p.z).toFixed(2),
+        aimDeg: +(r.aim * 180 / Math.PI).toFixed(2), toCupDeg: +(toCup * 180 / Math.PI).toFixed(2), aimErrDeg: +(err * 180 / Math.PI).toFixed(2),
+        aimBase: r.aimBase, aimOff: r.aimOff, shotMode: r.shotMode, shortGame: !!r.shortGame,
+        maxDist: +Number(r.maxDist).toFixed(2), exp: r.exp, needPower: r.needPower, presetPower: r.presetPower,
+        strokes: p.strokes, holedOut: !!p.holedOut, canShoot: !!r.canShoot,
+        cam: cam ? [+cam.x.toFixed(2), +cam.y.toFixed(2), +cam.z.toFixed(2)] : null
+      };
     },
     holeOutAllDemo: function (scoresMap) {
       // 점수판/스코어카드 스크린샷용: 완료 홀 점수 채움
