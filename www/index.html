@@ -298,9 +298,11 @@ img { -webkit-user-drag: none; }
 .phase-badge.ph-impact { background: linear-gradient(160deg, #FFD0B8, #C9643F); color: #FFF6EC; transform: translateX(-50%) scale(1.12); }
 .phase-badge.ph-finish { background: linear-gradient(160deg, #CDE9DA, #6FBF96); color: #0B3D2E; }
 .phase-badge.ph-wait { background: rgba(7,49,32,.8); color: var(--cream); border-color: rgba(212,175,55,.5); }
-.shot-mode-badge { position: absolute; top: calc(42px + var(--safe-top)); left: 50%; transform: translateX(-50%); padding: 4px 11px; border-radius: 999px;
-  font-size: 10px; font-weight: 900; letter-spacing: .01em; white-space: nowrap; pointer-events: none; color: #FFF3C8;
+.shot-mode-badge { position: absolute; top: calc(43px + var(--safe-top)); left: 50%; transform: translateX(-50%); padding: 3px 9px; border-radius: 12px;
+  font-size: 9px; font-weight: 900; letter-spacing: .01em; white-space: normal; pointer-events: none; color: #FFF3C8; text-align: center; line-height: 1.2;
+  max-width: 126px; display: flex; flex-direction: column; align-items: center; gap: 1px;
   background: rgba(11,61,46,.92); border: 1.5px solid var(--gold); box-shadow: 0 3px 10px rgba(0,0,0,.28); }
+.shot-mode-badge small { font-size: 8.5px; font-weight: 800; opacity: .95; white-space: nowrap; }
 .shot-mode-badge.putter { background: linear-gradient(160deg, #1E6B4C, #0B3D2E); color: #FFE9A8; }
 .shot-mode-badge.approach { background: linear-gradient(160deg, #8A4B2F, #5B2C18); color: #FFE3CC; border-color: #F4D3BE; }
 .flag-tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -120%); pointer-events: none; display: none;
@@ -365,11 +367,15 @@ img { -webkit-user-drag: none; }
 @keyframes flashGo { 0% { opacity: .5; } 100% { opacity: 0; } }
 
 /* ---------- 시트/모달 ---------- */
-.sheet { position: absolute; inset: 0; z-index: 90; display: none; align-items: flex-end; justify-content: center; background: rgba(5,24,17,.56); }
+.sheet { position: absolute; inset: 0; z-index: 90; display: none; align-items: flex-end; justify-content: center; background: rgba(5,24,17,.56); cursor: pointer; }
 .sheet.open { display: flex; }
-.sheet-card { width: 100%; max-width: 480px; background: var(--cream-2); border-radius: 22px 22px 0 0; padding: 12px 16px calc(16px + var(--safe-bot)); max-height: 84%; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.3); }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); margin-bottom: 10px; }
+.sheet-card { width: 100%; max-width: 480px; background: var(--cream-2); border-radius: 22px 22px 0 0; padding: 12px 16px calc(16px + var(--safe-bot)); max-height: 84%; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.3); cursor: default; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); margin-bottom: 10px; }
 .sheet-head b { font-size: 15.5px; font-weight: 900; color: var(--em-deep); }
+/* v1.2: 모든 시트·모달 × 닫기 버튼 44×44px 터치 영역 (폰에서 한 번에 콕 눌리게) */
+.sheet .icon-btn, .sheet-head .icon-btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; flex: 0 0 44px;
+  font-size: 22px; line-height: 1; touch-action: manipulation; z-index: 5; margin: -4px -4px -4px 0; }
+.sheet .icon-btn:active { transform: scale(.94); background: #EFE8D2; }
 .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .sheet-body p { font-size: 12px; line-height: 1.55; margin: 0 0 8px; color: var(--ink); }
 .sheet-body .sheet-title { font-size: 21px; font-weight: 900; color: var(--em-deep); margin-bottom: 3px; }
@@ -453,7 +459,7 @@ img { -webkit-user-drag: none; }
   <section class="screen active" id="scr-lobby">
     <div class="lobby-scroll">
       <div class="lobby-hero" id="lobbyHero">
-        <img id="lobbyHeroImg" alt="부주산 파크골프장 일러스트" draggable="false">
+        <img id="lobbyHeroImg" alt="초급·중급·고급 파크골프 코스 일러스트" draggable="false">
         <div class="hero-shade"></div>
         <div class="hero-top">
           <div class="brand">
@@ -467,7 +473,7 @@ img { -webkit-user-drag: none; }
         </div>
         <div class="hero-caption">
           <span class="hero-pill" id="lobbyWeatherPill">🌸 봄 · ☀️ 낮</span>
-          <span class="hero-pill">목포 부주산 A·B코스</span>
+          <span class="hero-pill" id="lobbyCoursePill">초급 · 중급 · 고급 코스</span>
         </div>
       </div>
 
@@ -526,15 +532,23 @@ img { -webkit-user-drag: none; }
           <div class="set-row">
             <span class="set-label">코스</span>
             <div class="chips" id="setCourseChips">
-              <button class="chip" data-course="A">부주산 A</button>
-              <button class="chip" data-course="B">부주산 B</button>
+              <button class="chip" data-course="A">🟢 초급</button>
+              <button class="chip" data-course="B">🔵 중급</button>
+              <button class="chip" data-course="C">🟡 고급</button>
             </div>
           </div>
           <div class="set-row">
             <span class="set-label">홀 수</span>
             <div class="chips" id="setHolesChips">
               <button class="chip" data-holes="9">9홀</button>
-              <button class="chip" data-holes="18">18홀 (A+B)</button>
+              <button class="chip" data-holes="18" id="chipHoles18">18홀 (초급+중급)</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">소리</span>
+            <div class="chips" id="setSoundChips">
+              <button class="chip" id="chipSfx" data-sfx-toggle="1">🔊 효과음 ON</button>
+              <button class="chip" id="chipBgm" data-bgm-toggle="1">🎵 배경음악 ON</button>
             </div>
           </div>
           <div class="set-row">
@@ -547,7 +561,7 @@ img { -webkit-user-drag: none; }
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.1.0</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.2.0</p>
       </div>
     </div>
   </section>
@@ -785,7 +799,7 @@ img { -webkit-user-drag: none; }
     </div>
 
     <!-- 오버레이: 스코어카드 -->
-    <div class="sheet" id="sheetScorecard">
+    <div class="sheet" id="sheetScorecard" data-backdrop="close">
       <div class="sheet-card wide">
         <div class="sheet-head"><b>📋 스코어카드</b><button class="icon-btn" data-close-sheet="sheetScorecard">✕</button></div>
         <div class="sheet-body" id="scorecardBody"></div>
@@ -798,14 +812,14 @@ img { -webkit-user-drag: none; }
         <div class="sheet-body" id="obBody"></div>
       </div>
     </div>
-    <div class="sheet" id="sheetRelief">
+    <div class="sheet" id="sheetRelief" data-backdrop="close">
       <div class="sheet-card">
         <div class="sheet-head"><b>🛟 구제 선택</b><button class="icon-btn" data-close-sheet="sheetRelief">✕</button></div>
         <div class="sheet-body" id="reliefBody"></div>
       </div>
     </div>
     <!-- 오버레이: 일시정지 -->
-    <div class="sheet" id="sheetPause">
+    <div class="sheet" id="sheetPause" data-backdrop="close">
       <div class="sheet-card">
         <div class="sheet-head"><b>⏸ 잠시 멈춤</b><button class="icon-btn" data-close-sheet="sheetPause">✕</button></div>
         <div class="sheet-body" id="pauseBody"></div>
@@ -819,7 +833,7 @@ img { -webkit-user-drag: none; }
       </div>
     </div>
     <!-- 오버레이: 용어 빠른 도감 -->
-    <div class="sheet" id="sheetQuickGlossary">
+    <div class="sheet" id="sheetQuickGlossary" data-backdrop="close">
       <div class="sheet-card wide">
         <div class="sheet-head"><b>📖 용어 · 규칙 빠른 도감</b><button class="icon-btn" data-close-sheet="sheetQuickGlossary">✕</button></div>
         <div class="sheet-body" id="quickGlossaryBody"></div>
@@ -833,7 +847,7 @@ img { -webkit-user-drag: none; }
       <div class="result-head">
         <div class="kicker" id="resultKicker">ROUND COMPLETE</div>
         <h1 id="resultTitle">라운딩 완료!</h1>
-        <div class="result-sub" id="resultSub">부주산 A코스 · 9홀</div>
+        <div class="result-sub" id="resultSub">초급 코스 · 9홀</div>
       </div>
       <div class="podium" id="resultPodium"></div>
       <div class="trophy-note" id="resultTrophyNote"></div>
@@ -958,29 +972,40 @@ img { -webkit-user-drag: none; }
     club: '클럽 규격 · 성인 길이 86cm 이하 · 무게 600g 이하 · 라이각 65~72° · α 90(+1)° · β 0° 이상 · 보강재 8mm 이하'
   };
 
-  /* ---------- 목포 부주산국제 파크골프장 (27홀 · 실거리/파) ---------- */
-  var VENUE = { key: 'buju', name: '목포 부주산국제 파크골프장', short: '부주산' };
+  /* ---------- 난이도별 3코스 (초급 · 중급 · 고급 · 각 9홀 Par 33) ---------- */
+  /* traits: 페어웨이 넓이 배율(fwScale) · OB 여유(obExtra m) · 벙커 배율(bunkerScale) ·
+     지형 언듈레이션(undulation 0~1) — buildHole(holeDef)에 그대로 전달됩니다. */
   var COURSES = {
     A: {
-      id: 'A', name: '부주산 A코스', total: 608, par: 33,
+      id: 'A', key: 'beginner', name: '초급 코스', short: '초급', label: '초급', level: 1,
+      desc: '넓은 평지 페어웨이 · 벙커 최소 · 완만한 직선 위주 — 입문·어르신 친화',
+      total: 608, par: 33,
       holes: [[49, 3], [80, 4], [50, 3], [43, 3], [49, 3], [61, 4], [78, 4], [73, 4], [125, 5]],
-      bends:   [0, 6, 0, -3, 0, -5, 7, 5, -10],
-      elevs:   [0.4, 0.9, -0.3, 0.2, 0.5, 0.8, 1.1, 0.6, 1.4]
+      bends:   [0, 3, 0, -2, 0, -3, 4, 3, -5],
+      elevs:   [0.4, 0.5, -0.2, 0.1, 0.3, 0.4, 0.6, 0.4, 0.8],
+      traits:  { fwScale: 1.38, obExtra: 5.6, bunkerScale: 0.35, undulation: 0.15 }
     },
     B: {
-      id: 'B', name: '부주산 B코스', total: 593, par: 33,
+      id: 'B', key: 'intermediate', name: '중급 코스', short: '중급', label: '중급', level: 2,
+      desc: '완만한 오르막·내리막 · 도그레그 · 벙커 배치',
+      total: 593, par: 33,
       holes: [[55, 3], [55, 3], [70, 4], [52, 3], [71, 4], [65, 4], [64, 4], [61, 3], [100, 5]],
-      bends:   [0, -4, 7, 0, -6, 4, -4, 3, 8],
-      elevs:   [0.3, 0.5, 0.8, -0.2, 0.6, 0.4, 0.9, 0.5, 1.2]
+      bends:   [0, -7, 9, 0, -8, 6, -6, 4, 10],
+      elevs:   [0.4, 0.7, -0.3, 0.2, 0.7, 0.5, -0.4, 0.5, 1.0],
+      traits:  { fwScale: 1.0, obExtra: 4.5, bunkerScale: 1.0, undulation: 0.55 }
     },
     C: {
-      id: 'C', name: '부주산 C코스', total: 558, par: 33,
+      id: 'C', key: 'advanced', name: '고급 코스', short: '고급', label: '고급', level: 3,
+      desc: '좁은 페어웨이 · 깊은 커브 · 강한 경사·언듈레이션 · 벙커·타이트한 OB',
+      total: 558, par: 33,
       holes: [[64, 4], [41, 3], [102, 5], [56, 3], [62, 4], [44, 3], [61, 4], [52, 3], [76, 4]],
-      bends:   [0, 0, -8, 0, 5, 0, -5, 3, 6],
-      elevs:   [0.6, 0.2, 1.1, 0.4, 0.7, 0.3, 0.8, 0.5, 0.9]
+      bends:   [0, -12, 14, 5, -13, -7, 13, -9, 16],
+      elevs:   [0.8, 1.3, -1.0, 0.6, 1.1, 0.9, -0.9, 0.8, 1.6],
+      traits:  { fwScale: 0.78, obExtra: 3.2, bunkerScale: 1.5, undulation: 1.0 }
     }
   };
-  var CLUBHOUSE = '부주산 클럽하우스';
+  var COURSE_ORDER = ['A', 'B', 'C'];
+  var CLUBHOUSE = '파크게임 클럽하우스';
 
   /* ---------- 사계절 × 시간대 ---------- */
   var SEASONS = [
@@ -1032,8 +1057,8 @@ img { -webkit-user-drag: none; }
     { term: '그린', en: 'Green', cat: '코스·시설', def: '홀컵이 있는 짧게 깎은 퍼팅 구역. 지름 5m 정도, 경사도 3% 내외(주변 10m ±15도 이내)입니다.', rule: '검정규정 제8조①5' },
     { term: '홀컵', en: 'Hole cup', cat: '코스·시설', def: '공을 넣는 구멍. 내경 200mm, 깊이 170mm 이상(울림판 상부 100mm), 외경 210mm(설치물 기준 220mm 내외)입니다.', rule: '검정규정 제8조·제9조' },
     { term: '깃대', en: 'Flagstick', cat: '코스·시설', def: '홀컵에 꽂는 막대. 길이 2000~2500mm, 지름 13mm, 높이 2m 이상이며 적색·백색 교차 도색입니다.', rule: '검정규정 제9조⑥' },
-    { term: '깃발', en: 'Flag', cat: '코스·시설', def: '깃대에 다는 천. 400mm×300mm이며 A코스는 적색 바탕 백색 글자, B코스는 청색 바탕 백색 글자입니다.', rule: '검정규정 제9조⑥' },
-    { term: '홀 표지판', en: 'Hole sign', cat: '코스·시설', def: '400mm×300mm 내외. 코스명·홀명·파 수·거리를 표기하며 A코스는 적색, B코스는 청색 바탕에 흑색 글자입니다.', rule: '검정규정 제9조③' },
+    { term: '깃발', en: 'Flag', cat: '코스·시설', def: '깃대에 다는 천. 400mm×300mm이며 코스 구분에 따라 초급은 적색, 중급은 청색, 고급은 금색 바탕에 글자를 넣습니다.', rule: '검정규정 제9조⑥' },
+    { term: '홀 표지판', en: 'Hole sign', cat: '코스·시설', def: '400mm×300mm 내외. 코스명·홀명·파 수·거리를 표기하며 초급은 적색, 중급은 청색, 고급은 금색 바탕에 흑색 글자입니다.', rule: '검정규정 제9조③' },
     { term: 'OB 말뚝 · OB 선', en: 'OB stake & line', cat: '코스·시설', def: '흰색 말뚝(직경 40mm·길이 400mm)을 2~3m 간격으로 세우고 둘레에 5mm 두께의 OB 선을 두릅니다.', rule: '검정규정 제8조·제9조' },
     { term: 'OB', en: 'Out of Bounds', cat: '규칙·벌타', def: '코스 밖 구역. OB 말뚝과 OB 선 바깥으로 공이 나간 경우입니다.', rule: '경기규칙 제23조' },
     { term: 'OB 티', en: 'OB tee', cat: '코스·시설', def: 'OB 구제 시 2클럽 후방 반원 대신 이용할 수 있는 지정 티입니다.', rule: '경기규칙 제23조' },
@@ -1064,7 +1089,7 @@ img { -webkit-user-drag: none; }
     { term: '파', en: 'Par', cat: '점수·순위', def: '기준타수와 같은 타수. 파3·파4·파5가 있습니다.', rule: '검정규정 제8조' },
     { term: '보기', en: 'Bogey', cat: '점수·순위', def: '기준타수보다 1타 많은 성적.', rule: '점수 명칭' },
     { term: '더블보기', en: 'Double bogey', cat: '점수·순위', def: '기준타수보다 2타 많은 성적.', rule: '점수 명칭' },
-    { term: '기준타수', en: 'Par 33', cat: '점수·순위', def: '1개 코스의 파 합계. 9홀은 파3 4개·파4 4개·파5 1개로 33타, 18홀은 66타(A·B코스)입니다.', rule: '검정규정 제8조①1' },
+    { term: '기준타수', en: 'Par 33', cat: '점수·순위', def: '1개 코스의 파 합계. 9홀은 파3 4개·파4 4개·파5 1개로 33타, 18홀은 66타(9홀 코스 2개)입니다.', rule: '검정규정 제8조①1' },
     { term: '홀 거리', en: 'Hole length', cat: '점수·순위', def: '티잉 그라운드 중앙에서 그린의 홀까지 거리. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 500~790m입니다.', rule: '검정규정 제8조①3' },
     { term: '백카운트', en: 'Back-count', cat: '점수·순위', def: '동타일 때 마지막 홀부터 거꾸로 6·3·1홀 타수를 비교해 순위를 정하는 방식입니다.', rule: '대회규정 제9조②' },
     { term: '서든데스', en: 'Sudden death', cat: '점수·순위', def: '동타일 때 한 홀씩 이어 쳐 승부를 가리는 연장 방식입니다.', rule: '대회규정 제9조②' },
@@ -1084,7 +1109,7 @@ img { -webkit-user-drag: none; }
     { id: 'r-marker', title: '마커 규칙', term: '마커', text: '홀컵을 바라보고 공 뒤에 마크하며 클럽헤드 2개까지 이동할 수 있습니다. 세컨드 샷부터 20m 이내에서 마크를 요구할 수 있고, 마크 없이 공을 집으면 2벌타(요구 불응은 부칙상 매너위반)입니다.', ref: '경기규칙 제21-1~21-4조' },
     { id: 'r-tie', title: '동타 · 백카운트', term: '백카운트', text: '동타일 때는 대회요강에 미리 공지한 방법(서든데스 또는 백카운트)으로 순위를 정합니다. 백카운트는 마지막 홀부터 거꾸로 6·3·1홀 타수를 비교합니다.', ref: '대회규정 제9조②' },
     { id: 'r-swing', title: '헛스윙 · 연습 스윙', term: '헛스윙', text: '헛스윙으로 공이 정지해 있으면 스트로크가 아니고, 공이 움직이면 스트로크입니다. 연습 스윙은 1회 허용하고 공에 맞으면 스트로크, 2회 이상은 매너위반입니다.', ref: '경기규칙 제17조②·제15-2조④·부칙 3' },
-    { id: 'r-course', title: '코스 구성 · 기준타수', term: '기준타수', text: '9홀은 파3 4개·파4 4개·파5 1개로 기준타수 33타(A코스), 18홀은 66타(A·B코스)입니다. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 총 500~790m입니다.', ref: '검정규정 제8조' },
+    { id: 'r-course', title: '코스 구성 · 기준타수', term: '기준타수', text: '9홀은 파3 4개·파4 4개·파5 1개로 기준타수 33타, 18홀은 66타입니다. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 총 500~790m입니다.', ref: '검정규정 제8조' },
     { id: 'r-dogleg', title: '도그레그 · 그린', term: '도그레그', text: '도그레그 홀은 휘어짐 135도 이상을 유지합니다. 그린은 지름 5m 정도, 경사도 3% 내외(그린 주변 10m ±15도 이내), 페어웨이 종방향 구배 15% 이내입니다.', ref: '검정규정 제8조①5' },
     { id: 'r-disq', title: '실격 사유', term: '실격', text: '합의 반칙(전원), 서명 누락·미제출·적게 기록, 연습 스트로크, 용구 위반, 경기 시작 후 도착, 컵인 없이 다음 홀 티샷(해당 홀 실격), 분실구 예비 공 없음.', ref: '경기규칙 제9조·제12조·제13조·제19-1조·제23조' },
     { id: 'r-manner', title: '매너 · 복장', term: '매너위반', text: '연습 스윙 2회 이상, 마크 요구 불응 등은 매너위반입니다. 복장·휴대품 제한(안면가리개·등산화 금지) 규정이 있습니다.', ref: '부칙 1 · 대회규정 제12조④' }
@@ -1109,7 +1134,7 @@ img { -webkit-user-drag: none; }
     { id: 'obstake', name: 'OB 말뚝 · OB 선', icon: '🚩', chips: ['직경 40mm', '길이 400mm', '2~3m 간격', 'OB 선 5mm'],
       facts: ['흰색 말뚝으로 OB 구역 표시', '수리지 표시는 상단 청색 말뚝'], ref: '검정규정 제8조·제9조' },
     { id: 'sign', name: '홀 표지판', icon: '🪧', chips: ['400mm × 300mm 내외'],
-      facts: ['코스명·홀명·파 수·거리 표기', 'A코스 적색 바탕 · B코스 청색 바탕에 흑색 글자'], ref: '검정규정 제9조③' }
+      facts: ['코스명·홀명·파 수·거리 표기', '초급 적색 · 중급 청색 · 고급 금색 바탕에 흑색 글자'], ref: '검정규정 제9조③' }
   ];
 
   /* ---------- 심판 판정 멘트 ---------- */
@@ -1157,7 +1182,7 @@ img { -webkit-user-drag: none; }
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',
@@ -1171,7 +1196,7 @@ img { -webkit-user-drag: none; }
     HAT_TYPES: HAT_TYPES, HAT_COLORS: HAT_COLORS, VEST_COLORS: VEST_COLORS,
     PANTS_COLORS: PANTS_COLORS, BALL_COLORS: BALL_COLORS, CLUBS: CLUBS,
     EQUIP_SPEC: EQUIP_SPEC, EQUIP_TIPS: EQUIP_TIPS,
-    VENUE: VENUE, COURSES: COURSES, CLUBHOUSE: CLUBHOUSE,
+    COURSES: COURSES, COURSE_ORDER: COURSE_ORDER, CLUBHOUSE: CLUBHOUSE,
     SEASONS: SEASONS, TIMES: TIMES,
     AI_GOLFERS: AI_GOLFERS, TERMS: TERMS, RULES: RULES, EQUIPMENT: EQUIPMENT,
     REF_CALLS: REF_CALLS, TERM_BANNERS: TERM_BANNERS, SUPABASE: SUPABASE
@@ -1210,6 +1235,11 @@ img { -webkit-user-drag: none; }
   var GREEN_WIDE_START_M = 16;      // 그린 16m 앞부터 옆 경계가 넓어짐
   var MAX_STROKES_PER_HOLE = 10;    // 홀 최대 타수(자동 마감)
   var OB_BOUNCE_M = 3.5;            // 완충 러프를 살짝 넘는 샷은 산줄기에 튕겨 안쪽에 멈춤
+  // ── v1.2: 실제 파크골프 저탄도·런(구르기) 물리 ──
+  // 로프트 0° 평면 나무 클럽 + 무거운 합성수지 공(80~95g) → 높이 거의 안 뜨고 낮게 깔려 길게 굴러간다.
+  var CARRY_FRAC = { full: 0.22, approach: 0.22, putter: 0.985 };   // 캐리 약 22% : 런 약 78%
+  var APEX_MAX = { full: 1.4, approach: 0.25, putter: 0.06 };        // 비행 최고 높이 상한(m)
+  var APEX_MIN = { full: 0.7, approach: 0.05, putter: 0.02 };
 
   var PENALTY_EVENTS = {
     OB: {
@@ -1326,15 +1356,65 @@ img { -webkit-user-drag: none; }
     };
   }
 
+  function hexNorm(h) { return String(h || '').trim().toLowerCase(); }
+  function mixHex(hex, target, f) {
+    function p(v) { v = parseInt(v, 16); return isFinite(v) ? v : 0; }
+    var a = hexNorm(hex).replace('#', ''), b = hexNorm(target).replace('#', '');
+    while (a.length < 6) a = '0' + a; while (b.length < 6) b = '0' + b;
+    var out = '#';
+    for (var i = 0; i < 6; i += 2) {
+      var va = p(a.slice(i, i + 2)), vb = p(b.slice(i, i + 2));
+      var m = Math.round(va + (vb - va) * f);
+      out += ('0' + clamp(m, 0, 255).toString(16)).slice(-2);
+    }
+    return out.toLowerCase();
+  }
+  // v1.2: 내 골퍼 3D 모델 스펙(순수 함수) — `내 골퍼` 3D 미리보기와 실제 플레이 3D 캐릭터가
+  // 이 하나의 스펙(buildGolfer)을 같이 쓰므로 저장된 세팅이 100% 그대로 반영된다.
+  function golferModelSpec(custom) {
+    var c = sanitizeCustom(custom);
+    var colors = customizeColors(c);
+    var age = c.age, gender = c.gender;
+    var scale = age === 'child' ? 0.74 : age === 'senior' ? 0.94 : age === 'middle' ? 0.99 : 1.0;
+    var headScale = age === 'child' ? 1.24 : 1.0;
+    var shoulderW = (gender === 'f' ? 0.163 : 0.188) * (age === 'middle' && gender === 'm' ? 1.07 : 1) * scale;
+    var hairColor = age === 'senior' ? '#ddddd6' : (age === 'child' ? '#3a2a1f' : '#2e2521');
+    var hairStyle = gender === 'f'
+      ? (age === 'senior' ? 'puffed' : age === 'child' ? 'twin' : age === 'middle' ? 'bob' : 'ponytail')
+      : (age === 'senior' ? 'short_silver' : 'short');
+    var bodyStyle = gender === 'f' ? 'skirt' : 'pants';
+    var skirtLen = gender === 'f' ? (age === 'child' ? 0.2 : age === 'senior' ? 0.34 : 0.28) : 0;
+    return {
+      nick: c.nick, gender: gender, age: age, portraitKey: c.gender + '_' + c.age,
+      scale: scale, headScale: headScale, shoulderW: shoulderW,
+      bodyStyle: bodyStyle, skirtLen: skirtLen,
+      skinColor: '#f7d3ae',
+      hairColor: hexNorm(hairColor), hairStyle: hairStyle,
+      shirtColor: '#f7f2e0', gloveColor: '#ffffff',
+      shoeColor: '#ffffff', soleColor: '#3a3a3a',
+      hat: c.hat, hatColor: hexNorm(colors.hat), hatColorDark: mixHex(colors.hat, '#000000', 0.25),
+      sunglasses: !!c.sunglasses,
+      vestColor: hexNorm(colors.vest), pantsColor: hexNorm(colors.pants),
+      clubId: c.club, clubHead: hexNorm(colors.club.head), clubShaft: hexNorm(colors.club.shaft),
+      clubAccent: hexNorm(colors.club.accent), clubGrip: hexNorm(colors.club.grip),
+      ballId: c.ball, ballColor: hexNorm(colors.ball)
+    };
+  }
+
   function defaultSettings() {
-    return { mute: false, course: 'A', holes: 9, season: 'auto', time: 'auto', practiceHole: 1 };
+    return { mute: false, sfxOn: true, bgmOn: true, course: 'A', holes: 9, season: 'auto', time: 'auto', practiceHole: 1 };
   }
   function sanitizeSettings(raw) {
     var d = defaultSettings();
     if (!raw || typeof raw !== 'object') return d;
     var out = {};
-    out.mute = !!raw.mute;
-    out.course = (raw.course === 'A' || raw.course === 'B') ? raw.course : d.course;
+    // v1.2: 효과음(sfxOn) · 배경음악(bgmOn) 개별 저장. 둘 다 끄면 전체 음소거(mute=true).
+    var legacyMute = !!raw.mute;
+    out.sfxOn = raw.sfxOn === undefined ? !legacyMute : !!raw.sfxOn;
+    out.bgmOn = raw.bgmOn === undefined ? !legacyMute : !!raw.bgmOn;
+    out.mute = !(out.sfxOn || out.bgmOn);
+    var validCourses = D && D.COURSES ? Object.keys(D.COURSES) : ['A', 'B', 'C'];
+    out.course = validCourses.indexOf(raw.course) >= 0 ? raw.course : d.course;
     out.holes = (Number(raw.holes) === 18) ? 18 : 9;
     var sIds = ['auto'].concat((D ? D.SEASONS : []).map(function (x) { return x.id; }));
     var tIds = ['auto'].concat((D ? D.TIMES : []).map(function (x) { return x.id; }));
@@ -1531,6 +1611,57 @@ img { -webkit-user-drag: none; }
     }
     return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we };
   }
+  // v1.2: 파크골프 저탄도·런 물리 프로파일 (apex·캐리/런 비율·비행/굴림 시간)
+  //  - 일반 샷: 최고 높이 0.8~1.6m, 캐리 26% : 런 74%
+  //  - 어프로치: 최고 높이 0.05~0.25m (거의 지면 굴림), 캐리 22% : 런 78%
+  //  - 퍼터(그린): 최고 높이 0.02~0.06m, 캐리 98.5% (사실상 완전 굴림)
+  function shotFlightProfile(lie, shortGame, effDist) {
+    var eff = Math.max(0, Number(effDist) || 0);
+    var isPutter = lie === 'green';
+    var isApproach = !isPutter && !!shortGame;
+    var kind = isPutter ? 'putter' : isApproach ? 'approach' : 'full';
+    var carryFrac, apex, flightMs, rollMs, rollBounce;
+    if (isPutter) {
+      carryFrac = CARRY_FRAC.putter;
+      apex = clamp(APEX_MIN.putter + eff * 0.004, APEX_MIN.putter, APEX_MAX.putter);
+      flightMs = clamp(180 + eff * 24, 200, 460);
+      rollMs = clamp(300 + eff * 95, 340, 920);
+      rollBounce = 0;
+    } else if (isApproach) {
+      carryFrac = CARRY_FRAC.approach;
+      apex = clamp(APEX_MIN.approach + eff * 0.012, APEX_MIN.approach, APEX_MAX.approach);
+      flightMs = clamp(240 + eff * 14, 280, 470);
+      rollMs = clamp(430 + eff * 22, 470, 840);
+      rollBounce = 0.035;
+    } else {
+      carryFrac = CARRY_FRAC.full;
+      apex = clamp(0.58 + eff * 0.008, APEX_MIN.full, 1.35);
+      flightMs = clamp(280 + eff * 4.2, 320, 700);
+      rollMs = clamp(680 + eff * 10.5, 760, 1900);
+      rollBounce = 0.06;
+    }
+    return {
+      kind: kind, apex: apex, apexMax: APEX_MAX[kind], carryFrac: carryFrac,
+      rollFrac: 1 - carryFrac, carryDist: eff * carryFrac, rollDist: eff * (1 - carryFrac),
+      flightMs: flightMs, rollMs: rollMs, rollBounce: rollBounce
+    };
+  }
+  // v1.2: 최종 안착점(shotEndpoint) + 저탄도 궤적 프로파일 + 캐리 지점을 한 번에 계산
+  //  앱(computeShotResult) · 3D 미리보기 · 3D playShot 이 모두 이 함수 하나를 쓴다.
+  function shotTrajectory(geom, opts) {
+    var ep = shotEndpoint(geom, opts);
+    var lie = (opts && opts.lie) || 'fairway';
+    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist);
+    var fromX = Number(opts && opts.fromX) || 0, fromZ = Number(opts && opts.fromZ) || 0;
+    var carryX = fromX + (ep.toX - fromX) * prof.carryFrac;
+    var carryZ = fromZ + (ep.toZ - fromZ) * prof.carryFrac;
+    return {
+      toX: ep.toX, toZ: ep.toZ, fromX: fromX, fromZ: fromZ,
+      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind,
+      carryX: carryX, carryZ: carryZ, profile: prof,
+      apex: prof.apex, carryFrac: prof.carryFrac, flightMs: prof.flightMs, rollMs: prof.rollMs, rollBounce: prof.rollBounce
+    };
+  }
   // v1.1 홀 타수 상한: 파×2(최대 10타) 도달 시 더블파 마감/계속 치기 안내
   function holeStrokeLimit(par) {
     var p = Math.max(3, Number(par) || 3);
@@ -1546,24 +1677,72 @@ img { -webkit-user-drag: none; }
     };
   }
 
+  /* ---------- v1.2 코스 도우미 (초급·중급·고급) ---------- */
+  function courseOf(key) {
+    if (!D || !D.COURSES) return null;
+    return D.COURSES[key] || D.COURSES.A || null;
+  }
+  function courseLabel(key) { var c = courseOf(key); return c ? (c.short || c.label || c.name) : String(key || ''); }
+  function courseName(key) { var c = courseOf(key); return c ? c.name : String(key || ''); }
+  // 18홀 대회 = 선택한 난이도 + 다음 난이도 (초급→초급+중급, 중급→중급+고급, 고급→고급+초급)
+  function coursePairFor(key) {
+    var order = (D && D.COURSE_ORDER) ? D.COURSE_ORDER : ['A', 'B', 'C'];
+    var k = order.indexOf(key) >= 0 ? key : order[0];
+    var i = order.indexOf(k);
+    return [k, order[(i + 1) % order.length]];
+  }
+  function holeDefOf(courseKey, holeNo, traitOverride) {
+    var c = courseOf(courseKey);
+    var i = clamp(Math.floor(Number(holeNo) || 1), 1, c.holes.length) - 1;
+    var h = c.holes[i], tr = c.traits || {};
+    return {
+      no: i + 1, par: h[1], len: h[0], bend: c.bends[i], elev: c.elevs[i],
+      courseKey: c.id, fwScale: traitOverride && traitOverride.fwScale != null ? traitOverride.fwScale : tr.fwScale,
+      obExtra: traitOverride && traitOverride.obExtra != null ? traitOverride.obExtra : tr.obExtra,
+      bunkerScale: traitOverride && traitOverride.bunkerScale != null ? traitOverride.bunkerScale : tr.bunkerScale,
+      undulation: traitOverride && traitOverride.undulation != null ? traitOverride.undulation : tr.undulation
+    };
+  }
+
   /* ---------- 홀 형상 & 라이 ---------- */
-  // holeDef: {no, par, len, bend, elev}
+  // holeDef: {no, par, len, bend, elev, fwScale?, obExtra?, bunkerScale?, undulation?}
   function buildHole(holeDef) {
     var L = Number(holeDef.len) || 50;
     var bend = Number(holeDef.bend) || 0;
     var par = Number(holeDef.par) || 3;
-    var fwHalf = par === 3 ? 5.5 : par === 4 ? 6.5 : 7.5;
-    var obHalf = fwHalf + 4.5;
+    var fwScale = holeDef.fwScale > 0 ? Number(holeDef.fwScale) : 1;
+    var obExtra = holeDef.obExtra > 0 ? Number(holeDef.obExtra) : 4.5;
+    var bunkerScale = holeDef.bunkerScale >= 0 ? Number(holeDef.bunkerScale) : 1;
+    var undulation = holeDef.undulation >= 0 ? Number(holeDef.undulation) : 0.4;
+    var baseFw = par === 3 ? 5.5 : par === 4 ? 6.5 : 7.5;
+    var fwHalf = Math.round(baseFw * fwScale * 100) / 100;
+    var obHalf = Math.round((fwHalf + obExtra) * 100) / 100;
     var no = Number(holeDef.no) || 1;
     var rng = makeRng(no * 7919 + par * 131 + Math.round(L));
     var cup = { x: bend, z: -L };
     var bunkers = [];
-    if (par === 3) {
-      bunkers.push({ x: bend + (no % 2 ? 3.2 : -3.2), z: -(L * 0.86), r: 2.2 });
-      if (no % 3 === 0) bunkers.push({ x: bend - 3.0, z: -(L * 0.72), r: 1.9 });
+    var rMul = 0.78 + 0.22 * clamp(bunkerScale, 0.3, 1.6);
+    if (bunkerScale < 0.5) {
+      // 초급: 벙커 최소 — 파3는 3의 배수 홀에만 작은 그린 옆 벙커 1개, 파4/5는 그린 옆 1개
+      if (par === 3) {
+        if (no % 3 === 0) bunkers.push({ x: bend + (no % 2 ? 3.4 : -3.4), z: -(L * 0.88), r: 1.7 * rMul });
+      } else {
+        bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.2, z: -(L * 0.9), r: 1.8 * rMul });
+      }
+    } else if (bunkerScale < 1.2) {
+      // 중급: 기존 수준의 그린 앞뒤 벙커
+      if (par === 3) {
+        bunkers.push({ x: bend + (no % 2 ? 3.2 : -3.2), z: -(L * 0.86), r: 2.2 });
+        if (no % 3 === 0) bunkers.push({ x: bend - 3.0, z: -(L * 0.72), r: 1.9 });
+      } else {
+        bunkers.push({ x: centerXOf(L, bend, L * 0.62) + (no % 2 ? 1 : -1) * (fwHalf - 1.6), z: -(L * 0.62), r: 2.5 });
+        bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.0, z: -(L * 0.9), r: 2.0 });
+      }
     } else {
-      bunkers.push({ x: centerXOf(L, bend, L * 0.62) + (no % 2 ? 1 : -1) * (fwHalf - 1.6), z: -(L * 0.62), r: 2.5 });
-      bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.0, z: -(L * 0.9), r: 2.0 });
+      // 고급: 페어웨이 중간 벙커 + 그린 양쪽 벙커
+      bunkers.push({ x: centerXOf(L, bend, L * 0.58) + (no % 2 ? 1 : -1) * (fwHalf - 1.2), z: -(L * 0.58), r: 2.5 * rMul });
+      bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.3, z: -(L * 0.88), r: 2.2 * rMul });
+      if (par >= 4) bunkers.push({ x: centerXOf(L, bend, L * 0.38) + (no % 2 ? -1 : 1) * (fwHalf - 1.4), z: -(L * 0.38), r: 2.1 * rMul });
     }
     var windDir = Math.round(rng() * 360);
     var windSpeed = Math.round((0.4 + rng() * 2.8) * 10) / 10;
@@ -1574,6 +1753,7 @@ img { -webkit-user-drag: none; }
       fwHalf: fwHalf, obHalf: obHalf, greenR: GREEN_RADIUS_M, cup: cup,
       obBehind: GREEN_RADIUS_M + GREEN_BEHIND_BUFFER_M,
       greenSideExtra: GREEN_SIDE_EXTRA_M, greenWideStart: L - GREEN_WIDE_START_M,
+      undulation: undulation, fwScale: fwScale, bunkerScale: bunkerScale,
       bunkers: bunkers, wind: { dirDeg: windDir, speed: windSpeed }
     };
   }
@@ -1628,7 +1808,9 @@ img { -webkit-user-drag: none; }
   function slopeDelta(geom, x, z) {
     // 티(0)에서 컵(-len)까지 고도차를 진행률에 비례해 남은 고도차로 계산 (양수 = 컵이 높음 = 오르막)
     var prog = geom.len > 0 ? clamp01((-z) / geom.len) : 1;
-    return geom.elev * (1 - prog);
+    var u = geom.undulation == null ? 0.4 : Number(geom.undulation);
+    var undulMul = 0.8 + 0.4 * clamp(u, 0, 1.2);   // 초급 완만 · 고급 강한 경사
+    return geom.elev * (1 - prog) * undulMul;
   }
   function slopeLabel(geom, x, z) {
     var dy = slopeDelta(geom, x, z);
@@ -1916,17 +2098,20 @@ img { -webkit-user-drag: none; }
     SHORT_GAME_DIST_M: SHORT_GAME_DIST_M, SHORT_GAME_MIN_MAX_M: SHORT_GAME_MIN_MAX_M, SHORT_GAME_SCALE: SHORT_GAME_SCALE,
     GREEN_BEHIND_BUFFER_M: GREEN_BEHIND_BUFFER_M, GREEN_SIDE_EXTRA_M: GREEN_SIDE_EXTRA_M,
     MAX_STROKES_PER_HOLE: MAX_STROKES_PER_HOLE, OB_BOUNCE_M: OB_BOUNCE_M,
+    CARRY_FRAC: CARRY_FRAC, APEX_MAX: APEX_MAX, APEX_MIN: APEX_MIN,
     PENALTY_EVENTS: PENALTY_EVENTS,
     LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
     defaultCustom: defaultCustom, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
-    portraitKeyOf: portraitKeyOf, customizeColors: customizeColors,
+    portraitKeyOf: portraitKeyOf, customizeColors: customizeColors, golferModelSpec: golferModelSpec, mixHex: mixHex,
+    courseOf: courseOf, courseLabel: courseLabel, courseName: courseName, coursePairFor: coursePairFor, holeDefOf: holeDefOf,
     defaultSettings: defaultSettings, sanitizeSettings: sanitizeSettings, loadSettings: loadSettings, saveSettings: saveSettings,
     defaultStats: defaultStats, loadStats: loadStats, saveStats: saveStats, recordRound: recordRound,
     applyPenalty: applyPenalty, reliefPosition: reliefPosition,
     clampToSafeArea: clampToSafeArea, safeReliefPosition: safeReliefPosition, aimBaseToCup: aimBaseToCup,
     obLimitAt: obLimitAt, obBehindOf: obBehindOf,
     shotModeOf: shotModeOf, shotConfigFor: shotConfigFor, shotEndpoint: shotEndpoint, findInBoundsPoint: findInBoundsPoint,
+    shotFlightProfile: shotFlightProfile, shotTrajectory: shotTrajectory,
     holeStrokeLimit: holeStrokeLimit, holeLimitInfo: holeLimitInfo,
     buildHole: buildHole, centerX: centerX, centerXOf: centerXOf, classifyLie: classifyLie,
     distToCup: distToCup, slopeDelta: slopeDelta, slopeLabel: slopeLabel, windLabel: windLabel, windEffect: windEffect,
@@ -1940,6 +2125,336 @@ img { -webkit-user-drag: none; }
 
   global.PG_ENGINE = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* ============================================================
+   파크게임 v1.2 · 오디오 (audio.js)
+   - Web Audio API 초경량·오프라인 효과음 + 은은한 계절·시간대 앰비언트 BGM
+   - 외부 MP3 없음. 첫 사용자 터치 후 시작(ctx resume).
+   - 효과음(sfxOn) · 배경음악(bgmOn)은 설정에서 개별 ON/OFF.
+   - 나무 클럽 타격음: 따뜻하고 묵직한 퍼시몬/단풍나무 헤드 "똑!/탁!" (저중역 220~480Hz)
+     날카로운 고역(2~6kHz) 화투 찰싹 소리 없음.
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function clamp01(v) { return clamp(Number(v) || 0, 0, 1); }
+
+  /* ---------- 효과음 레시피 (순수 함수 — 테스트·검증용) ---------- */
+  // kind: 'hit' | 'putt' | 'roll' | 'cupIn' | 'click' | 'penalty' | 'cheer' | 'match' | 'holeOut'
+  function sfxRecipe(kind, power) {
+    var p = clamp(power == null ? 0.6 : Number(power) || 0, 0, 1);
+    if (kind === 'hit') {
+      // 묵직한 나무 헤드 타격: 저중역 몸통 공명(220~480Hz) + 부드러운 400~900Hz 어택
+      return {
+        kind: 'wood-club-hit', gain: 0.24 + 0.12 * p,
+        tones: [
+          { freq: 300 + 150 * p, toFreq: 185, dur: 0.105, type: 'triangle', gain: 0.24, delay: 0 },
+          { freq: 220 + 60 * p, toFreq: 122, dur: 0.185, type: 'sine', gain: 0.20, delay: 0.004 },
+          { freq: 110, toFreq: 84, dur: 0.14, type: 'sine', gain: 0.15, delay: 0 }
+        ],
+        noise: { dur: 0.052, gain: 0.085 + 0.055 * p, filter: 'bandpass', freq: 520 + 180 * p, q: 1.15 }
+      };
+    }
+    if (kind === 'putt' || kind === 'approach') {
+      // 숏게임·퍼터: 더 작고 부드러운 "톡"
+      return {
+        kind: 'soft-tok', gain: 0.13 + 0.06 * p,
+        tones: [
+          { freq: 380 + 80 * p, toFreq: 250, dur: 0.07, type: 'sine', gain: 0.12, delay: 0 },
+          { freq: 220, toFreq: 168, dur: 0.1, type: 'sine', gain: 0.08, delay: 0.004 }
+        ],
+        noise: { dur: 0.03, gain: 0.045 + 0.02 * p, filter: 'bandpass', freq: 640, q: 1.0 }
+      };
+    }
+    if (kind === 'roll') {
+      // 지면 굴림: 은은한 잔디 마찰음 (저역 lowpass)
+      return {
+        kind: 'grass-roll', gain: 0.05,
+        tones: [],
+        noise: { dur: 0.5, gain: 0.036, filter: 'lowpass', freq: 560, q: 0.7, fade: true }
+      };
+    }
+    if (kind === 'cupIn') {
+      // 컵인: 맑은 속빈 플라스틱/금속 컵 "찰칵"
+      return {
+        kind: 'cup-clack', gain: 0.2,
+        tones: [
+          { freq: 690, toFreq: 520, dur: 0.055, type: 'triangle', gain: 0.085, delay: 0 },
+          { freq: 1040, toFreq: 940, dur: 0.07, type: 'sine', gain: 0.06, delay: 0.012 },
+          { freq: 230, toFreq: 190, dur: 0.09, type: 'sine', gain: 0.05, delay: 0 }
+        ],
+        noise: { dur: 0.045, gain: 0.055, filter: 'bandpass', freq: 1250, q: 1.6 }
+      };
+    }
+    if (kind === 'click') {
+      return { kind: 'ui-click', gain: 0.06, tones: [{ freq: 620, toFreq: 480, dur: 0.05, type: 'sine', gain: 0.06, delay: 0 }], noise: null };
+    }
+    if (kind === 'penalty') {
+      return { kind: 'penalty', gain: 0.09, tones: [
+        { freq: 196, toFreq: 150, dur: 0.2, type: 'triangle', gain: 0.09, delay: 0 },
+        { freq: 147, toFreq: 110, dur: 0.24, type: 'triangle', gain: 0.08, delay: 0.12 }
+      ], noise: null };
+    }
+    if (kind === 'cheer') {
+      return { kind: 'cheer', gain: 0.07, tones: [], noise: { dur: 0.32, gain: 0.065, filter: 'lowpass', freq: 1400, q: 0.6, fade: true } };
+    }
+    if (kind === 'match') {
+      return { kind: 'match', gain: 0.09, tones: [
+        { freq: 523, toFreq: 523, dur: 0.16, type: 'triangle', gain: 0.08, delay: 0 },
+        { freq: 659, toFreq: 659, dur: 0.16, type: 'triangle', gain: 0.08, delay: 0.09 },
+        { freq: 784, toFreq: 784, dur: 0.18, type: 'triangle', gain: 0.08, delay: 0.18 }
+      ], noise: null };
+    }
+    if (kind === 'holeOut') {
+      // 점수별 짧은 차임 (부담 없이 은은하게)
+      return { kind: 'holeout', gain: 0.1, tones: [
+        { freq: 523, toFreq: 523, dur: 0.2, type: 'sine', gain: 0.09, delay: 0 },
+        { freq: 659, toFreq: 659, dur: 0.2, type: 'sine', gain: 0.09, delay: 0.1 },
+        { freq: 784, toFreq: 784, dur: 0.24, type: 'sine', gain: 0.09, delay: 0.2 }
+      ], noise: null };
+    }
+    return { kind: kind || 'click', gain: 0.08, tones: [], noise: null };
+  }
+
+  /* ---------- 계절 × 시간대 BGM 프로파일 (순수 함수 — 16조합) ---------- */
+  // 반환: { root(Hz), scale(반음 배열), tempo(ms), filterHz(lowpass), wave, reverbish(0~1), layers:[...] }
+  function bgmProfile(season, time) {
+    var S = {
+      spring: { root: 392.00, scale: [0, 2, 4, 7, 9], wave: 'sine', tempo: 2600, filterHz: 2400, arp: [0, 2, 4, 2], bass: 98.0, layers: ['breeze', 'chime'] },   // 맑은 펜타토닉 플루트+차임
+      summer: { root: 329.63, scale: [0, 2, 4, 5, 7, 9, 11], wave: 'triangle', tempo: 2300, filterHz: 2800, arp: [0, 4, 7, 4], bass: 82.41, layers: ['pad', 'breeze'] }, // 밝은 메이저 패드
+      autumn: { root: 261.63, scale: [0, 2, 4, 5, 7, 9], wave: 'triangle', tempo: 3000, filterHz: 1700, arp: [0, 3, 5, 4], bass: 130.81, layers: ['warm', 'leaves'] },   // 따뜻한 어쿠스틱·노을 화음
+      winter: { root: 440.00, scale: [0, 2, 4, 7, 11], wave: 'sine', tempo: 3200, filterHz: 2100, arp: [0, 4, 7, 11], bass: 110.0, layers: ['bell', 'snow'] }         // 포근한 오르골/벨
+    }[season] || { root: 392.00, scale: [0, 2, 4, 7, 9], wave: 'sine', tempo: 2600, filterHz: 2200, arp: [0, 2, 4, 2], bass: 98.0, layers: ['breeze'] };
+    var T = {
+      morning: { tempoMul: 1.05, filterMul: 1.0, gain: 0.07, layers: ['dew'] },
+      day:     { tempoMul: 1.0, filterMul: 1.0, gain: 0.065, layers: ['air'] },
+      sunset:  { tempoMul: 1.22, filterMul: 0.78, gain: 0.075, layers: ['warm'] },
+      night:   { tempoMul: 1.32, filterMul: 0.42, gain: 0.068, layers: ['night', 'cricket'] }
+    }[time] || { tempoMul: 1.0, filterMul: 1.0, gain: 0.065, layers: ['air'] };
+    return {
+      season: season || 'spring', time: time || 'day',
+      root: S.root, scale: S.scale.slice(), wave: S.wave,
+      tempo: Math.round(S.tempo * T.tempoMul), filterHz: Math.round(S.filterHz * T.filterMul),
+      arp: S.arp.slice(), bass: S.bass,
+      gain: T.gain, layers: S.layers.concat(T.layers), night: time === 'night'
+    };
+  }
+  function bgmNotes(profile, step) {
+    // 한 스텝의 음 2개(베이스 + 아르페지오) — 부드러운 반복
+    var sc = profile.scale;
+    var semi = sc[(profile.arp[step % profile.arp.length] + (step % 8 >= 4 ? 0 : 0)) % sc.length];
+    var mel = profile.root * Math.pow(2, semi / 12);
+    var bass = profile.bass * Math.pow(2, (step % 4 === 2 ? 7 : 0) / 12);
+    return { mel: mel, bass: bass };
+  }
+
+  /* ---------- Web Audio 런타임 ---------- */
+  var A = {
+    ctx: null, master: null, sfxBus: null, bgmBus: null, bgmFilter: null,
+    sfxOn: true, bgmOn: true,
+    bgm: { timer: 0, profile: null, step: 0, fadeTimer: 0, running: false, season: 'spring', time: 'day' }
+  };
+
+  function ensure() {
+    if (A.ctx) {
+      if (A.ctx.state === 'suspended' && A.ctx.resume) { try { A.ctx.resume(); } catch (e) {} }
+      return A.ctx;
+    }
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      A.ctx = new AC();
+      A.master = A.ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.ctx.destination);
+      A.sfxBus = A.ctx.createGain(); A.sfxBus.gain.value = 1; A.sfxBus.connect(A.master);
+      A.bgmFilter = A.ctx.createBiquadFilter(); A.bgmFilter.type = 'lowpass'; A.bgmFilter.frequency.value = 2200; A.bgmFilter.Q.value = 0.5;
+      A.bgmBus = A.ctx.createGain(); A.bgmBus.gain.value = 0;
+      A.bgmFilter.connect(A.bgmBus); A.bgmBus.connect(A.master);
+    } catch (e) { A.ctx = null; return null; }
+    if (A.ctx.state === 'suspended' && A.ctx.resume) { try { A.ctx.resume(); } catch (e) {} }
+    return A.ctx;
+  }
+
+  function tone(ctx, bus, spec) {
+    try {
+      var t0 = ctx.currentTime + (spec.delay || 0);
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = spec.type || 'sine';
+      o.frequency.setValueAtTime(Math.max(30, spec.freq), t0);
+      if (spec.toFreq && spec.toFreq !== spec.freq) {
+        if (o.frequency.exponentialRampToValueAtTime) o.frequency.exponentialRampToValueAtTime(Math.max(30, spec.toFreq), t0 + spec.dur);
+      }
+      var peak = Math.max(0.0002, spec.gain || 0.1);
+      var atk = Math.min(0.02, spec.dur * 0.25);   // 아주 부드러운 어택
+      g.gain.setValueAtTime(0.0001, t0);
+      if (g.gain.exponentialRampToValueAtTime) {
+        g.gain.exponentialRampToValueAtTime(peak, t0 + atk);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + spec.dur);
+      } else { g.gain.value = peak; }
+      o.connect(g); g.connect(bus || A.sfxBus);
+      o.start(t0); o.stop(t0 + spec.dur + 0.03);
+    } catch (e) {}
+  }
+
+  function noise(ctx, bus, spec) {
+    try {
+      var t0 = ctx.currentTime + (spec.delay || 0);
+      var dur = Math.max(0.01, spec.dur || 0.06);
+      var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        var env = Math.pow(1 - i / len, spec.fade ? 1.2 : 2.2);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var f = ctx.createBiquadFilter();
+      f.type = spec.filter || 'lowpass';
+      f.frequency.value = spec.freq || 700;
+      f.Q.value = spec.q == null ? 1 : spec.q;
+      var g = ctx.createGain(); g.gain.value = spec.gain || 0.08;
+      src.connect(f); f.connect(g); g.connect(bus || A.sfxBus);
+      src.start(t0);
+    } catch (e) {}
+  }
+
+  function playRecipe(recipe, bus) {
+    var ctx = ensure(); if (!ctx || !recipe) return;
+    (recipe.tones || []).forEach(function (t) { tone(ctx, bus, t); });
+    if (recipe.noise) noise(ctx, bus, recipe.noise);
+  }
+
+  function sfxAllowed() { return A.sfxOn; }
+
+  /* ---------- BGM 스케줄러 ---------- */
+  function stopBgmTimer() {
+    if (A.bgm.timer) { try { global.clearTimeout(A.bgm.timer); } catch (e) {} A.bgm.timer = 0; }
+    if (A.bgm.fadeTimer) { try { global.clearTimeout(A.bgm.fadeTimer); } catch (e) {} A.bgm.fadeTimer = 0; }
+  }
+  function bgmStep() {
+    if (!A.bgm.running || !A.bgm.profile) return;
+    var ctx = A.ctx;
+    if (ctx && A.bgmOn) {
+      var pr = A.bgm.profile;
+      var n = bgmNotes(pr, A.bgm.step);
+      var g = pr.gain / 0.065;
+      // 멜로디(아르페지오) 아주 은은하게
+      tone(ctx, A.bgmFilter, { freq: n.mel, toFreq: n.mel, dur: Math.min(2.4, pr.tempo / 1000 * 0.9), type: pr.wave, gain: 0.055 * g, delay: 0 });
+      // 2스텝마다 부드러운 베이스
+      if (A.bgm.step % 2 === 0) tone(ctx, A.bgmFilter, { freq: n.bass, toFreq: n.bass, dur: 2.2, type: 'sine', gain: 0.05 * g, delay: 0.05 });
+      // 한 스텝 걸러 아주 작은 반짝임(차임)
+      if (pr.season === 'winter' || pr.season === 'spring') {
+        if (A.bgm.step % 4 === 1) tone(ctx, A.bgmFilter, { freq: n.mel * 2, toFreq: n.mel * 2, dur: 1.1, type: 'sine', gain: 0.022 * g, delay: 0.3 });
+      }
+      // 밤풀벌레/바람 레이어 (아주 작게)
+      if (pr.layers.indexOf('cricket') >= 0 && A.bgm.step % 4 === 2) {
+        tone(ctx, A.bgmFilter, { freq: 1760, toFreq: 1600, dur: 0.18, type: 'sine', gain: 0.008, delay: 0.4 });
+      }
+    }
+    A.bgm.step++;
+    if (A.bgm.running) {
+      var ms = (A.bgm.profile && A.bgm.profile.tempo) || 2600;
+      A.bgm.timer = global.setTimeout(bgmStep, ms);
+    }
+  }
+  function fadeBgmTo(target, ms, done) {
+    var ctx = A.ctx; if (!ctx || !A.bgmBus || !A.bgmBus.gain) { if (done) done(); return; }
+    try {
+      var t = ctx.currentTime;
+      var g = A.bgmBus.gain;
+      if (g.cancelScheduledValues) g.cancelScheduledValues(t);
+      if (g.setValueAtTime) g.setValueAtTime(g.value == null ? 0 : g.value, t);
+      if (g.linearRampToValueAtTime) g.linearRampToValueAtTime(target, t + ms / 1000);
+      else g.value = target;
+    } catch (e) {}
+    if (done) A.bgm.fadeTimer = global.setTimeout(done, ms + 20);
+  }
+
+  // 계절/시간대 설정 + ON/OFF. ON이면 크로스페이드로 부드럽게 전환.
+  function setBgm(season, time, on) {
+    var pr = bgmProfile(season || 'spring', time || 'day');
+    var same = A.bgm.profile && A.bgm.profile.season === pr.season && A.bgm.profile.time === pr.time;
+    A.bgm.season = pr.season; A.bgm.time = pr.time;
+    A.bgmOn = !!on;
+    if (!A.bgmOn) {
+      stopBgmTimer();
+      A.bgm.running = false;
+      if (A.ctx) fadeBgmTo(0, 300);
+      return pr;
+    }
+    var ctx = ensure();
+    if (!ctx || !A.bgmFilter) return pr;
+    try { A.bgmFilter.frequency.value = pr.filterHz; } catch (e) {}
+    if (same && A.bgm.running) return pr;   // 같은 프로파일이면 계속 재생
+    // 크로스페이드: 기존 소리를 잠시 줄이고 새 프로파일로 전환
+    stopBgmTimer();
+    A.bgm.profile = pr; A.bgm.step = 0; A.bgm.running = true;
+    fadeBgmTo(0, 220, function () {
+      if (!A.bgm.running || !A.bgmOn) return;
+      try { A.bgmFilter.frequency.value = A.bgm.profile.filterHz; } catch (e) {}
+      fadeBgmTo(A.bgm.profile.gain / 0.065 * 0.85, 500);
+      bgmStep();
+    });
+    return pr;
+  }
+  function stopBgm() {
+    stopBgmTimer(); A.bgm.running = false;
+    if (A.ctx) fadeBgmTo(0, 250);
+  }
+  function setEnabled(sfxOn, bgmOn) {
+    A.sfxOn = !!sfxOn; A.bgmOn = !!bgmOn;
+    if (!A.bgmOn) { stopBgmTimer(); A.bgm.running = false; if (A.ctx) fadeBgmTo(0, 250); }
+    else if (!A.bgm.running && A.ctx) setBgm(A.bgm.season, A.bgm.time, true);
+  }
+  function unlock(season, time) {
+    ensure();
+    if (season) { A.bgm.season = season; }
+    if (time) { A.bgm.time = time; }
+    if (A.bgmOn && !A.bgm.running) setBgm(A.bgm.season, A.bgm.time, true);
+  }
+
+  var PG_AUDIO = {
+    ensure: ensure,
+    sfxRecipe: sfxRecipe,
+    bgmProfile: bgmProfile,
+    bgmNotes: bgmNotes,
+    playRecipe: function (kind, power) { if (!sfxAllowed()) return; playRecipe(sfxRecipe(kind, power)); },
+    click: function () { this.playRecipe('click'); },
+    hit: function (power) { this.playRecipe('hit', power); this.roll(power); },
+    putt: function () { this.playRecipe('putt', 0.35); this.roll(0.25, 0.25); },
+    roll: function (power, scale) {
+      if (!sfxAllowed()) return;
+      var ctx = ensure(); if (!ctx) return;
+      var r = sfxRecipe('roll');
+      if (scale != null) r.noise.gain *= Math.max(0.2, scale);
+      noise(ctx, A.sfxBus, r.noise);
+    },
+    cupIn: function () { this.playRecipe('cupIn'); },
+    penalty: function () { this.playRecipe('penalty'); },
+    cheer: function () { this.playRecipe('cheer'); },
+    match: function () { this.playRecipe('match'); },
+    holeOut: function (key) {
+      var seq = (key === 'holeinone' || key === 'eagle') ? [523, 659, 784, 1047, 1319]
+        : key === 'birdie' ? [523, 659, 784, 1047] : key === 'par' ? [523, 659, 784] : [392, 330];
+      if (!sfxAllowed()) return;
+      var ctx = ensure(); if (!ctx) return;
+      var self = this;
+      seq.forEach(function (f, i) { tone(ctx, A.sfxBus, { freq: f, toFreq: f, dur: 0.2, type: 'sine', gain: 0.085, delay: i * 0.09 }); });
+      if (key === 'holeinone' || key === 'eagle') noise(ctx, A.sfxBus, { dur: 0.45, gain: 0.06, filter: 'lowpass', freq: 1800, q: 0.6, fade: true, delay: 0.45 });
+    },
+    setBgm: setBgm,
+    stopBgm: stopBgm,
+    setEnabled: setEnabled,
+    unlock: unlock,
+    state: function () {
+      return { hasCtx: !!A.ctx, sfxOn: A.sfxOn, bgmOn: A.bgmOn, bgmRunning: A.bgm.running,
+        season: A.bgm.season, time: A.bgm.time, profile: A.bgm.profile };
+    }
+  };
+
+  global.PG_AUDIO = PG_AUDIO;
+  if (typeof module !== 'undefined' && module.exports) module.exports = PG_AUDIO;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* ============================================================
@@ -2190,33 +2705,36 @@ img { -webkit-user-drag: none; }
     return new THREE.Mesh(g, mat);
   }
 
-  /* ---------- 관절 골퍼 ---------- */
+  /* ---------- 관절 골퍼 (v1.2: E.golferModelSpec 하나로 미리보기·플레이 100% 통일) ---------- */
   function buildGolfer(custom) {
     var c = E.sanitizeCustom(custom);
+    var spec = E.golferModelSpec ? E.golferModelSpec(c) : null;
     var colors = E.customizeColors(c);
-    var age = c.age, gender = c.gender;
-    var scale = age === 'child' ? 0.74 : age === 'senior' ? 0.94 : age === 'middle' ? 0.99 : 1.0;
-    var headScale = age === 'child' ? 1.24 : 1.0;
-    var shoulderW = (gender === 'f' ? 0.163 : 0.188) * (age === 'middle' && gender === 'm' ? 1.07 : 1) * scale;
-    var skinC = 0xF7D3AE;
-    var hairC = age === 'senior' ? 0xDDDAD2 : 0x2E2521;
+    if (!spec) {
+      spec = { gender: c.gender, age: c.age, scale: 1, headScale: 1, shoulderW: 0.17, hairColor: '#2e2521', hairStyle: 'short',
+        hat: c.hat, hatColor: colors.hat, hatColorDark: colors.hat, sunglasses: !!c.sunglasses, vestColor: colors.vest,
+        pantsColor: colors.pants, shirtColor: '#f7f2e0', skinColor: '#f7d3ae', clubHead: colors.club.head, clubShaft: colors.club.shaft,
+        clubAccent: colors.club.accent, clubGrip: colors.club.grip, bodyStyle: c.gender === 'f' ? 'skirt' : 'pants', skirtLen: 0.28 };
+    }
+    var age = spec.age, gender = spec.gender;
+    var scale = spec.scale, headScale = spec.headScale, shoulderW = spec.shoulderW;
 
     var M = {
-      skin: new THREE.MeshLambertMaterial({ color: skinC }),
-      hair: new THREE.MeshLambertMaterial({ color: hairC }),
-      shirt: new THREE.MeshLambertMaterial({ color: 0xF7F2E0 }),
-      vest: new THREE.MeshLambertMaterial({ color: colors.vest }),
-      pants: new THREE.MeshLambertMaterial({ color: colors.pants }),
-      shoe: new THREE.MeshLambertMaterial({ color: 0xFFFFFF }),
-      sole: new THREE.MeshLambertMaterial({ color: 0x3A3A3A }),
-      hat: new THREE.MeshLambertMaterial({ color: colors.hat }),
-      hatDark: new THREE.MeshLambertMaterial({ color: mix(colors.hat, '#000000', 0.25) }),
+      skin: new THREE.MeshLambertMaterial({ color: spec.skinColor }),
+      hair: new THREE.MeshLambertMaterial({ color: spec.hairColor }),
+      shirt: new THREE.MeshLambertMaterial({ color: spec.shirtColor }),
+      vest: new THREE.MeshLambertMaterial({ color: spec.vestColor }),
+      pants: new THREE.MeshLambertMaterial({ color: spec.pantsColor }),
+      shoe: new THREE.MeshLambertMaterial({ color: spec.shoeColor || '#ffffff' }),
+      sole: new THREE.MeshLambertMaterial({ color: spec.soleColor || '#3a3a3a' }),
+      hat: new THREE.MeshLambertMaterial({ color: spec.hatColor }),
+      hatDark: new THREE.MeshLambertMaterial({ color: spec.hatColorDark }),
       glass: new THREE.MeshBasicMaterial({ color: 0x1B1D24 }),
-      glove: new THREE.MeshLambertMaterial({ color: 0xFFFFFF }),
-      clubHead: new THREE.MeshLambertMaterial({ color: colors.club.head }),
-      clubShaft: new THREE.MeshLambertMaterial({ color: colors.club.shaft }),
-      clubAccent: new THREE.MeshLambertMaterial({ color: colors.club.accent }),
-      clubGrip: new THREE.MeshLambertMaterial({ color: colors.club.grip }),
+      glove: new THREE.MeshLambertMaterial({ color: spec.gloveColor || '#ffffff' }),
+      clubHead: new THREE.MeshLambertMaterial({ color: spec.clubHead }),
+      clubShaft: new THREE.MeshLambertMaterial({ color: spec.clubShaft }),
+      clubAccent: new THREE.MeshLambertMaterial({ color: spec.clubAccent }),
+      clubGrip: new THREE.MeshLambertMaterial({ color: spec.clubGrip }),
       shadow: new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.34, depthWrite: false })
     };
 
@@ -2229,12 +2747,17 @@ img { -webkit-user-drag: none; }
     var shadowSoft = new THREE.Mesh(new THREE.CircleGeometry(0.62 * scale, 22), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.14, depthWrite: false }));
     shadowSoft.rotation.x = -PI / 2; shadowSoft.position.set(0.05, 0.022, 0.16); root.add(shadowSoft);
 
-    // 골반/치마
-    var pelvis = new THREE.Mesh(
-      gender === 'f'
-        ? new THREE.CylinderGeometry(0.155 * scale, 0.255 * scale, 0.27 * scale, 12)
-        : new THREE.CylinderGeometry(0.175 * scale, 0.16 * scale, 0.2 * scale, 12),
-      M.pants);
+    // 골반 / 스커트(여성) 또는 바지(남성) — 성별·나이대 비율 반영
+    var isSkirt = spec.bodyStyle === 'skirt';
+    var pelvis;
+    if (isSkirt) {
+      var skLen = (spec.skirtLen || 0.28) * scale;
+      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.155 * scale, 0.225 * scale, skLen, 14), M.pants);
+      pelvis.userData.role = 'skirt';
+    } else {
+      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.175 * scale, 0.16 * scale, 0.2 * scale, 12), M.pants);
+      pelvis.userData.role = 'pelvis';
+    }
     root.add(pelvis);
 
     // 상체 그룹
@@ -2255,7 +2778,7 @@ img { -webkit-user-drag: none; }
     var skull = new THREE.Mesh(new THREE.SphereGeometry(0.14 * scale * headScale, 18, 14), M.skin);
     skull.scale.set(0.96, 1.02, 0.98); head.add(skull);
     var hair = new THREE.Mesh(new THREE.SphereGeometry(0.148 * scale * headScale, 18, 14), M.hair);
-    hair.scale.set(1.02, 0.94, 1.0); hair.position.set(0, 0.04 * scale, -0.042 * scale); head.add(hair);
+    hair.scale.set(1.02, 0.94, 1.0); hair.position.set(0, 0.04 * scale, -0.042 * scale); hair.userData.role = 'hair'; head.add(hair);
     // 눈 · 웃는 입
     var eyeGeo = new THREE.SphereGeometry(0.02 * scale * headScale, 10, 8);
     var eyeL = new THREE.Mesh(eyeGeo, M.glass); eyeL.position.set(0.05 * scale * headScale, 0.012 * scale, 0.126 * scale * headScale); head.add(eyeL);
@@ -2267,29 +2790,56 @@ img { -webkit-user-drag: none; }
     blushL.position.set(0.078 * scale * headScale, -0.02 * scale, 0.116 * scale * headScale); blushL.rotation.y = 0.5; head.add(blushL);
     var blushR = new THREE.Mesh(new THREE.CircleGeometry(0.024 * scale * headScale, 10), blushMat);
     blushR.position.set(-0.078 * scale * headScale, -0.02 * scale, 0.116 * scale * headScale); blushR.rotation.y = -0.5; head.add(blushR);
-    if (gender === 'f' && age !== 'senior') {
-      var pony = new THREE.Mesh(new THREE.CapsuleGeometry(0.055 * scale * headScale, 0.2 * scale, 3, 8), M.hair);
-      pony.position.set(0, -0.06 * scale, -0.19 * scale); pony.rotation.x = 0.5; head.add(pony);
-      var tail = new THREE.Mesh(new THREE.SphereGeometry(0.07 * scale * headScale, 10, 8), M.hair);
-      tail.position.set(0, -0.18 * scale, -0.27 * scale); head.add(tail);
-    }
-    if (age === 'senior' && gender === 'f') {
-      var puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale * headScale, 10, 8), M.hair);
-      puff1.position.set(0.09 * scale, 0.12 * scale, -0.05 * scale); head.add(puff1);
-      var puff2 = puff1.clone(); puff2.position.x *= -1; head.add(puff2);
-    }
-    // 코
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.018 * scale * headScale, 8, 6), M.skin);
     nose.position.set(0, -0.018 * scale, 0.138 * scale * headScale); head.add(nose);
-    // 선글라스
-    if (c.sunglasses) {
-      var lens = new THREE.Mesh(new THREE.BoxGeometry(0.2 * scale * headScale, 0.05 * scale, 0.03 * scale), M.glass);
-      lens.position.set(0, 0.022 * scale, 0.131 * scale * headScale); head.add(lens);
-      var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.21 * scale, 0.012 * scale, 0.02 * scale), M.hatDark);
-      bridge.position.set(0, 0.054 * scale, 0.129 * scale * headScale); head.add(bridge);
+
+    // 머리 모양 (성별 × 연령대: 남 짧은머리 / 여 묶음·단발·트윈테일·어르신 퍼머)
+    var hairGroup = new THREE.Group(); hairGroup.name = 'hair-style-' + spec.hairStyle; head.add(hairGroup);
+    if (spec.hairStyle === 'ponytail') {
+      var pony = new THREE.Mesh(new THREE.CapsuleGeometry(0.055 * scale * headScale, 0.2 * scale, 3, 8), M.hair);
+      pony.position.set(0, -0.06 * scale, -0.19 * scale); pony.rotation.x = 0.5; hairGroup.add(pony);
+      var tail = new THREE.Mesh(new THREE.SphereGeometry(0.07 * scale * headScale, 10, 8), M.hair);
+      tail.position.set(0, -0.18 * scale, -0.27 * scale); hairGroup.add(tail);
+    } else if (spec.hairStyle === 'bob') {
+      var bobBack = new THREE.Mesh(new THREE.SphereGeometry(0.158 * scale * headScale, 16, 12), M.hair);
+      bobBack.scale.set(1.06, 0.95, 0.86); bobBack.position.set(0, -0.045 * scale, -0.06 * scale); hairGroup.add(bobBack);
+      [-1, 1].forEach(function (sd) {
+        var lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.048 * scale * headScale, 0.16 * scale, 3, 8), M.hair);
+        lock.position.set(sd * 0.125 * scale * headScale, -0.085 * scale, -0.01 * scale); lock.rotation.z = sd * 0.12; hairGroup.add(lock);
+      });
+    } else if (spec.hairStyle === 'twin') {
+      [-1, 1].forEach(function (sd) {
+        var t1 = new THREE.Mesh(new THREE.SphereGeometry(0.075 * scale * headScale, 10, 8), M.hair);
+        t1.position.set(sd * 0.16 * scale * headScale, -0.03 * scale, -0.05 * scale); hairGroup.add(t1);
+        var t2 = new THREE.Mesh(new THREE.SphereGeometry(0.06 * scale * headScale, 10, 8), M.hair);
+        t2.position.set(sd * 0.19 * scale * headScale, -0.14 * scale, -0.06 * scale); hairGroup.add(t2);
+      });
+    } else if (spec.hairStyle === 'puffed') {
+      var puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale * headScale, 10, 8), M.hair);
+      puff1.position.set(0.09 * scale, 0.12 * scale, -0.05 * scale); hairGroup.add(puff1);
+      var puff2 = puff1.clone(); puff2.position.x *= -1; hairGroup.add(puff2);
+      var puff3 = new THREE.Mesh(new THREE.SphereGeometry(0.075 * scale * headScale, 10, 8), M.hair);
+      puff3.position.set(0, 0.145 * scale, -0.075 * scale); hairGroup.add(puff3);
+    } else {
+      // 남성 짧은 머리 (어르신은 은발)
+      var topHair = new THREE.Mesh(new THREE.SphereGeometry(0.152 * scale * headScale, 16, 12), M.hair);
+      topHair.scale.set(1.02, 0.8, 1.0); topHair.position.set(0, 0.055 * scale, -0.035 * scale); hairGroup.add(topHair);
     }
-    // 모자
-    var hatG = new THREE.Group(); head.add(hatG);
+    hairGroup.traverse(function (o) { if (o.isMesh) o.userData.role = 'hair'; });
+
+    // 선글라스 (착용 ON/OFF)
+    var sunglassesG = new THREE.Group(); sunglassesG.name = 'sunglasses'; sunglassesG.visible = !!c.sunglasses; head.add(sunglassesG);
+    var lens = new THREE.Mesh(new THREE.BoxGeometry(0.2 * scale * headScale, 0.05 * scale, 0.03 * scale), M.glass);
+    lens.position.set(0, 0.022 * scale, 0.131 * scale * headScale); sunglassesG.add(lens);
+    var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.21 * scale, 0.012 * scale, 0.02 * scale), M.hatDark);
+    bridge.position.set(0, 0.054 * scale, 0.129 * scale * headScale); sunglassesG.add(bridge);
+    var templeL = new THREE.Mesh(new THREE.BoxGeometry(0.018 * scale, 0.02 * scale, 0.13 * scale), M.glass);
+    templeL.position.set(0.1 * scale * headScale, 0.036 * scale, 0.07 * scale); sunglassesG.add(templeL);
+    var templeR = templeL.clone(); templeR.position.x *= -1; sunglassesG.add(templeR);
+    sunglassesG.traverse(function (o) { if (o.isMesh) o.userData.role = 'sunglasses'; });
+
+    // 모자 (캡 / 바이저 / 벙거지 / 없음) — 색·종류 그대로
+    var hatG = new THREE.Group(); hatG.name = 'hat-' + c.hat; head.add(hatG);
     if (c.hat === 'cap') {
       var dome = new THREE.Mesh(new THREE.SphereGeometry(0.148 * scale * headScale, 14, 8, 0, PI * 2, 0, PI * 0.52), M.hat);
       dome.scale.set(1.04, 0.86, 1.04); dome.position.set(0, 0.045 * scale, -0.01 * scale); hatG.add(dome);
@@ -2308,6 +2858,8 @@ img { -webkit-user-drag: none; }
       var bbrim = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * scale * headScale, 0.29 * scale * headScale, 0.022 * scale, 18), M.hat);
       bbrim.position.set(0, 0.062 * scale, 0); bbrim.rotation.x = 0.06; hatG.add(bbrim);
     }
+    var hatParts = 0;
+    hatG.traverse(function (o) { if (o.isMesh) { o.userData.role = 'hat'; hatParts++; } });
 
     // 손 위치용 마커 (어깨)
     var shoulderL = new THREE.Vector3(+shoulderW, 0.44 * scale, 0);
@@ -2342,7 +2894,7 @@ img { -webkit-user-drag: none; }
     parts.footL = foot(+0.17 * scale, 0.16);
     parts.footR = foot(-0.17 * scale, -0.12);
 
-    // 클럽
+    // 클럽 (색상: 헤드·샤프트·포인트·그립)
     var club = new THREE.Group(); root.add(club);
     var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * scale, 0.016 * scale, 0.72 * scale, 8), M.clubShaft);
     shaft.position.y = 0.36 * scale; club.add(shaft);
@@ -2350,40 +2902,55 @@ img { -webkit-user-drag: none; }
     grip.position.y = 0.09 * scale; club.add(grip);
     var headG = new THREE.Group(); headG.position.y = 0.75 * scale; club.add(headG);
     var headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.125 * scale, 0.075 * scale, 0.17 * scale), M.clubHead);
-    headMesh.position.set(0, 0, 0.035 * scale); headG.add(headMesh);
+    headMesh.position.set(0, 0, 0.035 * scale); headMesh.userData.role = 'clubHead'; headG.add(headMesh);
     var face = new THREE.Mesh(new THREE.BoxGeometry(0.135 * scale, 0.085 * scale, 0.03 * scale), M.clubAccent);
     face.position.set(0, 0, 0.115 * scale); headG.add(face);
     var neckClub = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * scale, 0.03 * scale, 0.05 * scale, 8), M.clubAccent);
     neckClub.position.y = -0.03 * scale; headG.add(neckClub);
 
     var g = {
-      root: root, torso: torso, head: head, pelvis: pelvis, club: club, shadow: shadow,
+      root: root, torso: torso, head: head, pelvis: pelvis, club: club, shadow: shadow, hatGroup: hatG, sunglassesGroup: sunglassesG,
       parts: parts, M: M, scale: scale, shoulderW: shoulderW, shoulderL: shoulderL, shoulderR: shoulderR,
-      custom: c
+      custom: c, applied: spec
     };
+    // 실제 메시에 반영된 값 (테스트·디버그용 — 커스텀 세팅과 100% 일치 검증)
+    g.modelInfo = {
+      spec: spec,
+      scale: scale, headScale: headScale,
+      hairStyle: spec.hairStyle, hairHex: '#' + M.hair.color.getHexString(),
+      hatType: c.hat, hatParts: hatParts, hatHex: '#' + M.hat.color.getHexString(), hatDarkHex: '#' + M.hatDark.color.getHexString(),
+      sunglasses: !!c.sunglasses, sunglassesVisible: sunglassesG.visible,
+      vestHex: '#' + M.vest.color.getHexString(), pantsHex: '#' + M.pants.color.getHexString(),
+      shirtHex: '#' + M.shirt.color.getHexString(), skinHex: '#' + M.skin.color.getHexString(),
+      bodyStyle: spec.bodyStyle,
+      clubHeadHex: '#' + M.clubHead.color.getHexString(), clubShaftHex: '#' + M.clubShaft.color.getHexString(),
+      clubAccentHex: '#' + M.clubAccent.color.getHexString(), clubGripHex: '#' + M.clubGrip.color.getHexString()
+    };
+    root.userData.modelInfo = g.modelInfo;
 
-    // 포즈 적용
+    // 포즈 적용 (v1.2: 어깨·팔 관절이 어색하게 꺾이지 않도록 손 위치를 팔 길이 안쪽으로 당기고
+    //           몸통 회전·힌트를 자연스럽게 조정)
     g.updatePose = function (st) {
       var s = scale;
       var b = clamp01(st.sw || 0), f = clamp01(st.fin || 0);
       var t = st.t || 0;
       var idle = (st.phase === 'address' || st.phase === 'idle') && b < 0.01 && f < 0.01;
       var breath = idle ? Math.sin(t * 1.7) * 0.006 : 0;
-      var lean = 0.42 + 0.05 * b - 0.34 * f;
+      var lean = 0.30 + 0.04 * b - 0.24 * f;
       if (age === 'senior') lean += 0.05;
-      var yaw = -0.80 * b + 0.76 * f;
+      var yaw = -0.55 * b + 0.52 * f;
       var roll = 0.05 * b - 0.10 * f;
-      var hipY = (0.92 - 0.05 - 0.02 * b + 0.035 * f + breath) * s;
+      var hipY = (0.92 - 0.05 - 0.015 * b + 0.03 * f + breath) * s;
 
       torso.position.set(0, hipY, 0);
       torso.rotation.set(lean, yaw, roll, 'YXZ');
       pelvis.position.set(0, hipY - 0.02 * s, 0);
-      pelvis.rotation.y = yaw * 0.35;
+      pelvis.rotation.y = yaw * 0.30;
 
-      // 그립 목표(몸통 좌표) — 어드레스 → 백스윙 / 피니시
-      var ax = 0, ay = 0.20, az = 0.47;
-      var bx = -0.22, by = 0.68, bz = 0.0;
-      var fx = 0.22, fy = 0.64, fz = 0.02;
+      // 그립 목표(몸통 좌표) — 어깨에서 팔 길이(0.535s) 안쪽으로 여유 있게
+      var ax = 0, ay = 0.16, az = 0.36;
+      var bx = -0.14, by = 0.46, bz = 0.22;
+      var fx = 0.14, fy = 0.44, fz = 0.24;
       var gxv = ax + (bx - ax) * b + (fx - ax) * f;
       var gyv = ay + (by - ay) * b + (fy - ay) * f;
       var gzv = az + (bz - az) * b + (fz - az) * f;
@@ -2392,10 +2959,10 @@ img { -webkit-user-drag: none; }
       var SL = _v2.copy(shoulderL).clone().applyQuaternion(torso.quaternion).add(torso.position);
       var SR = _v3.copy(shoulderR).clone().applyQuaternion(torso.quaternion).add(torso.position);
 
-      // 팔 IK
+      // 팔 IK — 팔꿈치는 몸 바깥·아래쪽으로 자연스럽게
       var l1 = 0.27 * s, l2 = 0.265 * s;
-      var hintL = new THREE.Vector3(0.8, -0.55, -0.25).applyQuaternion(torso.quaternion);
-      var hintR = new THREE.Vector3(-0.8, -0.55, -0.25).applyQuaternion(torso.quaternion);
+      var hintL = new THREE.Vector3(0.82, -0.52, -0.22).applyQuaternion(torso.quaternion);
+      var hintR = new THREE.Vector3(-0.82, -0.52, -0.22).applyQuaternion(torso.quaternion);
       var eL = new THREE.Vector3(), eR = new THREE.Vector3();
       solveTwoBone(SL, G, l1, l2, hintL, eL);
       solveTwoBone(SR, G, l1, l2, hintR, eR);
@@ -2404,14 +2971,14 @@ img { -webkit-user-drag: none; }
       orientSegment(parts.foreL, eL, G);
       orientSegment(parts.foreR, eR, G);
       parts.elbowL.position.copy(eL); parts.elbowR.position.copy(eR);
-      // 두 손은 그립을 살짝 나눠 잡음
-      parts.handL.position.copy(G).add(new THREE.Vector3(0, 0.035 * s, 0));
-      parts.handR.position.copy(G).add(new THREE.Vector3(0, -0.035 * s, 0));
+      // 두 손은 그립을 살짝 나눠 잡음 (손목이 몸통에서 꺾여 보이지 않게)
+      parts.handL.position.copy(G).add(new THREE.Vector3(0, 0.03 * s, 0));
+      parts.handR.position.copy(G).add(new THREE.Vector3(0, -0.03 * s, 0));
 
       // 클럽 방향 (몸통 좌표) — 어드레스 → 백스윙 / 피니시
-      var dax = 0, day = -0.74, daz = 0.67;
-      var dbx = -0.18, dby = 0.72, dbz = -0.62;
-      var dfx = 0.28, dfy = 0.76, dfz = -0.58;
+      var dax = 0, day = -0.80, daz = 0.60;
+      var dbx = -0.18, dby = 0.70, dbz = -0.64;
+      var dfx = 0.26, dfy = 0.72, dfz = -0.60;
       var dir = new THREE.Vector3(
         dax + (dbx - dax) * b + (dfx - dax) * f,
         day + (dby - day) * b + (dfy - day) * f,
@@ -2597,6 +3164,20 @@ img { -webkit-user-drag: none; }
     S.ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 18), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.38, depthWrite: false }));
     S.ballShadow.rotation.x = -PI / 2; scene.add(S.ballShadow);
 
+    // v1.2 공 회전(스핀)이 눈에 보이도록 줄무늬 공 텍스처 (색은 material.color로 유지)
+    var ballSpinTex = (function () {
+      var cv = document.createElement('canvas'); cv.width = 64; cv.height = 32;
+      var g = cv.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 32);
+      g.strokeStyle = 'rgba(70,70,70,0.42)'; g.lineWidth = 2;
+      for (var i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, i * 8 + 4); g.lineTo(64, i * 8 + 4); g.stroke(); }
+      g.fillStyle = 'rgba(50,50,50,0.5)'; g.beginPath(); g.arc(32, 16, 3.2, 0, Math.PI * 2); g.fill();
+      var t = new THREE.CanvasTexture(cv);
+      if (THREE.RepeatWrapping) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+      return t;
+    })();
+    S.ballSpinTex = ballSpinTex;
+
     // 궤적 트레일 (흰색 잔상)
     var trailGeo = new THREE.BufferGeometry();
     var trailArr = new Float32Array(90 * 3);
@@ -2747,6 +3328,7 @@ img { -webkit-user-drag: none; }
       var th = S.theme;
       var group = new THREE.Group(); scene.add(group); S.holeGroup = group; S.hole = geom;
       S.obstacles = []; S.shortGame = false; S.shotMode = 'full'; S.power = 0; S.needPower = null;
+      S.slopeGroup = null; S.detailCounts = null;
       var L = geom.len, bend = geom.bend, obHalf = geom.obHalf, fwHalf = geom.fwHalf, greenR = geom.greenR;
       var cup = geom.cup;
       var obBehind = E.obBehindOf ? E.obBehindOf(geom) : (geom.obBehind != null ? geom.obBehind : geom.greenR + 14);
@@ -2755,8 +3337,10 @@ img { -webkit-user-drag: none; }
       function inGreenSafe(x, z, extra) { return Math.hypot(x - cup.x, z - cup.z) < (extra == null ? GREEN_SAFE_R : extra); }
 
       var refs = {
-        foliageMats: [], snowMats: [], leafMats: [], dotMats: [], lightPoles: []
+        foliageMats: [], snowMats: [], leafMats: [], dotMats: [], lightPoles: [], detailMats: []
       };
+      var cLabel = (E.courseLabel ? E.courseLabel(S.courseId) : S.courseId);
+      var detailCounts = { flowers: 0, benches: 0, mounds: 0, fences: 0, ponds: 0, reeds: 0, rocks: 0, cornerSigns: 0, slopeLines: 0 };
 
       // ---- 바닥(러프) ---- (v1.1: 그린 뒤 완충+카메라 여유까지 충분히 확장)
       var halfW = obHalf + 26 + Math.abs(bend);
@@ -2996,13 +3580,13 @@ img { -webkit-user-drag: none; }
       }
       var poleTop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshLambertMaterial({ color: 0xD4AF37 }));
       poleTop.position.y = 2.46; flagGroup.add(poleTop);
-      var flagBg = S.courseId === 'B' ? '#2E6DA4' : (S.courseId === 'C' ? '#E2B33C' : '#C0392B');
+      var flagBg = S.courseId === 'B' ? '#2E6DA4' : (S.courseId === 'C' ? '#D9A92C' : '#C0392B');
       var flagFg = S.courseId === 'C' ? '#1B1B1B' : '#FFFFFF';
       var flagTex = makeTextTexture(function (g, w, h) {
         g.fillStyle = flagBg; g.fillRect(0, 0, w, h);
         g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
-        g.fillStyle = flagFg; g.font = '900 86px "Noto Sans CJK KR", "Noto Sans KR", sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(geom.no), w / 2, h / 2 + 4);
+        g.fillStyle = flagFg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '900 86px "Noto Sans CJK KR", "Noto Sans KR", sans-serif'; g.fillText(String(geom.no), w / 2, h / 2 + 4);
       }, 200, 150);
       var flagMat = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide });
       var cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34, 2, 1), flagMat);
@@ -3018,7 +3602,7 @@ img { -webkit-user-drag: none; }
         g.fillStyle = signBg; g.fillRect(0, 0, w, h);
         g.strokeStyle = '#F8F4E8'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
         g.fillStyle = signFg; g.textAlign = 'center';
-        g.font = '900 34px "Noto Sans CJK KR", sans-serif'; g.fillText(S.courseId + '코스', w / 2, 48);
+        g.font = '900 42px "Noto Sans CJK KR", sans-serif'; g.fillText(cLabel + ' 코스', w / 2, 52);
         g.font = '900 80px "Noto Sans CJK KR", sans-serif'; g.fillText(geom.no + '홀', w / 2, 140);
         g.font = '800 40px "Noto Sans CJK KR", sans-serif'; g.fillText('PAR ' + geom.par + ' · ' + geom.len + 'm', w / 2, 200);
       }, 300, 240);
@@ -3107,6 +3691,316 @@ img { -webkit-user-drag: none; }
       group.add(dispenser);
       S.obstacles.push({ x: fwHalf + 5.2, z: -(facZ + 8.5), r: 0.9, h: 2.2, obj: dispenser, kind: 'dispenser' });
 
+      // ============================================================
+      // v1.2 코스별 지형지물 디테일 (모든 입체 소품은 카메라 장애물 레지스트리에 등록)
+      //   초급: 꽃밭 · 나무 벤치 · 낮은 마운드 / 중급: 둔덕 · 벙커 립 · 돌담·나무 울타리 · 파라솔 휴식터
+      //   고급: 2단 언듈레이션 · 작은 해저드 연못(노란 말뚝) · 갈대·바위 · 도그레그 코너 표지판
+      // ============================================================
+      var courseLevel = S.courseId === 'C' ? 3 : S.courseId === 'B' ? 2 : 1;
+      var dRng = E.makeRng(geom.no * 9173 + courseLevel * 733 + Math.round(L) * 13 + 7);
+      function register(obj, x, z, r, h, kind) { S.obstacles.push({ x: x, z: z, r: r, h: h || 1, obj: obj, kind: kind || 'prop' }); }
+      function isFreeSpot(x, z, pad) {
+        var sPos = -z;
+        if (sPos < 3 || sPos > L + obBehind) return false;
+        var cx0 = E.centerXOf(L, bend, clamp(sPos, 0, L));
+        if (Math.abs(x - cx0) < fwHalf + (pad == null ? 1.4 : pad)) return false;      // 페어웨이·그린 근처 금지
+        if (Math.hypot(x - cup.x, z - cup.z) < GREEN_SAFE_R) return false;              // 그린 안전반경
+        for (var bi = 0; bi < geom.bunkers.length; bi++) {
+          var bk = geom.bunkers[bi];
+          if (Math.hypot(x - bk.x, z - bk.z) < bk.r + 1.5) return false;
+        }
+        return true;
+      }
+      function addBench(x, z, rotY, title) {
+        var bg = new THREE.Group();
+        var seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.46), woodMat); seat.position.y = 0.5; bg.add(seat);
+        var back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.08), woodMat); back.position.set(0, 0.82, -0.22); back.rotation.x = -0.16; bg.add(back);
+        [-0.62, 0.62].forEach(function (lx) { [-0.16, 0.16].forEach(function (lz) { var leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), woodMat); leg.position.set(lx, 0.25, lz); bg.add(leg); }); });
+        [-0.5, 0.5].forEach(function (lx) { var arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.46), woodMat); arm.position.set(lx, 0.64, 0); bg.add(arm); });
+        bg.position.set(x, 0, z); bg.rotation.y = rotY || 0; group.add(bg); detailCounts.benches++;
+        register(bg, x, z, 1.15, 1.15, 'bench');
+      }
+      function addMound(x, z, rx, ry, rz, col, tiers, tierH) {
+        var mg = new THREE.Group();
+        var mm = new THREE.MeshLambertMaterial({ color: col });
+        refs.detailMats.push(mm);
+        var m1 = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 11), mm);
+        m1.scale.set(rx, ry, rz); m1.position.set(0, 0, 0); mg.add(m1);
+        if (tiers > 1) {
+          var m2 = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshLambertMaterial({ color: mix(col, '#ffffff', 0.12) }));
+          refs.detailMats.push(m2.material);
+          m2.scale.set(rx * 0.58, ry * 0.7, rz * 0.58); m2.position.set(rx * 0.18, tierH || ry * 0.68, -rz * 0.1); mg.add(m2);
+        }
+        mg.position.set(x, 0, z); group.add(mg); detailCounts.mounds++;
+        if (ry * (tiers > 1 ? 1.75 : 1) > 1.7) register(mg, x, z, Math.max(rx, rz) * 0.82, ry * 1.8, 'mound');
+        return mg;
+      }
+
+      if (courseLevel === 1) {
+        // ---- 초급: 꽃밭 · 나무 벤치 · 낮은 마운드 ----
+        var flowerCols = [0xFF8FA3, 0xFFD166, 0xFFFFFF, 0xC7A6FF, 0xFFB067];
+        for (var fs = 12; fs < L - 6; fs += 11) {
+          var sideF = (Math.floor(fs / 11) % 2 === 0) ? 1 : -1;
+          var cfx = E.centerXOf(L, bend, clamp(fs, 0, L));
+          var obL = E.obLimitAt ? E.obLimitAt(geom, fs) : obHalf;
+          var fx0 = cfx + sideF * (fwHalf + 1.6 + dRng() * 0.9);
+          if (!isFreeSpot(fx0, -fs, 1.2) || Math.abs(fx0 - cfx) > obL - 1.0) continue;
+          for (var fi = 0; fi < 9; fi++) {
+            var px = fx0 + (dRng() - 0.5) * 2.4, pz = -fs + (dRng() - 0.5) * 2.2;
+            var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.26, 5), new THREE.MeshLambertMaterial({ color: 0x3E8A5C }));
+            stem.position.set(px, 0.13, pz); group.add(stem);
+            var petal = new THREE.Mesh(new THREE.SphereGeometry(0.12 + dRng() * 0.07, 8, 6), new THREE.MeshLambertMaterial({ color: flowerCols[(fi + Math.floor(fs)) % flowerCols.length] }));
+            petal.position.set(px, 0.3 + dRng() * 0.07, pz); group.add(petal);
+            detailCounts.flowers++;
+          }
+        }
+        [Math.max(14, L * 0.24), Math.max(26, L * 0.56)].forEach(function (bs, bi) {
+          var sideB = bi % 2 === 0 ? -1 : 1;
+          var cbx = E.centerXOf(L, bend, bs) + sideB * (fwHalf + 2.8);
+          if (isFreeSpot(cbx, -bs, 1.8)) addBench(cbx, -bs, sideB > 0 ? -PI / 2 : PI / 2);
+        });
+        [[L * 0.18, 1], [L * 0.42, -1], [L * 0.72, 1]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.2), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 4) return;
+          var mmCol = mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.06);
+          addMound(mx, mz, 3.2, 0.5, 2.1, mmCol, 1, 0);
+        });
+      } else if (courseLevel === 2) {
+        // ---- 중급: 완만한 둔덕 · 입체 벙커 턱(잔디 립) · 돌담/나무 울타리 · 파라솔 휴식터 ----
+        [[L * 0.16, -1, 3.4, 1.1, 2.4], [L * 0.34, 1, 3.8, 1.25, 2.6], [L * 0.52, -1, 3.2, 1.0, 2.3], [L * 0.72, 1, 3.5, 1.15, 2.4]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.6), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 2) return;
+          addMound(mx, mz, mp[2], mp[3], mp[4], mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.08), 1, 0);
+        });
+        // 벙커 잔디 립(입체 턱) — 흰 모래결 위에 진한 잔디 테두리
+        var lipMat = new THREE.MeshLambertMaterial({ color: mix(th.fairway || '#4E9A5E', '#0B3D2E', 0.28) });
+        refs.detailMats.push(lipMat);
+        geom.bunkers.forEach(function (b) {
+          var lip = new THREE.Mesh(new THREE.RingGeometry(b.r * 1.2, b.r * 1.42, 28), lipMat);
+          lip.rotation.x = -PI / 2; lip.scale.set(1.25, 0.85, 1); lip.position.set(b.x, 0.038, b.z); group.add(lip);
+          var lip2 = new THREE.Mesh(new THREE.TorusGeometry(b.r * 1.26, 0.09, 6, 24), lipMat);
+          lip2.rotation.x = PI / 2; lip2.scale.set(1.25, 0.85, 1); lip2.position.set(b.x, 0.08, b.z); group.add(lip2);
+        });
+        // 나무 울타리 & 낮은 돌담 (한쪽 OB 라인 구간)
+        var fenceMat = new THREE.MeshLambertMaterial({ color: 0xB08A5A });
+        refs.detailMats.push(fenceMat);
+        var stoneMat = new THREE.MeshLambertMaterial({ color: 0xB9B2A4 });
+        refs.detailMats.push(stoneMat);
+        var fenceGroup = new THREE.Group();
+        for (var sFG = 9; sFG < Math.min(L * 0.46, 46); sFG += 3.4) {
+          var cxFG = E.centerXOf(L, bend, sFG) - (fwHalf + 2.4);
+          var post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.82, 6), fenceMat);
+          post.position.set(cxFG, 0.41, -sFG); fenceGroup.add(post);
+          var rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 3.4), fenceMat);
+          rail.position.set(cxFG, 0.55, -(sFG + 1.7)); fenceGroup.add(rail);
+          var rail2 = rail.clone(); rail2.position.y = 0.28; fenceGroup.add(rail2);
+          detailCounts.fences++;
+        }
+        group.add(fenceGroup);
+        // 울타리 구간은 통째로 장애물 등록 (긴 선형 구간 → 점 3개로 근사)
+        for (var sFO = 9; sFO < Math.min(L * 0.46, 46); sFO += 9) {
+          var cxFO = E.centerXOf(L, bend, clamp(sFO, 0, L)) - (fwHalf + 2.4);
+          register(fenceGroup, cxFO, -sFO, 1.6, 0.9, 'fence');
+        }
+        // 낮은 돌담 (반대쪽 OB 라인 일부)
+        var wallGroup = new THREE.Group();
+        for (var sWG = Math.max(L * 0.55, 18); sWG < L - 14; sWG += 0.75) {
+          if (Math.hypot(E.centerXOf(L, bend, sWG) + fwHalf + 2.6 - cup.x, -sWG - cup.z) < GREEN_SAFE_R) continue;
+          var sx = E.centerXOf(L, bend, sWG) + (fwHalf + 2.6);
+          var stone = new THREE.Mesh(new THREE.SphereGeometry(0.28 + dRng() * 0.1, 7, 5), stoneMat);
+          stone.scale.set(1.2, 0.8, 1.1); stone.position.set(sx + (dRng() - 0.5) * 0.12, 0.2 + dRng() * 0.05, -sWG); wallGroup.add(stone);
+        }
+        group.add(wallGroup);
+        // 파라솔 휴식터 (추가 파라솔 + 벤치)
+        var rest = new THREE.Group();
+        var rPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.4, 8), new THREE.MeshLambertMaterial({ color: 0xE9E1CF })); rPole.position.y = 1.2; rest.add(rPole);
+        var rCanopy = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.6, 16, 1, true), new THREE.MeshLambertMaterial({ map: canopyTex, side: THREE.DoubleSide })); rCanopy.position.y = 2.55; rest.add(rCanopy);
+        var rSeat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.46), woodMat); rSeat.position.set(0, 0.5, 0.8); rest.add(rSeat);
+        var rBack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.08), woodMat); rBack.position.set(0, 0.8, 0.6); rest.add(rBack);
+        var rS = E.centerXOf(L, bend, L * 0.4) + (fwHalf + 4.8), rZ = -L * 0.4;
+        if (Math.hypot(rS - cup.x, rZ - cup.z) > GREEN_SAFE_R) {
+          rest.position.set(rS, 0, rZ); group.add(rest);
+          register(rest, rS, rZ, 2.1, 3.0, 'rest');
+        }
+      } else {
+        // ---- 고급: 2단 언듈레이션 · 작은 해저드 연못(노란 말뚝) · 갈대·바위 · 도그레그 코너 표지판 ----
+        [[L * 0.16, 1, 3.6, 1.35, 2.6], [L * 0.33, -1, 3.9, 1.55, 2.7], [L * 0.52, 1, 3.4, 1.25, 2.4], [L * 0.7, -1, 3.7, 1.45, 2.5]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.4), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 2) return;
+          addMound(mx, mz, mp[2], mp[3], mp[4], mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.1), 2, mp[3] * 0.72);
+        });
+        // 작은 해저드 연못 (긴 홀의 페어웨이 옆)
+        var pondS = L * 0.62, pondSide = -1;
+        if (L >= 70) {
+          var pCx = E.centerXOf(L, bend, pondS) + pondSide * (fwHalf + 4.6);
+          var pCz = -pondS;
+          if (Math.hypot(pCx - cup.x, pCz - cup.z) > GREEN_SAFE_R + 2) {
+            var pondG = new THREE.Group();
+            var bank = new THREE.Mesh(new THREE.RingGeometry(2.55, 3.05, 36), new THREE.MeshLambertMaterial({ color: 0xC9B98A }));
+            bank.rotation.x = -PI / 2; bank.position.y = 0.035; pondG.add(bank);
+            var water = new THREE.Mesh(new THREE.CircleGeometry(2.55, 36), new THREE.MeshPhongMaterial({ color: 0x3BA9C9, specular: 0xffffff, shininess: 110, transparent: true, opacity: 0.9 }));
+            water.rotation.x = -PI / 2; water.position.y = 0.042; pondG.add(water);
+            var rippleMat = new THREE.MeshBasicMaterial({ color: 0xDFF8FF, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+            [1.3, 1.9].forEach(function (rr, ri) {
+              var ripple = new THREE.Mesh(new THREE.RingGeometry(rr - 0.05, rr + 0.02, 28), rippleMat);
+              ripple.rotation.x = -PI / 2; ripple.position.y = 0.046; ripple.userData.ripple = ri; pondG.add(ripple);
+            });
+            var yellowHazMat = new THREE.MeshLambertMaterial({ color: 0xF2C230 });
+            for (var hi = 0; hi < 5; hi++) {
+              var ha = hi / 5 * PI * 2 + 0.4;
+              var yst2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.55, 6), yellowHazMat);
+              yst2.position.set(Math.cos(ha) * 3.1, 0.27, Math.sin(ha) * 3.1); pondG.add(yst2);
+            }
+            // 갈대 + 바위
+            var reedMat = new THREE.MeshLambertMaterial({ color: 0x6E8B3D });
+            var reedTopMat = new THREE.MeshLambertMaterial({ color: 0x8B5A2B });
+            for (var ri2 = 0; ri2 < 14; ri2++) {
+              var ra = dRng() * PI * 2, rr2 = 2.65 + dRng() * 0.45;
+              var rh = 0.75 + dRng() * 0.55;
+              var reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, rh, 5), reedMat);
+              reed.position.set(Math.cos(ra) * rr2, rh / 2, Math.sin(ra) * rr2); pondG.add(reed);
+              var top2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.16, 2, 6), reedTopMat);
+              top2.position.set(Math.cos(ra) * rr2, rh + 0.05, Math.sin(ra) * rr2); pondG.add(top2);
+              detailCounts.reeds++;
+            }
+            var rockMat = new THREE.MeshLambertMaterial({ color: 0x8D918C });
+            for (var rk = 0; rk < 4; rk++) {
+              var rka = 0.7 + rk * 1.35 + dRng() * 0.4;
+              var rkMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36 + dRng() * 0.2, 0), rockMat);
+              rkMesh.position.set(Math.cos(rka) * 2.95, 0.24, Math.sin(rka) * 2.95); rkMesh.rotation.set(dRng(), dRng() * 3, dRng()); pondG.add(rkMesh);
+              detailCounts.rocks++;
+            }
+            pondG.position.set(pCx, 0, pCz); group.add(pondG); detailCounts.ponds++;
+            register(pondG, pCx, pCz, 3.1, 0.6, 'pond');
+          }
+        }
+        // 도그레그 코너 표지판 (휘는 홀)
+        if (bend) {
+          var cs = L * 0.5, csx = E.centerXOf(L, bend, cs) - Math.sign(bend) * (fwHalf + 2.3), csz = -cs;
+          if (Math.hypot(csx - cup.x, csz - cup.z) > GREEN_SAFE_R) {
+            var cg = new THREE.Group();
+            var cpost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.5, 6), woodMat); cpost.position.y = 0.75; cg.add(cpost);
+            var cTex = makeTextTexture(function (g, w, h) {
+              g.fillStyle = '#0B3D2E'; g.fillRect(0, 0, w, h); g.strokeStyle = '#D4AF37'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+              g.fillStyle = '#FFE9A8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+              g.font = '900 56px "Noto Sans CJK KR", sans-serif'; g.fillText('도그레그', w / 2, 44);
+              g.font = '900 86px "Noto Sans CJK KR", sans-serif'; g.fillText(bend > 0 ? '우측 커브 ▶' : '◀ 좌측 커브', w / 2, 132);
+            }, 320, 180);
+            var cBoard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.65, 0.07), [woodMat, woodMat, woodMat, woodMat, new THREE.MeshBasicMaterial({ map: cTex }), woodMat]);
+            cBoard.position.y = 1.66; cg.add(cBoard);
+            cg.position.set(csx, 0, csz); cg.rotation.y = bend > 0 ? -0.5 : 0.5; group.add(cg);
+            detailCounts.cornerSigns++;
+            register(cg, csx, csz, 0.8, 2.0, 'cornerSign');
+          }
+        }
+        // 페어웨이 옆 자연 바위 몇 개
+        [[L * 0.27, 1], [L * 0.44, -1], [L * 0.78, 1]].forEach(function (rp) {
+          var rs = rp[0], rxx = E.centerXOf(L, bend, rs) + rp[1] * (fwHalf + 2.9), rzz = -rs;
+          if (Math.hypot(rxx - cup.x, rzz - cup.z) < GREEN_SAFE_R) return;
+          var rockG = new THREE.Group();
+          var rm = new THREE.MeshLambertMaterial({ color: 0x9AA09A }); refs.detailMats.push(rm);
+          var r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rm); r1.position.y = 0.38; r1.rotation.set(dRng(), dRng() * 3, dRng()); rockG.add(r1);
+          var r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), rm); r2.position.set(0.62, 0.24, 0.18); r2.rotation.set(dRng() * 2, dRng(), dRng()); rockG.add(r2);
+          rockG.position.set(rxx, 0, rzz); group.add(rockG); detailCounts.rocks++;
+          register(rockG, rxx, rzz, 1.0, 1.0, 'rock');
+        });
+      }
+
+      // ============================================================
+      // v1.2 경사 시각화 — 은은한 흐르는 등고선·화살표 (높음=따뜻한 주황/골드, 낮음=시원한 청록)
+      //   그린 위 등고선/브레이크 화살표 + 페어웨이 단면 등고선 + 진행 방향 경사 화살표
+      // ============================================================
+      var slopeGroup = new THREE.Group(); slopeGroup.name = 'slope-overlay'; group.add(slopeGroup); S.slopeGroup = slopeGroup;
+      (function buildSlopeOverlay() {
+        var elev = geom.elev || 0, undul = geom.undulation == null ? 0.4 : geom.undulation;
+        var strength = clamp(0.35 + 0.65 * undul, 0.35, 1);
+        var warmHex = '#FFB45A', coolHex = '#49C7B8';
+        function cvTex(draw, w, h) {
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          var c2 = cv.getContext('2d'); draw(c2, w, h);
+          var tx = new THREE.CanvasTexture(cv); tx.needsUpdate = true; return tx;
+        }
+        // 1) 그린 등고선 + 경사/브레이크 화살표 (원형 텍스처)
+        var greenTex2 = cvTex(function (g, w, h) {
+          var cx2 = w / 2, cy2 = h / 2, R = w / 2 - 4;
+          // 은은한 높낮이 워시 (위쪽=높음 따뜻한 골드, 아래쪽=낮음 청록)
+          var grd = g.createLinearGradient(0, h, 0, 0);
+          var up = elev >= 0;
+          grd.addColorStop(0, up ? 'rgba(73,199,184,0.16)' : 'rgba(255,180,90,0.16)');
+          grd.addColorStop(1, up ? 'rgba(255,180,90,0.20)' : 'rgba(73,199,184,0.14)');
+          g.save(); g.beginPath(); g.arc(cx2, cy2, R, 0, Math.PI * 2); g.clip();
+          g.fillStyle = grd; g.fillRect(0, 0, w, h);
+          // 브레이크(좌우 기울기) = bend 방향으로 등고선을 살짝 회전
+          var rot = clamp(bend * 0.05, -0.55, 0.55);
+          g.translate(cx2, cy2); g.rotate(rot); g.translate(-cx2, -cy2);
+          // 물결 등고선 5줄
+          for (var li = 0; li < 5; li++) {
+            var y0 = 24 + li * (h - 48) / 4;
+            g.beginPath();
+            for (var x2 = 0; x2 <= w; x2 += 8) {
+              var y2 = y0 + Math.sin((x2 / w) * Math.PI * 2 + li * 1.1) * (5 + li * 1.2);
+              if (x2 === 0) g.moveTo(x2, y2); else g.lineTo(x2, y2);
+            }
+            g.strokeStyle = 'rgba(255,244,214,' + (0.26 + 0.10 * strength) + ')'; g.lineWidth = 2; g.setLineDash([7, 7]); g.stroke(); g.setLineDash([]);
+          }
+          // 화살표 3개 (오르막이면 위/핀 방향, 내리막이면 아래/티 방향)
+          g.strokeStyle = up ? 'rgba(255,214,120,0.9)' : 'rgba(140,235,220,0.9)';
+          g.fillStyle = g.strokeStyle; g.lineWidth = 4; g.lineCap = 'round';
+          [0.3, 0.5, 0.7].forEach(function (fx2, ai) {
+            var ax = w * fx2, ay = cy2;
+            var dirUp = up ? -1 : 1;
+            g.beginPath(); g.moveTo(ax, ay + 16 * -dirUp); g.lineTo(ax, ay - 14 * -dirUp); g.stroke();
+            g.beginPath(); g.moveTo(ax - 8, ay - 2 * -dirUp); g.lineTo(ax, ay - 15 * -dirUp); g.lineTo(ax + 8, ay - 2 * -dirUp); g.closePath(); g.fill();
+          });
+          // 좌우 브레이크 화살표 (휘는 홀)
+          if (Math.abs(bend) > 3) {
+            var bx2 = cx2, by2 = cy2, sgn = bend > 0 ? 1 : -1;
+            g.strokeStyle = 'rgba(255,255,255,0.75)'; g.beginPath();
+            g.moveTo(bx2 - 26 * sgn, by2 - 20); g.lineTo(bx2 + 24 * sgn, by2 - 20); g.stroke();
+            g.beginPath(); g.moveTo(bx2 + 12 * sgn, by2 - 28); g.lineTo(bx2 + 26 * sgn, by2 - 20); g.lineTo(bx2 + 12 * sgn, by2 - 12); g.closePath(); g.fill();
+          }
+          g.restore();
+        }, 256, 256);
+        var greenOverlay = new THREE.Mesh(new THREE.CircleGeometry(greenR * 0.985, 40), new THREE.MeshBasicMaterial({ map: greenTex2, transparent: true, opacity: 0.9 * strength, depthWrite: false }));
+        greenOverlay.rotation.x = -PI / 2; greenOverlay.position.set(cup.x, 0.055, cup.z); slopeGroup.add(greenOverlay);
+        detailCounts.slopeLines++;
+        // 2) 페어웨이 등고선 (높낮이 색조) — 8m 간격 가로선
+        var cWarm = new THREE.Color(warmHex), cCool = new THREE.Color(coolHex);
+        for (var ss = 5; ss < L - 2.5; ss += 8) {
+          var sl = ss / L;
+          var hiSide = elev >= 0 ? sl : 1 - sl;             // 컵 쪽이 높으면 진행할수록 따뜻한 색
+          var col = cCool.clone().lerp(cWarm, clamp(hiSide, 0, 1));
+          var lineMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: (0.26 + 0.18 * undul), depthWrite: false });
+          var cxs = E.centerXOf(L, bend, ss);
+          var wLine = fwHalf * 1.95 * (0.9 + 0.1 * Math.sin(ss * 0.12 + geom.no));
+          var line = new THREE.Mesh(new THREE.PlaneGeometry(wLine, 0.07 + 0.04 * undul), lineMat);
+          line.rotation.x = -PI / 2; line.position.set(cxs, 0.046, -ss);
+          line.userData.slopeLine = true; slopeGroup.add(line); detailCounts.slopeLines++;
+        }
+        // 3) 페어웨이 경사 화살표 (16m 간격, 오르막=앞쪽 / 내리막=뒤쪽)
+        var arrowTex = cvTex(function (g, w, h) {
+          g.clearRect(0, 0, w, h);
+          g.strokeStyle = 'rgba(255,250,235,0.95)'; g.fillStyle = 'rgba(255,244,214,0.95)'; g.lineWidth = 6; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(w / 2, h * 0.78); g.lineTo(w / 2, h * 0.32); g.stroke();
+          g.beginPath(); g.moveTo(w * 0.24, h * 0.44); g.lineTo(w / 2, h * 0.18); g.lineTo(w * 0.76, h * 0.44); g.closePath(); g.fill();
+        }, 96, 128);
+        var arrowMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: clamp(0.34 + 0.36 * strength, 0.34, 0.8) * (Math.abs(elev) > 0.12 ? 1 : 0.45), depthWrite: false });
+        for (var as = 11; as < L - 4; as += 16) {
+          var cxa = E.centerXOf(L, bend, as);
+          var ar = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.25), arrowMat);
+          ar.rotation.x = -PI / 2; ar.rotation.z = elev >= 0 ? 0 : PI;
+          ar.position.set(cxa, 0.05, -as); slopeGroup.add(ar); detailCounts.slopeLines++;
+        }
+        // 4) 그린 브레이크 화살표 (그린 옆 작은 화살표 — bend 방향)
+        if (Math.abs(bend) > 2) {
+          var brkMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xA8ECDE });
+          var brk = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.8), brkMat);
+          brk.rotation.x = -PI / 2; brk.rotation.z = bend > 0 ? -PI / 2 : PI / 2;
+          brk.position.set(cup.x, 0.058, cup.z + greenR * 0.45); slopeGroup.add(brk); detailCounts.slopeLines++;
+        }
+      })();
+      S.detailCounts = detailCounts;
+
       // ---- 조명탑 5개 ----
       var poleMat = new THREE.MeshLambertMaterial({ color: 0x7D8A8F });
       var poleBulbMat = new THREE.MeshBasicMaterial({ color: th.night ? 0xFFE6A8 : 0xBFC7CC });
@@ -3179,9 +4073,13 @@ img { -webkit-user-drag: none; }
     function placeGolferAt(x, z, aimRad) {
       var d = dirOf(aimRad);
       var rt = { x: Math.cos(aimRad), z: Math.sin(aimRad) };
-      // 공이 골퍼 오른쪽 실루엣 밖으로 보이도록 살짝 왼쪽 어깨 뒤에서 오픈 스탠스
-      S.golfer.root.position.set(x - d.x * 0.80 - rt.x * 0.28, 0, z - d.z * 0.80 - rt.z * 0.28);
-      S.golfer.root.rotation.y = Math.atan2(d.x, d.z) - 0.16;
+      // v1.2 측면 어드레스(오른손잡이): 몸은 목표선에서 오른쪽(+rt)을 향해 90° 서고
+      // 왼쪽 어깨(로컬 +X)가 목표 방향(d)을 가리킨다. 양발·어깨는 목표선과 나란히!
+      var sc = (S.golfer && S.golfer.scale) ? S.golfer.scale : 1;
+      var off = 0.66 * sc;   // 클럽 헤드가 공에 닿도록 몸 중심을 공에서 -rt 방향으로
+      S.golfer.root.position.set(x - rt.x * off - d.x * 0.04, 0, z - rt.z * off - d.z * 0.04);
+      S.golfer.root.rotation.y = Math.atan2(rt.x, rt.z);   // 로컬 +Z → +rt, 로컬 +X → +d
+      S.golfer.root.userData.stance = 'side-on';
     }
     function placeRefereeAt(x, z, aimRad) {
       var d = dirOf(aimRad);
@@ -3198,7 +4096,7 @@ img { -webkit-user-drag: none; }
         seen[b.id] = 1;
         var mesh = S.ballMeshes[b.id];
         if (!mesh) {
-          var mat = new THREE.MeshPhongMaterial({ color: b.color || '#FFFFFF', specular: 0xffffff, shininess: 46 });
+          var mat = new THREE.MeshPhongMaterial({ color: b.color || '#FFFFFF', map: S.ballSpinTex, specular: 0xffffff, shininess: 46 });
           mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 14), mat);
           S.ballsGroup.add(mesh); S.ballMeshes[b.id] = mesh;
         } else {
@@ -3212,7 +4110,7 @@ img { -webkit-user-drag: none; }
     }
     function setActiveBall(id) { S.activeBallId = id; }
 
-    /* ---------- 착지 링 / 조준선 ---------- */
+    /* ---------- 착지 링 / 조준선 (v1.2: 저탄도 캐리 26% → 긴 굴림 74% 궤적 미리보기) ---------- */
     function updateAimVisuals() {
       var geom = S.geom;
       if (!geom || !S.ballPos) { S.ring.group.visible = false; S.aimLine.visible = false; S.rollLine.visible = false; return; }
@@ -3223,30 +4121,36 @@ img { -webkit-user-drag: none; }
       var lie = S.lie || 'fairway';
       var maxDist = S.maxDist || 105;
       var exp = S.exp || 1.6;
-      // v1.1: 게이지 예약 세기(S.power)가 있으면 그 세기로 실시간 착지 미리보기, 없으면 금색 존(핀) 기준
+      // 게이지 예약 세기(S.power)가 있으면 그 세기로 실시간 미리보기, 없으면 금색 존(핀) 기준
       var p = clamp(S.power > 0.045 ? S.power : (S.needPower != null ? S.needPower : 0.55), 0.05, 1);
-      var d = dirOf(S.aim);
       var shortGame = !!(S.shortGame || lie === 'green');
       var dist0 = E.distanceForPower(p, maxDist, exp);
       // 바람·경사·러프 감속·OB 완충까지 실제 샷 계산(shotEndpoint)과 동일한 예상 지점
-      var ep = E.shotEndpoint(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame });
-      var dist = ep.effDist;
-      var lx = ep.toX, lz = ep.toZ;
-      var roll = shortGame ? 0 : dist * 0.14 * (S.slopeSign || 1);
-      var sx = lx + d.x * roll, sz = lz + d.z * roll;
+      var traj = E.shotTrajectory
+        ? E.shotTrajectory(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame })
+        : (function () {
+            var ep = E.shotEndpoint(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame });
+            return { carryX: bx + (ep.toX - bx) * 0.26, carryZ: bz + (ep.toZ - bz) * 0.26, toX: ep.toX, toZ: ep.toZ, apex: 1.2, carryFrac: 0.26 };
+          })();
+      var cx = traj.carryX, cz = traj.carryZ;   // 낮게 날아간 착지(캐리) 지점
+      var ex = traj.toX, ez = traj.toZ;         // 길게 굴러 멈추는 최종 안착 지점
+      S.lastTraj = traj;
 
-      S.ring.group.position.set(lx, 0, lz);
+      // 바깥 금색 링 = 공이 최종적으로 멈출 자리 (금색 존 = 핀 정확 안착)
+      S.ring.group.position.set(ex, 0, ez);
       var near = S.needPower != null && Math.abs(p - S.needPower) <= E.SWEET_BAND;
       var rc = near ? 0xFFE45C : 0xD4AF37;
       S.ring.outer.material.color.setHex(rc); S.ring.inner.material.color.setHex(rc);
-      S.ring.stop.position.set(sx - lx, 0.06, sz - lz);
+      // 안쪽 흰 링 = 첫 착지(캐리) 지점
+      S.ring.stop.position.set(cx - ex, 0.06, cz - ez);
 
       var ap = S.aimLine.geometry.attributes.position;
-      ap.setXYZ(0, bx, 0.09, bz); ap.setXYZ(1, lx, 0.09, lz); ap.setXYZ(2, lx, 0.09, lz); ap.setXYZ(3, lx, 0.09, lz);
+      ap.setXYZ(0, bx, 0.09, bz); ap.setXYZ(1, cx, 0.09, cz); ap.setXYZ(2, cx, 0.09, cz); ap.setXYZ(3, cx, 0.09, cz);
       ap.needsUpdate = true; S.aimLine.computeLineDistances();
       var rp = S.rollLine.geometry.attributes.position;
-      rp.setXYZ(0, lx, 0.075, lz); rp.setXYZ(1, sx, 0.075, sz); rp.setXYZ(2, sx, 0.075, sz); rp.setXYZ(3, sx, 0.075, sz);
+      rp.setXYZ(0, cx, 0.075, cz); rp.setXYZ(1, ex, 0.075, ez); rp.setXYZ(2, ex, 0.075, ez); rp.setXYZ(3, ex, 0.075, ez);
       rp.needsUpdate = true; S.rollLine.computeLineDistances();
+      S.aimMeta = { carryX: cx, carryZ: cz, toX: ex, toZ: ez, apex: traj.apex || 0, carryFrac: traj.carryFrac || 0.26 };
     }
 
     /* ---------- 샷 애니메이션 ---------- */
@@ -3260,9 +4164,20 @@ img { -webkit-user-drag: none; }
         var dx = tx - fx, dz = tz - fz;
         var carryFrac = o.carryFrac == null ? 0.8 : o.carryFrac;
         var lx = fx + dx * carryFrac, lz = fz + dz * carryFrac;
+        var travelLen = Math.hypot(dx, dz) || 1;
+        var trx = -dz / travelLen, trz = dx / travelLen;        // 진행 방향 오른쪽 단위벡터
+        var bendAmt = S.geom ? (S.geom.bend || 0) : 0;
+        var undul = (S.geom && S.geom.undulation != null) ? S.geom.undulation : 0.4;
+        var elevS = S.geom ? (S.geom.elev || 0) : 0;
+        // v1.2: 잔디 좌우 브레이크(휘는 정도) + 오르막 감속/내리막 가속 + 굴러가는 회전
+        var breakM = (o.shortGame || o.lie === 'green') ? 0 : clamp(bendAmt * 0.010 * (0.4 + undul) * travelLen / 60, -0.55, 0.55);
         S.flight = {
           id: o.id, mesh: mesh, fx: fx, fz: fz, lx: lx, lz: lz, tx: tx, tz: tz,
-          apex: o.apex == null ? 2.6 : o.apex, flightMs: o.flightMs || 950, rollMs: o.rollMs || 620,
+          apex: o.apex == null ? 1.1 : o.apex, flightMs: o.flightMs || 480, rollMs: o.rollMs || 1100,
+          rollBounce: o.rollBounce == null ? 0.07 : o.rollBounce,
+          breakM: o.rollBreak == null ? breakM : o.rollBreak,
+          easePow: elevS > 0.18 ? 2.45 : elevS < -0.18 ? 1.75 : 2.15,
+          trx: trx, trz: trz, prevX: fx, prevZ: fz, spin: 0,
           t0: S.t, impacted: false, onImpact: o.onImpact || null, resolve: resolve,
           dirX: Math.atan2(dx, dz) // 방향(카메라 추적용)
         };
@@ -3281,21 +4196,34 @@ img { -webkit-user-drag: none; }
         var t = clamp01(el / f.flightMs);
         if (!f.impacted) { f.impacted = true; if (f.onImpact) f.onImpact(); }
         var x = f.fx + (f.lx - f.fx) * t, z = f.fz + (f.lz - f.fz) * t;
-        var y = 0.09 + f.apex * Math.sin(PI * Math.pow(t, 0.82));
+        var y = 0.09 + f.apex * Math.sin(PI * Math.pow(t, 0.95));
         m.position.set(x, y, z);
+        // 비행 중 약한 역회전(백스핀 느낌)
+        if (m.rotateOnWorldAxis) { _spinAxis.set(f.tx - f.fx, 0, f.tz - f.fz).normalize(); if (_spinAxis.lengthSq() > 0) m.rotateOnWorldAxis(_spinAxis, -0.9 * (1 / 60)); }
+        f.prevX = x; f.prevZ = z;
         pushTrail(x, y, z);
         S.camMode = 'follow';
         S.camBlend = 4.0;
         var vx = f.lx - f.fx, vz = f.lz - f.fz; var vl = Math.hypot(vx, vz) || 1;
         var px = x - (vx / vl) * 4.6, pz = z - (vz / vl) * 4.6;
-        S.camPosT.set(clamp(px, -60, 60), Math.max(1.6, 1.2 + y * 0.55 + 1.0), pz);
-        S.camLookT.set(x, Math.max(0.25, y * 0.7), z);
+        S.camPosT.set(clamp(px, -60, 60), Math.max(1.55, 1.25 + y * 0.35), pz);
+        S.camLookT.set(x, Math.max(0.22, y * 0.55), z);
       } else if (el <= f.flightMs + f.rollMs) {
         var t2 = clamp01((el - f.flightMs) / f.rollMs);
-        var ease = 1 - Math.pow(1 - t2, 2.2);
-        var x2 = f.lx + (f.tx - f.lx) * ease, z2 = f.lz + (f.tz - f.lz) * ease;
-        var bounce = Math.abs(Math.sin(t2 * PI * 2.2)) * (1 - t2) * 0.28;
+        var ease = 1 - Math.pow(1 - t2, f.easePow || 2.15);
+        var lat = Math.sin(PI * t2) * (f.breakM || 0);        // 잔디 좌우 브레이크로 휘어 굴러감
+        var x2 = f.lx + (f.tx - f.lx) * ease + (f.trx || 0) * lat;
+        var z2 = f.lz + (f.tz - f.lz) * ease + (f.trz || 0) * lat;
+        var bounce = Math.abs(Math.sin(t2 * PI * 2.2)) * (1 - t2) * (f.rollBounce == null ? 0.07 : f.rollBounce);
         m.position.set(x2, 0.09 + bounce, z2);
+        // 굴러가는 공 회전(스핀): 이동한 거리 / 공 반지름(0.09m)만큼 진행 방향 축으로 회전
+        var pdx = x2 - (f.prevX == null ? f.lx : f.prevX), pdz = z2 - (f.prevZ == null ? f.lz : f.prevZ);
+        var pd = Math.hypot(pdx, pdz);
+        if (pd > 1e-5 && m.rotateOnWorldAxis) {
+          _spinAxis.set(pdz / pd, 0, -pdx / pd).normalize();
+          m.rotateOnWorldAxis(_spinAxis, pd / 0.09);
+        }
+        f.prevX = x2; f.prevZ = z2;
         pushTrail(x2, 0.12 + bounce, z2);
         var cx = f.tx, cz = f.tz;
         var dStart = Math.hypot(f.fx - S.geom.cup.x, f.fz - S.geom.cup.z);
@@ -3330,6 +4258,7 @@ img { -webkit-user-drag: none; }
 
     /* ---------- 카메라 ---------- */
     var _camFinal = new THREE.Vector3();
+    var _spinAxis = new THREE.Vector3(1, 0, 0);
     function distPointSeg2D(px, pz, ax, az, bx2, bz2) {
       var vx = bx2 - ax, vz = bz2 - az;
       var l2 = vx * vx + vz * vz || 1;
@@ -3423,6 +4352,8 @@ img { -webkit-user-drag: none; }
 
       // 깃발 흔들림
       if (S.refs && S.refs.flagCloth) S.refs.flagCloth.rotation.y = Math.sin(S.t * 3.1) * 0.35;
+      // 경사 오버레이 은은한 숨쉬기 + 연못 물결 반짝임
+      if (S.slopeGroup) S.slopeGroup.children.forEach(function (ch, ci) { if (ch.userData && ch.userData.ripple != null) ch.scale.setScalar(1 + 0.06 * Math.sin(S.t * 1.8 + ci)); });
       if (S.flagGroup) S.flagGroup.visible = S.flagOut;
 
       // 공 비행
@@ -3541,11 +4472,32 @@ img { -webkit-user-drag: none; }
       },
       debugAimVisual: function () {
         var g = S.ring && S.ring.group;
+        var m = S.aimMeta || {};
         return {
           visible: !!(g && g.visible), x: g ? g.position.x : 0, z: g ? g.position.z : 0,
           lineVisible: !!(S.aimLine && S.aimLine.visible), power: S.power, needPower: S.needPower,
-          shortGame: !!S.shortGame
+          shortGame: !!S.shortGame,
+          carryX: m.carryX, carryZ: m.carryZ, toX: m.toX, toZ: m.toZ, apex: m.apex, carryFrac: m.carryFrac,
+          slopeItems: S.slopeGroup ? S.slopeGroup.children.length : 0,
+          details: S.detailCounts || null
         };
+      },
+      debugGolfer: function () {
+        return S.golfer ? { modelInfo: S.golfer.modelInfo, custom: S.golfer.custom } : null;
+      },
+      debugCourse: function () {
+        return { courseId: S.courseId, details: S.detailCounts || null, slopeItems: S.slopeGroup ? S.slopeGroup.children.length : 0, obstacles: (S.obstacles || []).length };
+      },
+      debugBall: function (id) {
+        var m = S.ballMeshes[id || S.activeBallId];
+        return m ? {
+          x: +m.position.x.toFixed(3), y: +m.position.y.toFixed(3), z: +m.position.z.toFixed(3),
+          flight: !!S.flight, spin: S.flight ? +S.flight.spin : 0,
+          flightInfo: S.flight ? { apex: S.flight.apex, flightMs: S.flight.flightMs, rollMs: S.flight.rollMs, rollBounce: S.flight.rollBounce, breakM: S.flight.breakM, easePow: S.flight.easePow } : null,
+          quat: [+m.quaternion.x.toFixed(3), +m.quaternion.y.toFixed(3), +m.quaternion.z.toFixed(3), +m.quaternion.w.toFixed(3)],
+          stance: S.golfer ? (S.golfer.root.userData.stance || null) : null,
+          golferRotY: S.golfer ? +S.golfer.root.rotation.y.toFixed(3) : null
+        } : null;
       },
       getState: function () { return { phase: S.phase, flight: !!S.flight, theme: S.theme.time, season: S.theme.season }; },
       dispose: function () {
@@ -3643,6 +4595,7 @@ img { -webkit-user-drag: none; }
   'use strict';
 
   var D = global.PG_DATA, E = global.PG_ENGINE, SC = global.PGScene, AS = global.PG_ASSETS || {};
+  var AU = global.PG_AUDIO || null;
   var doc = global.document;
   var $ = function (id) { return doc.getElementById(id); };
   var storage = (function () { try { return global.localStorage; } catch (e) { return null; } })();
@@ -3707,75 +4660,58 @@ img { -webkit-user-drag: none; }
   function closeSheet(id) { var n = $(id); if (n) n.classList.remove('open'); }
   function closeAllSheets() { doc.querySelectorAll('.sheet.open').forEach(function (n) { n.classList.remove('open'); }); }
 
-  /* ---------- 사운드 (Web Audio API) ---------- */
+  /* ---------- 사운드 (v1.2: audio.js — 나무 클럽 타격음 + 계절·시간대 은은한 BGM) ---------- */
+  function sfxOn() { return !!(A.settings && A.settings.sfxOn); }
+  function bgmOn() { return !!(A.settings && A.settings.bgmOn); }
   var Sound = {
-    ctx: null,
-    ensure: function () {
-      if (A.settings.mute) return null;
-      try {
-        if (!this.ctx) {
-          var AC = global.AudioContext || global.webkitAudioContext;
-          if (!AC) return null;
-          this.ctx = new AC();
-        }
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-        return this.ctx;
-      } catch (e) { return null; }
+    ensure: function () { return (AU && AU.ensure) ? AU.ensure() : null; },
+    unlock: function () {
+      if (!AU) return;
+      var st = lobbyTheme();
+      AU.unlock(st.season, st.time);
+      if (AU.setEnabled) AU.setEnabled(sfxOn(), bgmOn());
+      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true);
+      else if (AU.stopBgm) AU.stopBgm();
+    },
+    applySettings: function () {
+      if (!AU || !AU.setEnabled) return;
+      AU.setEnabled(sfxOn(), bgmOn());
+      var st = lobbyTheme();
+      if (bgmOn()) AU.setBgm(st.season, st.time, true);
+      else AU.stopBgm();
+    },
+    syncTheme: function (season, time) {
+      if (!AU) return;
+      if (!bgmOn()) { AU.stopBgm(); return; }
+      if (AU.state && !AU.state().hasCtx) return;   // 첫 터치 전에는 unlock 때 시작
+      AU.setBgm(season, time, true);
     },
     tone: function (freq, dur, type, gain, delay, slideTo) {
-      var ctx = this.ensure(); if (!ctx) return;
+      if (!AU || !sfxOn()) return;
+      var ctx = AU.ensure(); if (!ctx) return;
+      AU.playRecipe('click');
       try {
         var t0 = ctx.currentTime + (delay || 0);
         var o = ctx.createOscillator(), g = ctx.createGain();
         o.type = type || 'sine';
         o.frequency.setValueAtTime(freq, t0);
-        if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+        if (slideTo && o.frequency.exponentialRampToValueAtTime) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        if (g.gain.exponentialRampToValueAtTime) { g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); }
         o.connect(g); g.connect(ctx.destination);
         o.start(t0); o.stop(t0 + dur + 0.02);
       } catch (e) {}
     },
-    noise: function (dur, gain, filterFreq, delay) {
-      var ctx = this.ensure(); if (!ctx) return;
-      try {
-        var t0 = ctx.currentTime + (delay || 0);
-        var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-        var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        var data = buf.getChannelData(0);
-        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-        var src = ctx.createBufferSource(); src.buffer = buf;
-        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq || 2400;
-        var g = ctx.createGain(); g.gain.value = gain || 0.25;
-        src.connect(f); f.connect(g); g.connect(ctx.destination);
-        src.start(t0);
-      } catch (e) {}
-    },
-    click: function () { this.tone(720, 0.06, 'sine', 0.06); },
-    hit: function (power) {
-      var p = clamp01(power || 0.6);
-      this.noise(0.09, 0.32 * (0.6 + p * 0.5), 2600 + p * 2200);
-      this.tone(180 - p * 40, 0.14, 'triangle', 0.26, 0, 70);
-      this.tone(980, 0.04, 'square', 0.05);
-    },
-    putt: function () { this.noise(0.05, 0.16, 1500); this.tone(520, 0.08, 'sine', 0.1, 0, 380); },
-    penalty: function () { this.tone(196, 0.2, 'sawtooth', 0.1, 0, 150); this.tone(147, 0.24, 'sawtooth', 0.09, 0.12, 110); },
-    holeOut: function (key) {
-      var self = this;
-      if (key === 'holeinone' || key === 'eagle') {
-        [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { self.tone(f, 0.22, 'triangle', 0.13, i * 0.09); });
-        self.noise(0.5, 0.1, 5000, 0.5);
-      } else if (key === 'birdie') {
-        [523, 659, 784, 1047].forEach(function (f, i) { self.tone(f, 0.2, 'triangle', 0.12, i * 0.1); });
-      } else if (key === 'par') {
-        [523, 659, 784].forEach(function (f, i) { self.tone(f, 0.18, 'sine', 0.1, i * 0.09); });
-      } else {
-        [392, 330].forEach(function (f, i) { self.tone(f, 0.2, 'sine', 0.09, i * 0.12); });
-      }
-    },
-    match: function () { var self = this; [659, 784, 988].forEach(function (f, i) { self.tone(f, 0.16, 'triangle', 0.1, i * 0.09); }); },
-    cheer: function () { this.noise(0.35, 0.08, 4200); }
+    noise: function () { /* v1.2: 날카로운 화투 찰싹 노이즈 제거 — audio.js 레시피 사용 */ },
+    click: function () { if (AU && sfxOn()) AU.click(); },
+    hit: function (power) { if (AU && sfxOn()) AU.hit(power); },
+    putt: function () { if (AU && sfxOn()) AU.putt(); },
+    roll: function (power, scale) { if (AU && sfxOn()) AU.roll(power, scale); },
+    cupIn: function () { if (AU && sfxOn()) AU.cupIn(); },
+    penalty: function () { if (AU && sfxOn()) AU.penalty(); },
+    holeOut: function (key) { if (AU && sfxOn()) AU.holeOut(key); },
+    match: function () { if (AU && sfxOn()) AU.match(); },
+    cheer: function () { if (AU && sfxOn()) AU.cheer(); }
   };
 
   /* ---------- Supabase REST (새 SQL 없이 기존 테이블 사용) ---------- */
@@ -3844,10 +4780,19 @@ img { -webkit-user-drag: none; }
     $('statRounds').textContent = A.stats.rounds || 0;
     $('statBest9').textContent = A.stats.best9 == null ? '-' : A.stats.best9;
     $('statHio').textContent = A.stats.holesInOne || 0;
-    $('btnMuteLobby').textContent = A.settings.mute ? '🔇' : '🔊';
+    $('btnMuteLobby').textContent = (A.settings.sfxOn || A.settings.bgmOn) ? '🔊' : '🔇';
+    var curCourse = D.COURSES[A.settings.course] || D.COURSES.A;
+    var pill = $('lobbyCoursePill'); if (pill) pill.textContent = '초급 · 중급 · 고급 코스';
+    var pair = E.coursePairFor(A.settings.course);
+    var h18 = $('chipHoles18'); if (h18) h18.textContent = '18홀 (' + E.courseLabel(pair[0]) + '+' + E.courseLabel(pair[1]) + ')';
     // 설정 칩
     doc.querySelectorAll('#setCourseChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.course === A.settings.course); });
     doc.querySelectorAll('#setHolesChips .chip').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.holes) === A.settings.holes); });
+    // v1.2: 효과음·배경음악 개별 ON/OFF 토글
+    var cs = $('chipSfx'), cb = $('chipBgm');
+    if (cs) { cs.textContent = '🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF'); cs.classList.toggle('active', !!A.settings.sfxOn); }
+    if (cb) { cb.textContent = '🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF'); cb.classList.toggle('active', !!A.settings.bgmOn); }
+    Sound.syncTheme(st.season, st.time);
     // 계절/시간 칩 (동적)
     var sbox = $('setSeasonChips');
     if (!sbox.dataset.built) {
@@ -3880,9 +4825,24 @@ img { -webkit-user-drag: none; }
   function bindLobby() {
     $('lobbyHeroImg').src = AS.hero || '';
     $('btnMuteLobby').onclick = function () {
-      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { mute: !A.settings.mute }));
-      renderLobby(); toast(A.settings.mute ? '소리를 껐어요 🔇' : '소리를 켰어요 🔊');
+      var anyOn = A.settings.sfxOn || A.settings.bgmOn;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !anyOn, bgmOn: !anyOn }));
+      Sound.applySettings(); renderLobby();
+      toast(anyOn ? '전체 소리를 껐어요 🔇' : '효과음·배경음악을 켰어요 🔊');
     };
+    var sndBox = $('setSoundChips');
+    if (sndBox) sndBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sfx-toggle],[data-bgm-toggle]'); if (!b) return;
+      Sound.ensure();
+      if (b.hasAttribute('data-sfx-toggle')) {
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn }));
+        toast('효과음 ' + (A.settings.sfxOn ? 'ON 🔊' : 'OFF 🔇'), 900);
+      } else {
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn }));
+        toast('배경음악 ' + (A.settings.bgmOn ? 'ON 🎵' : 'OFF 🔇'), 900);
+      }
+      Sound.applySettings(); renderLobby();
+    });
     $('btnGoCustomize').onclick = function () { Sound.click(); showScreen('customize'); };
     $('lobbyProfileCard').addEventListener('click', function (e) { if (e.target.closest('button')) return; showScreen('customize'); });
     $('setCourseChips').addEventListener('click', function (e) {
@@ -3918,6 +4878,7 @@ img { -webkit-user-drag: none; }
     modeSheetEl.innerHTML = '<div class="sheet-card"><div class="sheet-head"><b id="modeSheetTitle"></b><button class="icon-btn" id="modeSheetClose">✕</button></div><div class="sheet-body" id="modeSheetBody"></div></div>';
     $('app').appendChild(modeSheetEl);
     $('modeSheetClose').onclick = function () { modeSheetEl.classList.remove('open'); };
+    modeSheetEl.addEventListener('click', function (e) { if (e.target === modeSheetEl) modeSheetEl.classList.remove('open'); });
     return modeSheetEl;
   }
   function showModeSheet(title, kind) {
@@ -3940,7 +4901,7 @@ img { -webkit-user-drag: none; }
         '</div>';
     } else {
       head = '<p class="sheet-sub">9/18홀 공식 규정 엄격 적용 · 동타 시 백카운트 · 최종 금/은/동 트로피 시상 &amp; 인증샷 PNG · 전국 랭킹전 자동 등록!</p>' +
-        '<div class="ob-pen" style="background:#FBF2D9;border-color:#E7D7AA;color:#7A5E17">🏆 ' + esc(D.VENUE.name) + ' · ' + s.course + '코스 · ' + (s.holes === 18 ? 'A+B 18홀 (PAR 66)' : '9홀 (PAR 33)') + '</div>' +
+        '<div class="ob-pen" style="background:#FBF2D9;border-color:#E7D7AA;color:#7A5E17">🏆 ' + esc(E.courseName(s.course)) + ' · ' + (s.holes === 18 ? (function () { var pr = E.coursePairFor(s.course); return E.courseLabel(pr[0]) + '+' + E.courseLabel(pr[1]) + ' 18홀 (PAR 66)'; })() : '9홀 (PAR 33)') + '</div>' +
         '<div class="opt-list">' +
         '<button class="opt-btn" id="tourStartBtn"><span>🏆 대회 참가 시작<small>나 + AI 골퍼 3명 · 4인 1조 대회</small></span><span class="opt-em">입장 ›</span></button>' +
         '<button class="opt-btn" id="tourRankBtn"><span>🏅 전국 랭킹전 TOP 30<small>대회 참가 기록 순위표 보기</small></span><span class="opt-em">열기 ›</span></button>' +
@@ -4403,17 +5364,21 @@ img { -webkit-user-drag: none; }
      라운드 시작 / 홀 진행
      ============================================================ */
   function buildHoleList(courseKey, holes, practiceHole) {
+    // v1.2: 초급·중급·고급 3코스 (18홀 = 선택 난이도 + 다음 난이도, 예: 초급+중급)
     if (practiceHole) {
+      var hd = E.holeDefOf(courseKey, practiceHole);
       var c = D.COURSES[courseKey];
-      var h = c.holes[practiceHole - 1];
-      return [{ courseKey: courseKey, courseName: c.name, no: practiceHole, par: h[1], len: h[0], bend: c.bends[practiceHole - 1], elev: c.elevs[practiceHole - 1] }];
+      return [{ courseKey: courseKey, courseName: c.name, no: hd.no, par: hd.par, len: hd.len, bend: hd.bend, elev: hd.elev,
+        fwScale: hd.fwScale, obExtra: hd.obExtra, bunkerScale: hd.bunkerScale, undulation: hd.undulation }];
     }
     var list = [];
-    var keys = holes === 18 ? ['A', 'B'] : [courseKey];
+    var keys = holes === 18 ? E.coursePairFor(courseKey) : [courseKey];
     keys.forEach(function (k) {
       var cc = D.COURSES[k];
       cc.holes.forEach(function (h, i) {
-        list.push({ courseKey: k, courseName: cc.name, no: i + 1, par: h[1], len: h[0], bend: cc.bends[i], elev: cc.elevs[i] });
+        var hd = E.holeDefOf(k, i + 1);
+        list.push({ courseKey: k, courseName: cc.name, no: i + 1, par: h[1], len: h[0], bend: cc.bends[i], elev: cc.elevs[i],
+          fwScale: hd.fwScale, obExtra: hd.obExtra, bunkerScale: hd.bunkerScale, undulation: hd.undulation });
       });
     });
     return list;
@@ -4481,13 +5446,15 @@ img { -webkit-user-drag: none; }
     if (!A.scene || !A.round) return;
     var th = A.round.theme;
     A.scene.setTheme(th.season, th.time);
+    Sound.syncTheme(th.season, th.time);
   }
   var TEE_SPOTS = [{ x: 0.15, z: -0.2 }, { x: -0.75, z: -0.55 }, { x: 0.75, z: -0.55 }, { x: -0.1, z: -1.05 }];
   function startHole(index) {
     var round = A.round; if (!round) return;
     round.holeIndex = index;
     var hole = round.holeList[index];
-    var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev });
+    var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev,
+      fwScale: hole.fwScale, obExtra: hole.obExtra, bunkerScale: hole.bunkerScale, undulation: hole.undulation });
     round.geom = geom; round.cup = geom.cup;
     round.players.forEach(function (p, i) {
       p.strokes = 0; p.holedOut = false; p.teedOff = false; p.limitPrompted = false;
@@ -4591,7 +5558,8 @@ img { -webkit-user-drag: none; }
     if (cfg && cfg.shortGame) {
       el.style.display = '';
       el.className = 'shot-mode-badge ' + (cfg.mode === 'putter' ? 'putter' : 'approach');
-      el.textContent = (cfg.mode === 'putter' ? '⛳ 퍼터 모드' : '🎯 어프로치 모드') + ' · ' + Number(distToPin).toFixed(1) + 'm · 최대 ' + cfg.maxDist.toFixed(1) + 'm';
+      // v1.2: 중앙 상단 어드레스 칩 바로 아래 컴팩트 2줄 — 좌우 HUD 아이콘과 겹침 0건
+      el.innerHTML = '<span>' + (cfg.mode === 'putter' ? '⛳ 퍼터 모드' : '🎯 어프로치 모드') + '</span><small>' + Number(distToPin).toFixed(1) + 'm · 최대 ' + cfg.maxDist.toFixed(1) + 'm</small>';
     } else {
       el.style.display = 'none';
       el.className = 'shot-mode-badge';
@@ -4798,7 +5766,8 @@ img { -webkit-user-drag: none; }
       A.scene.setPhase('finish');
       A.scene.playShot({
         id: p.id, fromX: shot.fromX, fromZ: shot.fromZ, toX: shot.toX, toZ: shot.toZ,
-        apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac
+        apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac,
+        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame
       }).then(function () {
         setTimer('afterSwing', function () {
           if (A.round && A.round.turnId === p.id && !A.round.finished) setPhaseBadge(p.id === 'me' ? '어드레스' : '대기', p.id === 'me' ? '' : 'ph-wait');
@@ -4810,19 +5779,18 @@ img { -webkit-user-drag: none; }
   function computeShotResult(p, aim, ev, lie, geom) {
     var round = A.round;
     var shortGame = !!(round && round.shortGame);
-    var ep = E.shotEndpoint(geom, {
+    var traj = E.shotTrajectory(geom, {
       fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame
     });
-    var isGreen = lie === 'green';
-    var eff = ep.effDist;
+    var eff = traj.effDist;
+    // v1.2: 실제 파크골프 저탄도·런 물리 — 캐리 22% : 굴림 78%, 최고 높이 ≤1.4m(어프로치 ≤0.25m, 퍼터 ≤0.06m)
     return {
-      fromX: p.x, fromZ: p.z, toX: ep.toX, toZ: ep.toZ,
-      effDist: eff, carryFrac: isGreen ? 0.93 : (shortGame ? 0.92 : 0.8),
-      flightMs: isGreen ? 360 : (shortGame ? clamp(400 + eff * 16, 420, 900) : clamp(520 + eff * 5.5, 560, 1150)),
-      rollMs: isGreen ? clamp(260 + eff * 60, 300, 760) : (shortGame ? clamp(220 + eff * 12, 240, 560) : clamp(320 + eff * 3.5, 340, 820)),
-      apex: isGreen ? 0.03 : (shortGame ? clamp(0.28 + eff * 0.035, 0.3, 1.2) : clamp(0.9 + eff * 0.055, 1.1, 6.8)),
+      fromX: p.x, fromZ: p.z, toX: traj.toX, toZ: traj.toZ,
+      effDist: eff, carryFrac: traj.carryFrac,
+      flightMs: traj.flightMs, rollMs: traj.rollMs, apex: traj.apex, rollBounce: traj.rollBounce,
+      carryX: traj.carryX, carryZ: traj.carryZ,
       perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
-      fromLie: lie, shortGame: shortGame, bounced: ep.bounced
+      fromLie: lie, shortGame: shortGame, bounced: traj.bounced
     };
   }
   function executeMyShot(power) {
@@ -5008,7 +5976,8 @@ img { -webkit-user-drag: none; }
     var prefix = isAI ? (p.name + ' [AI] · ') : '';
     celebrate(name.en, prefix + name.ko + ' · ' + sc + '타');
     refSay('holeOut'); termBanner('holeOut');
-    Sound.holeOut(name.key);
+    Sound.cupIn();
+    setTimer('holeFanfare', function () { Sound.holeOut(name.key); }, 140);
     if (sc <= geom.par - 1 || name.key === 'holeinone') emojiReact(p, 'holeout');
     else if (isAI) emojiReact(p, 'par');
     updateRankChip();
@@ -5098,7 +6067,7 @@ img { -webkit-user-drag: none; }
     round.players.forEach(function (p) { p.scores.push(p.strokes); });
     var hole = round.holeList[round.holeIndex], geom = round.geom;
     var last = round.holeIndex + 1 >= round.holeCount;
-    $('holeSheetTitle').textContent = hole.courseKey + '코스 ' + hole.no + '홀 완료! · PAR ' + hole.par;
+    $('holeSheetTitle').textContent = (round.holeCount > 9 || round.mode === 'practice' ? E.courseLabel(hole.courseKey) + ' ' : '') + hole.no + '홀 완료! · PAR ' + hole.par;
     var rows = round.players.map(function (p) {
       var sc = p.strokes, nm = E.holeScoreName(sc, hole.par);
       return '<div class="hole-row"><div class="hr-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
@@ -5112,7 +6081,8 @@ img { -webkit-user-drag: none; }
     } else if (last) {
       totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>🏆 최종 결과 보기<small>스코어카드 · 순위 · 인증샷</small></span><span class="opt-em">결과 ›</span></button></div>';
     } else {
-      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + round.holeList[round.holeIndex + 1].courseKey + '코스 ' + round.holeList[round.holeIndex + 1].no + '홀 · PAR ' + round.holeList[round.holeIndex + 1].par + ' · ' + round.holeList[round.holeIndex + 1].len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
+      var nh = round.holeList[round.holeIndex + 1];
+      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + E.courseLabel(nh.courseKey) + ' ' + nh.no + '홀 · PAR ' + nh.par + ' · ' + nh.len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
     }
     $('holeSheetBody').innerHTML = rows + totalRow;
     openSheet('sheetHole');
@@ -5166,9 +6136,12 @@ img { -webkit-user-drag: none; }
     });
     var rankings = E.rankPlayers(round.players, round.holeCount);
     var holeParList = round.holeList.map(function (h) { return h.par; });
+    var cKeys = round.holeList.map(function (h) { return h.courseKey; });
+    var pairKeys = [];
+    cKeys.forEach(function (k) { if (pairKeys.indexOf(k) < 0) pairKeys.push(k); });
     var courseName = round.holeCount === 18 && round.mode !== 'practice'
-      ? '부주산 A+B코스' : (D.COURSES[round.courseKey].name + (round.mode === 'practice' ? ' ' + round.holeList[0].no + '홀' : ''));
-    if (round.mode === 'practice') courseName = round.holeList[0].courseName + ' ' + round.holeList[0].no + '홀';
+      ? (pairKeys.map(E.courseLabel).join('+') + ' 18홀') : (D.COURSES[round.courseKey].name + (round.mode === 'practice' ? ' ' + round.holeList[0].no + '홀' : ''));
+    if (round.mode === 'practice') courseName = E.courseName(round.courseKey) + ' ' + round.holeList[0].no + '홀';
     var meRes = rankings.filter(function (r) { return r.id === 'me'; })[0];
     var mePlayer = players.filter(function (p) { return p.id === 'me'; })[0];
     // 스탯 기록 (연습 제외)
@@ -5179,6 +6152,7 @@ img { -webkit-user-drag: none; }
     }
     A.result = {
       mode: round.mode, courseKey: round.courseKey, courseName: courseName, holes: round.holeCount,
+      holeCourseKeys: cKeys, pairKeys: pairKeys,
       players: players, rankings: rankings, holeParList: holeParList,
       totalPar: round.totalPar, myTotal: mePlayer ? mePlayer.total : 0, myRank: meRes ? meRes.rank : null,
       date: new Date(), season: round.theme.season, time: round.theme.time, roomCode: round.roomCode,
@@ -5299,14 +6273,12 @@ img { -webkit-user-drag: none; }
     var R = A.result;
     var holes = [];
     var idx = 0;
-    var keys = R.holes === 18 ? ['A', 'B'] : [R.courseKey];
-    keys.forEach(function (k) {
-      var cnt = R.holes === 18 ? 9 : R.holes;
-      for (var i = 0; i < cnt; i++) {
-        holes.push({ label: (R.holes === 18 ? k : '') + (i + 1), par: R.holeParList[idx] });
-        idx++;
-      }
-    });
+    var keys = (R.holeCourseKeys && R.holeCourseKeys.length) ? null : (R.holes === 18 ? E.coursePairFor(R.courseKey) : [R.courseKey]);
+    for (var hi2 = 0; hi2 < R.holes; hi2++) {
+      var kk = (R.holeCourseKeys && R.holeCourseKeys[hi2]) || keys[Math.floor(hi2 / 9)] || R.courseKey;
+      holes.push({ label: (R.holes === 18 ? E.courseLabel(kk) + ' ' : '') + ((hi2 % 9) + 1), par: R.holeParList[idx] });
+      idx++;
+    }
     var players = R.players.map(function (p) { return { id: p.id, name: p.name, isAI: p.isAI, scores: p.scores, color: p.color }; });
     $('resultScorecard').innerHTML = scorecardTableHTML(players, holes, {});
   }
@@ -5444,7 +6416,7 @@ img { -webkit-user-drag: none; }
           var by = hy + rr * 70;
           ctx.fillStyle = 'rgba(255,253,246,.12)'; roundRect(ctx, bx, by, bw - (rows > 1 ? 2 : 0) - 4, 58, 10); ctx.fill();
           ctx.fillStyle = 'rgba(248,244,232,.7)'; ctx.font = '700 16px ' + FONT; ctx.textAlign = 'center';
-          ctx.fillText((n > 9 ? (j < 9 ? 'A' : 'B') : '') + ((j % 9) + 1), bx + bw / 2 - 2, by + 20);
+          ctx.fillText((n > 9 ? ((R.holeCourseKeys && R.holeCourseKeys[j] ? E.courseLabel(R.holeCourseKeys[j]).charAt(0) : '')) : '') + ((j % 9) + 1), bx + bw / 2 - 2, by + 20);
           var v = me.scores[j];
           var par = R.holeParList[j];
           ctx.fillStyle = (v <= par - 1) ? '#FFE9A8' : (v > par ? '#FFB39E' : '#FFFDF6');
@@ -5456,7 +6428,7 @@ img { -webkit-user-drag: none; }
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.1.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v1.2.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -5580,7 +6552,7 @@ img { -webkit-user-drag: none; }
   function updateHoleChip() {
     var round = A.round; if (!round) return;
     var h = round.holeList[round.holeIndex];
-    $('holeChip').textContent = (round.holeCount > 9 || round.mode === 'practice' ? h.courseKey + '코스 ' : '') + h.no + '홀 · PAR ' + h.par + ' · ' + h.len + 'm';
+    $('holeChip').textContent = (round.holeCount > 9 || round.mode === 'practice' ? E.courseLabel(h.courseKey) + ' ' : '') + h.no + '홀 · PAR ' + h.par + ' · ' + h.len + 'm';
   }
   function setPhaseBadge(text, cls) {
     var b = $('phaseBadge'); b.textContent = text; b.className = 'phase-badge ' + (cls || '');
@@ -5850,7 +6822,11 @@ img { -webkit-user-drag: none; }
     body.innerHTML =
       '<div class="sheet-title">' + (round.mode === 'tournament' ? '🏆 대회 참가' : round.mode === 'practice' ? '🎯 연습하기' : round.mode === 'solo' ? '🧍 혼자 연습' : '👥 4인 1조') + '</div>' +
       '<div class="sheet-sub">' + D.COURSES[round.courseKey].name + ' · ' + round.holeCount + '홀 · ' + round.holeIndex + '/' + round.holeCount + ' 진행 중</div>' +
-      '<div class="field-label">계절</div><div class="chips" id="pauseSeasonChips">' + seasonChips + '</div>' +
+      '<div class="field-label">소리</div><div class="chips" id="pauseSoundChips">' +
+      '<button class="chip' + (A.settings.sfxOn ? ' active' : '') + '" data-psfx="1">🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF') + '</button>' +
+      '<button class="chip' + (A.settings.bgmOn ? ' active' : '') + '" data-pbgm="1">🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF') + '</button>' +
+      '</div>' +
+      '<div class="field-label" style="margin-top:9px">계절</div><div class="chips" id="pauseSeasonChips">' + seasonChips + '</div>' +
       '<div class="field-label" style="margin-top:9px">시간대</div><div class="chips" id="pauseTimeChips">' + timeChips + '</div>' +
       (round.mode === 'practice' ? '<div class="field-label" style="margin-top:9px">바람</div><button class="pill-btn gold" id="btnRerollWind" style="margin-top:5px">🌬️ 바람 바꾸기 (' + E.windLabel(round.geom.wind) + ')</button>' : '') +
       '<div class="pause-grid" style="margin-top:12px">' +
@@ -5865,6 +6841,12 @@ img { -webkit-user-drag: none; }
     });
     body.querySelectorAll('[data-ptime]').forEach(function (b) {
       b.onclick = function () { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { time: b.dataset.ptime })); applyRoundThemeFromSettings(); openPause(); };
+    });
+    body.querySelectorAll('[data-psfx]').forEach(function (b) {
+      b.onclick = function () { Sound.ensure(); A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn })); Sound.applySettings(); openPause(); };
+    });
+    body.querySelectorAll('[data-pbgm]').forEach(function (b) {
+      b.onclick = function () { Sound.ensure(); A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn })); Sound.applySettings(); openPause(); };
     });
     var rw = $('btnRerollWind');
     if (rw) rw.onclick = function () {
@@ -5886,6 +6868,7 @@ img { -webkit-user-drag: none; }
     if (!A.round) return;
     A.round.theme = E.seasonTimeOf(A.settings, new Date());
     applyThemeToScene();
+    Sound.syncTheme(A.round.theme.season, A.round.theme.time);
     Sound.click();
   }
   function showReliefSheet() {
@@ -5968,7 +6951,18 @@ img { -webkit-user-drag: none; }
         var id = b.dataset.closeSheet;
         if (id === 'sheetOb' && A.round && A.round.turnId === 'me' && !A.round.canShoot) return; // OB는 선택 필수
         closeSheet(id);
+        Sound.click();
       };
+    });
+    // v1.2: 바깥 어두운 배경 탭 시 닫기 (필수 선택 시트는 제외)
+    doc.querySelectorAll('.sheet').forEach(function (sh) {
+      sh.addEventListener('click', function (e) {
+        if (e.target !== sh) return;
+        if (sh.getAttribute('data-backdrop') !== 'close') return;
+        if (sh.id === 'sheetOb' && A.round && A.round.turnId === 'me' && !A.round.canShoot) return;
+        closeSheet(sh.id);
+        Sound.click();
+      });
     });
   }
 
@@ -5978,6 +6972,14 @@ img { -webkit-user-drag: none; }
   function init() {
     buildCustomizeStatic();
     bindLobby(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
+    var unlockOnce = function () {
+      try { Sound.unlock(); } catch (e) {}
+      doc.removeEventListener('pointerdown', unlockOnce, true);
+      doc.removeEventListener('touchstart', unlockOnce, true);
+    };
+    doc.addEventListener('pointerdown', unlockOnce, true);
+    doc.addEventListener('touchstart', unlockOnce, true);
     $('segSunglasses').innerHTML = '<button class="seg-btn" data-sung="1">😎 착용</button><button class="seg-btn" data-sung="0">🙂 벗음</button>';
     renderLobby();
     // 초기 해시(개발용 스크린 지정)
@@ -6110,7 +7112,18 @@ img { -webkit-user-drag: none; }
       holeOut(p, false);
     },
     openSheet: openSheet, closeSheet: closeSheet,
-    setFlagOut: function (out) { if (A.round) { A.round.flagOut = !!out; A.scene.setFlagOut(!!out); updateFlagButtons(); } }
+    setFlagOut: function (out) { if (A.round) { A.round.flagOut = !!out; A.scene.setFlagOut(!!out); updateFlagButtons(); } },
+    // v1.2 dev hooks
+    toggleSound: function (which) {
+      if (which === 'sfx') A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn }));
+      else A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn }));
+      Sound.applySettings(); renderLobby();
+      return { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute };
+    },
+    soundState: function () { return { settings: { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute }, audio: AU && AU.state ? AU.state() : null }; },
+    setBgm: function (season, time) { if (AU && AU.setBgm) return AU.setBgm(season, time, bgmOn()); return null; },
+    closeSheet: function (id) { closeSheet(id); },
+    openSheetById: function (id) { openSheet(id); }
   };
 
   global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };

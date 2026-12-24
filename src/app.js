@@ -5,6 +5,7 @@
   'use strict';
 
   var D = global.PG_DATA, E = global.PG_ENGINE, SC = global.PGScene, AS = global.PG_ASSETS || {};
+  var AU = global.PG_AUDIO || null;
   var doc = global.document;
   var $ = function (id) { return doc.getElementById(id); };
   var storage = (function () { try { return global.localStorage; } catch (e) { return null; } })();
@@ -69,75 +70,58 @@
   function closeSheet(id) { var n = $(id); if (n) n.classList.remove('open'); }
   function closeAllSheets() { doc.querySelectorAll('.sheet.open').forEach(function (n) { n.classList.remove('open'); }); }
 
-  /* ---------- 사운드 (Web Audio API) ---------- */
+  /* ---------- 사운드 (v1.2: audio.js — 나무 클럽 타격음 + 계절·시간대 은은한 BGM) ---------- */
+  function sfxOn() { return !!(A.settings && A.settings.sfxOn); }
+  function bgmOn() { return !!(A.settings && A.settings.bgmOn); }
   var Sound = {
-    ctx: null,
-    ensure: function () {
-      if (A.settings.mute) return null;
-      try {
-        if (!this.ctx) {
-          var AC = global.AudioContext || global.webkitAudioContext;
-          if (!AC) return null;
-          this.ctx = new AC();
-        }
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-        return this.ctx;
-      } catch (e) { return null; }
+    ensure: function () { return (AU && AU.ensure) ? AU.ensure() : null; },
+    unlock: function () {
+      if (!AU) return;
+      var st = lobbyTheme();
+      AU.unlock(st.season, st.time);
+      if (AU.setEnabled) AU.setEnabled(sfxOn(), bgmOn());
+      if (bgmOn() && AU.setBgm) AU.setBgm(st.season, st.time, true);
+      else if (AU.stopBgm) AU.stopBgm();
+    },
+    applySettings: function () {
+      if (!AU || !AU.setEnabled) return;
+      AU.setEnabled(sfxOn(), bgmOn());
+      var st = lobbyTheme();
+      if (bgmOn()) AU.setBgm(st.season, st.time, true);
+      else AU.stopBgm();
+    },
+    syncTheme: function (season, time) {
+      if (!AU) return;
+      if (!bgmOn()) { AU.stopBgm(); return; }
+      if (AU.state && !AU.state().hasCtx) return;   // 첫 터치 전에는 unlock 때 시작
+      AU.setBgm(season, time, true);
     },
     tone: function (freq, dur, type, gain, delay, slideTo) {
-      var ctx = this.ensure(); if (!ctx) return;
+      if (!AU || !sfxOn()) return;
+      var ctx = AU.ensure(); if (!ctx) return;
+      AU.playRecipe('click');
       try {
         var t0 = ctx.currentTime + (delay || 0);
         var o = ctx.createOscillator(), g = ctx.createGain();
         o.type = type || 'sine';
         o.frequency.setValueAtTime(freq, t0);
-        if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+        if (slideTo && o.frequency.exponentialRampToValueAtTime) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        if (g.gain.exponentialRampToValueAtTime) { g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); }
         o.connect(g); g.connect(ctx.destination);
         o.start(t0); o.stop(t0 + dur + 0.02);
       } catch (e) {}
     },
-    noise: function (dur, gain, filterFreq, delay) {
-      var ctx = this.ensure(); if (!ctx) return;
-      try {
-        var t0 = ctx.currentTime + (delay || 0);
-        var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-        var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        var data = buf.getChannelData(0);
-        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-        var src = ctx.createBufferSource(); src.buffer = buf;
-        var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq || 2400;
-        var g = ctx.createGain(); g.gain.value = gain || 0.25;
-        src.connect(f); f.connect(g); g.connect(ctx.destination);
-        src.start(t0);
-      } catch (e) {}
-    },
-    click: function () { this.tone(720, 0.06, 'sine', 0.06); },
-    hit: function (power) {
-      var p = clamp01(power || 0.6);
-      this.noise(0.09, 0.32 * (0.6 + p * 0.5), 2600 + p * 2200);
-      this.tone(180 - p * 40, 0.14, 'triangle', 0.26, 0, 70);
-      this.tone(980, 0.04, 'square', 0.05);
-    },
-    putt: function () { this.noise(0.05, 0.16, 1500); this.tone(520, 0.08, 'sine', 0.1, 0, 380); },
-    penalty: function () { this.tone(196, 0.2, 'sawtooth', 0.1, 0, 150); this.tone(147, 0.24, 'sawtooth', 0.09, 0.12, 110); },
-    holeOut: function (key) {
-      var self = this;
-      if (key === 'holeinone' || key === 'eagle') {
-        [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { self.tone(f, 0.22, 'triangle', 0.13, i * 0.09); });
-        self.noise(0.5, 0.1, 5000, 0.5);
-      } else if (key === 'birdie') {
-        [523, 659, 784, 1047].forEach(function (f, i) { self.tone(f, 0.2, 'triangle', 0.12, i * 0.1); });
-      } else if (key === 'par') {
-        [523, 659, 784].forEach(function (f, i) { self.tone(f, 0.18, 'sine', 0.1, i * 0.09); });
-      } else {
-        [392, 330].forEach(function (f, i) { self.tone(f, 0.2, 'sine', 0.09, i * 0.12); });
-      }
-    },
-    match: function () { var self = this; [659, 784, 988].forEach(function (f, i) { self.tone(f, 0.16, 'triangle', 0.1, i * 0.09); }); },
-    cheer: function () { this.noise(0.35, 0.08, 4200); }
+    noise: function () { /* v1.2: 날카로운 화투 찰싹 노이즈 제거 — audio.js 레시피 사용 */ },
+    click: function () { if (AU && sfxOn()) AU.click(); },
+    hit: function (power) { if (AU && sfxOn()) AU.hit(power); },
+    putt: function () { if (AU && sfxOn()) AU.putt(); },
+    roll: function (power, scale) { if (AU && sfxOn()) AU.roll(power, scale); },
+    cupIn: function () { if (AU && sfxOn()) AU.cupIn(); },
+    penalty: function () { if (AU && sfxOn()) AU.penalty(); },
+    holeOut: function (key) { if (AU && sfxOn()) AU.holeOut(key); },
+    match: function () { if (AU && sfxOn()) AU.match(); },
+    cheer: function () { if (AU && sfxOn()) AU.cheer(); }
   };
 
   /* ---------- Supabase REST (새 SQL 없이 기존 테이블 사용) ---------- */
@@ -206,10 +190,19 @@
     $('statRounds').textContent = A.stats.rounds || 0;
     $('statBest9').textContent = A.stats.best9 == null ? '-' : A.stats.best9;
     $('statHio').textContent = A.stats.holesInOne || 0;
-    $('btnMuteLobby').textContent = A.settings.mute ? '🔇' : '🔊';
+    $('btnMuteLobby').textContent = (A.settings.sfxOn || A.settings.bgmOn) ? '🔊' : '🔇';
+    var curCourse = D.COURSES[A.settings.course] || D.COURSES.A;
+    var pill = $('lobbyCoursePill'); if (pill) pill.textContent = '초급 · 중급 · 고급 코스';
+    var pair = E.coursePairFor(A.settings.course);
+    var h18 = $('chipHoles18'); if (h18) h18.textContent = '18홀 (' + E.courseLabel(pair[0]) + '+' + E.courseLabel(pair[1]) + ')';
     // 설정 칩
     doc.querySelectorAll('#setCourseChips .chip').forEach(function (b) { b.classList.toggle('active', b.dataset.course === A.settings.course); });
     doc.querySelectorAll('#setHolesChips .chip').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.holes) === A.settings.holes); });
+    // v1.2: 효과음·배경음악 개별 ON/OFF 토글
+    var cs = $('chipSfx'), cb = $('chipBgm');
+    if (cs) { cs.textContent = '🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF'); cs.classList.toggle('active', !!A.settings.sfxOn); }
+    if (cb) { cb.textContent = '🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF'); cb.classList.toggle('active', !!A.settings.bgmOn); }
+    Sound.syncTheme(st.season, st.time);
     // 계절/시간 칩 (동적)
     var sbox = $('setSeasonChips');
     if (!sbox.dataset.built) {
@@ -242,9 +235,24 @@
   function bindLobby() {
     $('lobbyHeroImg').src = AS.hero || '';
     $('btnMuteLobby').onclick = function () {
-      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { mute: !A.settings.mute }));
-      renderLobby(); toast(A.settings.mute ? '소리를 껐어요 🔇' : '소리를 켰어요 🔊');
+      var anyOn = A.settings.sfxOn || A.settings.bgmOn;
+      A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !anyOn, bgmOn: !anyOn }));
+      Sound.applySettings(); renderLobby();
+      toast(anyOn ? '전체 소리를 껐어요 🔇' : '효과음·배경음악을 켰어요 🔊');
     };
+    var sndBox = $('setSoundChips');
+    if (sndBox) sndBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sfx-toggle],[data-bgm-toggle]'); if (!b) return;
+      Sound.ensure();
+      if (b.hasAttribute('data-sfx-toggle')) {
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn }));
+        toast('효과음 ' + (A.settings.sfxOn ? 'ON 🔊' : 'OFF 🔇'), 900);
+      } else {
+        A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn }));
+        toast('배경음악 ' + (A.settings.bgmOn ? 'ON 🎵' : 'OFF 🔇'), 900);
+      }
+      Sound.applySettings(); renderLobby();
+    });
     $('btnGoCustomize').onclick = function () { Sound.click(); showScreen('customize'); };
     $('lobbyProfileCard').addEventListener('click', function (e) { if (e.target.closest('button')) return; showScreen('customize'); });
     $('setCourseChips').addEventListener('click', function (e) {
@@ -280,6 +288,7 @@
     modeSheetEl.innerHTML = '<div class="sheet-card"><div class="sheet-head"><b id="modeSheetTitle"></b><button class="icon-btn" id="modeSheetClose">✕</button></div><div class="sheet-body" id="modeSheetBody"></div></div>';
     $('app').appendChild(modeSheetEl);
     $('modeSheetClose').onclick = function () { modeSheetEl.classList.remove('open'); };
+    modeSheetEl.addEventListener('click', function (e) { if (e.target === modeSheetEl) modeSheetEl.classList.remove('open'); });
     return modeSheetEl;
   }
   function showModeSheet(title, kind) {
@@ -302,7 +311,7 @@
         '</div>';
     } else {
       head = '<p class="sheet-sub">9/18홀 공식 규정 엄격 적용 · 동타 시 백카운트 · 최종 금/은/동 트로피 시상 &amp; 인증샷 PNG · 전국 랭킹전 자동 등록!</p>' +
-        '<div class="ob-pen" style="background:#FBF2D9;border-color:#E7D7AA;color:#7A5E17">🏆 ' + esc(D.VENUE.name) + ' · ' + s.course + '코스 · ' + (s.holes === 18 ? 'A+B 18홀 (PAR 66)' : '9홀 (PAR 33)') + '</div>' +
+        '<div class="ob-pen" style="background:#FBF2D9;border-color:#E7D7AA;color:#7A5E17">🏆 ' + esc(E.courseName(s.course)) + ' · ' + (s.holes === 18 ? (function () { var pr = E.coursePairFor(s.course); return E.courseLabel(pr[0]) + '+' + E.courseLabel(pr[1]) + ' 18홀 (PAR 66)'; })() : '9홀 (PAR 33)') + '</div>' +
         '<div class="opt-list">' +
         '<button class="opt-btn" id="tourStartBtn"><span>🏆 대회 참가 시작<small>나 + AI 골퍼 3명 · 4인 1조 대회</small></span><span class="opt-em">입장 ›</span></button>' +
         '<button class="opt-btn" id="tourRankBtn"><span>🏅 전국 랭킹전 TOP 30<small>대회 참가 기록 순위표 보기</small></span><span class="opt-em">열기 ›</span></button>' +
@@ -765,17 +774,21 @@
      라운드 시작 / 홀 진행
      ============================================================ */
   function buildHoleList(courseKey, holes, practiceHole) {
+    // v1.2: 초급·중급·고급 3코스 (18홀 = 선택 난이도 + 다음 난이도, 예: 초급+중급)
     if (practiceHole) {
+      var hd = E.holeDefOf(courseKey, practiceHole);
       var c = D.COURSES[courseKey];
-      var h = c.holes[practiceHole - 1];
-      return [{ courseKey: courseKey, courseName: c.name, no: practiceHole, par: h[1], len: h[0], bend: c.bends[practiceHole - 1], elev: c.elevs[practiceHole - 1] }];
+      return [{ courseKey: courseKey, courseName: c.name, no: hd.no, par: hd.par, len: hd.len, bend: hd.bend, elev: hd.elev,
+        fwScale: hd.fwScale, obExtra: hd.obExtra, bunkerScale: hd.bunkerScale, undulation: hd.undulation }];
     }
     var list = [];
-    var keys = holes === 18 ? ['A', 'B'] : [courseKey];
+    var keys = holes === 18 ? E.coursePairFor(courseKey) : [courseKey];
     keys.forEach(function (k) {
       var cc = D.COURSES[k];
       cc.holes.forEach(function (h, i) {
-        list.push({ courseKey: k, courseName: cc.name, no: i + 1, par: h[1], len: h[0], bend: cc.bends[i], elev: cc.elevs[i] });
+        var hd = E.holeDefOf(k, i + 1);
+        list.push({ courseKey: k, courseName: cc.name, no: i + 1, par: h[1], len: h[0], bend: cc.bends[i], elev: cc.elevs[i],
+          fwScale: hd.fwScale, obExtra: hd.obExtra, bunkerScale: hd.bunkerScale, undulation: hd.undulation });
       });
     });
     return list;
@@ -843,13 +856,15 @@
     if (!A.scene || !A.round) return;
     var th = A.round.theme;
     A.scene.setTheme(th.season, th.time);
+    Sound.syncTheme(th.season, th.time);
   }
   var TEE_SPOTS = [{ x: 0.15, z: -0.2 }, { x: -0.75, z: -0.55 }, { x: 0.75, z: -0.55 }, { x: -0.1, z: -1.05 }];
   function startHole(index) {
     var round = A.round; if (!round) return;
     round.holeIndex = index;
     var hole = round.holeList[index];
-    var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev });
+    var geom = E.buildHole({ no: hole.no, par: hole.par, len: hole.len, bend: hole.bend, elev: hole.elev,
+      fwScale: hole.fwScale, obExtra: hole.obExtra, bunkerScale: hole.bunkerScale, undulation: hole.undulation });
     round.geom = geom; round.cup = geom.cup;
     round.players.forEach(function (p, i) {
       p.strokes = 0; p.holedOut = false; p.teedOff = false; p.limitPrompted = false;
@@ -953,7 +968,8 @@
     if (cfg && cfg.shortGame) {
       el.style.display = '';
       el.className = 'shot-mode-badge ' + (cfg.mode === 'putter' ? 'putter' : 'approach');
-      el.textContent = (cfg.mode === 'putter' ? '⛳ 퍼터 모드' : '🎯 어프로치 모드') + ' · ' + Number(distToPin).toFixed(1) + 'm · 최대 ' + cfg.maxDist.toFixed(1) + 'm';
+      // v1.2: 중앙 상단 어드레스 칩 바로 아래 컴팩트 2줄 — 좌우 HUD 아이콘과 겹침 0건
+      el.innerHTML = '<span>' + (cfg.mode === 'putter' ? '⛳ 퍼터 모드' : '🎯 어프로치 모드') + '</span><small>' + Number(distToPin).toFixed(1) + 'm · 최대 ' + cfg.maxDist.toFixed(1) + 'm</small>';
     } else {
       el.style.display = 'none';
       el.className = 'shot-mode-badge';
@@ -1160,7 +1176,8 @@
       A.scene.setPhase('finish');
       A.scene.playShot({
         id: p.id, fromX: shot.fromX, fromZ: shot.fromZ, toX: shot.toX, toZ: shot.toZ,
-        apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac
+        apex: shot.apex, flightMs: shot.flightMs, rollMs: shot.rollMs, carryFrac: shot.carryFrac,
+        rollBounce: shot.rollBounce, lie: p.lie, shortGame: !!shot.shortGame
       }).then(function () {
         setTimer('afterSwing', function () {
           if (A.round && A.round.turnId === p.id && !A.round.finished) setPhaseBadge(p.id === 'me' ? '어드레스' : '대기', p.id === 'me' ? '' : 'ph-wait');
@@ -1172,19 +1189,18 @@
   function computeShotResult(p, aim, ev, lie, geom) {
     var round = A.round;
     var shortGame = !!(round && round.shortGame);
-    var ep = E.shotEndpoint(geom, {
+    var traj = E.shotTrajectory(geom, {
       fromX: p.x, fromZ: p.z, aim: aim, dist: ev.dist, errorDeg: ev.errorDeg, lie: lie, shortGame: shortGame
     });
-    var isGreen = lie === 'green';
-    var eff = ep.effDist;
+    var eff = traj.effDist;
+    // v1.2: 실제 파크골프 저탄도·런 물리 — 캐리 22% : 굴림 78%, 최고 높이 ≤1.4m(어프로치 ≤0.25m, 퍼터 ≤0.06m)
     return {
-      fromX: p.x, fromZ: p.z, toX: ep.toX, toZ: ep.toZ,
-      effDist: eff, carryFrac: isGreen ? 0.93 : (shortGame ? 0.92 : 0.8),
-      flightMs: isGreen ? 360 : (shortGame ? clamp(400 + eff * 16, 420, 900) : clamp(520 + eff * 5.5, 560, 1150)),
-      rollMs: isGreen ? clamp(260 + eff * 60, 300, 760) : (shortGame ? clamp(220 + eff * 12, 240, 560) : clamp(320 + eff * 3.5, 340, 820)),
-      apex: isGreen ? 0.03 : (shortGame ? clamp(0.28 + eff * 0.035, 0.3, 1.2) : clamp(0.9 + eff * 0.055, 1.1, 6.8)),
+      fromX: p.x, fromZ: p.z, toX: traj.toX, toZ: traj.toZ,
+      effDist: eff, carryFrac: traj.carryFrac,
+      flightMs: traj.flightMs, rollMs: traj.rollMs, apex: traj.apex, rollBounce: traj.rollBounce,
+      carryX: traj.carryX, carryZ: traj.carryZ,
       perfect: !!ev.perfect, errorDeg: ev.errorDeg, power: ev.power, dist: ev.dist,
-      fromLie: lie, shortGame: shortGame, bounced: ep.bounced
+      fromLie: lie, shortGame: shortGame, bounced: traj.bounced
     };
   }
   function executeMyShot(power) {
@@ -1370,7 +1386,8 @@
     var prefix = isAI ? (p.name + ' [AI] · ') : '';
     celebrate(name.en, prefix + name.ko + ' · ' + sc + '타');
     refSay('holeOut'); termBanner('holeOut');
-    Sound.holeOut(name.key);
+    Sound.cupIn();
+    setTimer('holeFanfare', function () { Sound.holeOut(name.key); }, 140);
     if (sc <= geom.par - 1 || name.key === 'holeinone') emojiReact(p, 'holeout');
     else if (isAI) emojiReact(p, 'par');
     updateRankChip();
@@ -1460,7 +1477,7 @@
     round.players.forEach(function (p) { p.scores.push(p.strokes); });
     var hole = round.holeList[round.holeIndex], geom = round.geom;
     var last = round.holeIndex + 1 >= round.holeCount;
-    $('holeSheetTitle').textContent = hole.courseKey + '코스 ' + hole.no + '홀 완료! · PAR ' + hole.par;
+    $('holeSheetTitle').textContent = (round.holeCount > 9 || round.mode === 'practice' ? E.courseLabel(hole.courseKey) + ' ' : '') + hole.no + '홀 완료! · PAR ' + hole.par;
     var rows = round.players.map(function (p) {
       var sc = p.strokes, nm = E.holeScoreName(sc, hole.par);
       return '<div class="hole-row"><div class="hr-ava"><img src="' + portraitFor(p.portraitKey) + '" alt=""></div>' +
@@ -1474,7 +1491,8 @@
     } else if (last) {
       totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>🏆 최종 결과 보기<small>스코어카드 · 순위 · 인증샷</small></span><span class="opt-em">결과 ›</span></button></div>';
     } else {
-      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + round.holeList[round.holeIndex + 1].courseKey + '코스 ' + round.holeList[round.holeIndex + 1].no + '홀 · PAR ' + round.holeList[round.holeIndex + 1].par + ' · ' + round.holeList[round.holeIndex + 1].len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
+      var nh = round.holeList[round.holeIndex + 1];
+      totalRow = '<div class="opt-list"><button class="opt-btn" id="holeNextBtn"><span>다음 홀 ›<small>' + E.courseLabel(nh.courseKey) + ' ' + nh.no + '홀 · PAR ' + nh.par + ' · ' + nh.len + 'm</small></span><span class="opt-em">다음 홀 ›</span></button></div>';
     }
     $('holeSheetBody').innerHTML = rows + totalRow;
     openSheet('sheetHole');
@@ -1528,9 +1546,12 @@
     });
     var rankings = E.rankPlayers(round.players, round.holeCount);
     var holeParList = round.holeList.map(function (h) { return h.par; });
+    var cKeys = round.holeList.map(function (h) { return h.courseKey; });
+    var pairKeys = [];
+    cKeys.forEach(function (k) { if (pairKeys.indexOf(k) < 0) pairKeys.push(k); });
     var courseName = round.holeCount === 18 && round.mode !== 'practice'
-      ? '부주산 A+B코스' : (D.COURSES[round.courseKey].name + (round.mode === 'practice' ? ' ' + round.holeList[0].no + '홀' : ''));
-    if (round.mode === 'practice') courseName = round.holeList[0].courseName + ' ' + round.holeList[0].no + '홀';
+      ? (pairKeys.map(E.courseLabel).join('+') + ' 18홀') : (D.COURSES[round.courseKey].name + (round.mode === 'practice' ? ' ' + round.holeList[0].no + '홀' : ''));
+    if (round.mode === 'practice') courseName = E.courseName(round.courseKey) + ' ' + round.holeList[0].no + '홀';
     var meRes = rankings.filter(function (r) { return r.id === 'me'; })[0];
     var mePlayer = players.filter(function (p) { return p.id === 'me'; })[0];
     // 스탯 기록 (연습 제외)
@@ -1541,6 +1562,7 @@
     }
     A.result = {
       mode: round.mode, courseKey: round.courseKey, courseName: courseName, holes: round.holeCount,
+      holeCourseKeys: cKeys, pairKeys: pairKeys,
       players: players, rankings: rankings, holeParList: holeParList,
       totalPar: round.totalPar, myTotal: mePlayer ? mePlayer.total : 0, myRank: meRes ? meRes.rank : null,
       date: new Date(), season: round.theme.season, time: round.theme.time, roomCode: round.roomCode,
@@ -1661,14 +1683,12 @@
     var R = A.result;
     var holes = [];
     var idx = 0;
-    var keys = R.holes === 18 ? ['A', 'B'] : [R.courseKey];
-    keys.forEach(function (k) {
-      var cnt = R.holes === 18 ? 9 : R.holes;
-      for (var i = 0; i < cnt; i++) {
-        holes.push({ label: (R.holes === 18 ? k : '') + (i + 1), par: R.holeParList[idx] });
-        idx++;
-      }
-    });
+    var keys = (R.holeCourseKeys && R.holeCourseKeys.length) ? null : (R.holes === 18 ? E.coursePairFor(R.courseKey) : [R.courseKey]);
+    for (var hi2 = 0; hi2 < R.holes; hi2++) {
+      var kk = (R.holeCourseKeys && R.holeCourseKeys[hi2]) || keys[Math.floor(hi2 / 9)] || R.courseKey;
+      holes.push({ label: (R.holes === 18 ? E.courseLabel(kk) + ' ' : '') + ((hi2 % 9) + 1), par: R.holeParList[idx] });
+      idx++;
+    }
     var players = R.players.map(function (p) { return { id: p.id, name: p.name, isAI: p.isAI, scores: p.scores, color: p.color }; });
     $('resultScorecard').innerHTML = scorecardTableHTML(players, holes, {});
   }
@@ -1806,7 +1826,7 @@
           var by = hy + rr * 70;
           ctx.fillStyle = 'rgba(255,253,246,.12)'; roundRect(ctx, bx, by, bw - (rows > 1 ? 2 : 0) - 4, 58, 10); ctx.fill();
           ctx.fillStyle = 'rgba(248,244,232,.7)'; ctx.font = '700 16px ' + FONT; ctx.textAlign = 'center';
-          ctx.fillText((n > 9 ? (j < 9 ? 'A' : 'B') : '') + ((j % 9) + 1), bx + bw / 2 - 2, by + 20);
+          ctx.fillText((n > 9 ? ((R.holeCourseKeys && R.holeCourseKeys[j] ? E.courseLabel(R.holeCourseKeys[j]).charAt(0) : '')) : '') + ((j % 9) + 1), bx + bw / 2 - 2, by + 20);
           var v = me.scores[j];
           var par = R.holeParList[j];
           ctx.fillStyle = (v <= par - 1) ? '#FFE9A8' : (v > par ? '#FFB39E' : '#FFFDF6');
@@ -1818,7 +1838,7 @@
         ctx.fillStyle = 'rgba(248,244,232,.62)'; ctx.font = '700 22px ' + FONT;
         ctx.fillText('파크게임 · 남녀노소 리얼 파크골프게임  ·  공식 경기규칙 기반', W / 2, H - 86);
         ctx.fillStyle = 'rgba(248,244,232,.45)'; ctx.font = '600 20px ' + FONT;
-        ctx.fillText('v1.1.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
+        ctx.fillText('v1.2.0 · ' + (R.roomCode ? '방 코드 ' + R.roomCode + ' · ' : '') + (R.mode === 'tournament' ? '전국 랭킹전 대회' : R.mode === 'random' || R.mode === 'friend' ? '4인 1조 랜덤 매칭' : '파크게임'), W / 2, H - 52);
 
         var dataUrl = cv.toDataURL('image/png');
         resolve({ dataUrl: dataUrl, canvas: cv });
@@ -1942,7 +1962,7 @@
   function updateHoleChip() {
     var round = A.round; if (!round) return;
     var h = round.holeList[round.holeIndex];
-    $('holeChip').textContent = (round.holeCount > 9 || round.mode === 'practice' ? h.courseKey + '코스 ' : '') + h.no + '홀 · PAR ' + h.par + ' · ' + h.len + 'm';
+    $('holeChip').textContent = (round.holeCount > 9 || round.mode === 'practice' ? E.courseLabel(h.courseKey) + ' ' : '') + h.no + '홀 · PAR ' + h.par + ' · ' + h.len + 'm';
   }
   function setPhaseBadge(text, cls) {
     var b = $('phaseBadge'); b.textContent = text; b.className = 'phase-badge ' + (cls || '');
@@ -2212,7 +2232,11 @@
     body.innerHTML =
       '<div class="sheet-title">' + (round.mode === 'tournament' ? '🏆 대회 참가' : round.mode === 'practice' ? '🎯 연습하기' : round.mode === 'solo' ? '🧍 혼자 연습' : '👥 4인 1조') + '</div>' +
       '<div class="sheet-sub">' + D.COURSES[round.courseKey].name + ' · ' + round.holeCount + '홀 · ' + round.holeIndex + '/' + round.holeCount + ' 진행 중</div>' +
-      '<div class="field-label">계절</div><div class="chips" id="pauseSeasonChips">' + seasonChips + '</div>' +
+      '<div class="field-label">소리</div><div class="chips" id="pauseSoundChips">' +
+      '<button class="chip' + (A.settings.sfxOn ? ' active' : '') + '" data-psfx="1">🔊 효과음 ' + (A.settings.sfxOn ? 'ON' : 'OFF') + '</button>' +
+      '<button class="chip' + (A.settings.bgmOn ? ' active' : '') + '" data-pbgm="1">🎵 배경음악 ' + (A.settings.bgmOn ? 'ON' : 'OFF') + '</button>' +
+      '</div>' +
+      '<div class="field-label" style="margin-top:9px">계절</div><div class="chips" id="pauseSeasonChips">' + seasonChips + '</div>' +
       '<div class="field-label" style="margin-top:9px">시간대</div><div class="chips" id="pauseTimeChips">' + timeChips + '</div>' +
       (round.mode === 'practice' ? '<div class="field-label" style="margin-top:9px">바람</div><button class="pill-btn gold" id="btnRerollWind" style="margin-top:5px">🌬️ 바람 바꾸기 (' + E.windLabel(round.geom.wind) + ')</button>' : '') +
       '<div class="pause-grid" style="margin-top:12px">' +
@@ -2227,6 +2251,12 @@
     });
     body.querySelectorAll('[data-ptime]').forEach(function (b) {
       b.onclick = function () { A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { time: b.dataset.ptime })); applyRoundThemeFromSettings(); openPause(); };
+    });
+    body.querySelectorAll('[data-psfx]').forEach(function (b) {
+      b.onclick = function () { Sound.ensure(); A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn })); Sound.applySettings(); openPause(); };
+    });
+    body.querySelectorAll('[data-pbgm]').forEach(function (b) {
+      b.onclick = function () { Sound.ensure(); A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn })); Sound.applySettings(); openPause(); };
     });
     var rw = $('btnRerollWind');
     if (rw) rw.onclick = function () {
@@ -2248,6 +2278,7 @@
     if (!A.round) return;
     A.round.theme = E.seasonTimeOf(A.settings, new Date());
     applyThemeToScene();
+    Sound.syncTheme(A.round.theme.season, A.round.theme.time);
     Sound.click();
   }
   function showReliefSheet() {
@@ -2330,7 +2361,18 @@
         var id = b.dataset.closeSheet;
         if (id === 'sheetOb' && A.round && A.round.turnId === 'me' && !A.round.canShoot) return; // OB는 선택 필수
         closeSheet(id);
+        Sound.click();
       };
+    });
+    // v1.2: 바깥 어두운 배경 탭 시 닫기 (필수 선택 시트는 제외)
+    doc.querySelectorAll('.sheet').forEach(function (sh) {
+      sh.addEventListener('click', function (e) {
+        if (e.target !== sh) return;
+        if (sh.getAttribute('data-backdrop') !== 'close') return;
+        if (sh.id === 'sheetOb' && A.round && A.round.turnId === 'me' && !A.round.canShoot) return;
+        closeSheet(sh.id);
+        Sound.click();
+      });
     });
   }
 
@@ -2340,6 +2382,14 @@
   function init() {
     buildCustomizeStatic();
     bindLobby(); bindCustomize(); bindGlossary(); bindRanking(); bindMatching(); bindPlay(); bindResult();
+    // v1.2: 첫 사용자 터치 후 Web Audio 시작 (효과음 + 계절·시간대 은은한 BGM)
+    var unlockOnce = function () {
+      try { Sound.unlock(); } catch (e) {}
+      doc.removeEventListener('pointerdown', unlockOnce, true);
+      doc.removeEventListener('touchstart', unlockOnce, true);
+    };
+    doc.addEventListener('pointerdown', unlockOnce, true);
+    doc.addEventListener('touchstart', unlockOnce, true);
     $('segSunglasses').innerHTML = '<button class="seg-btn" data-sung="1">😎 착용</button><button class="seg-btn" data-sung="0">🙂 벗음</button>';
     renderLobby();
     // 초기 해시(개발용 스크린 지정)
@@ -2472,7 +2522,18 @@
       holeOut(p, false);
     },
     openSheet: openSheet, closeSheet: closeSheet,
-    setFlagOut: function (out) { if (A.round) { A.round.flagOut = !!out; A.scene.setFlagOut(!!out); updateFlagButtons(); } }
+    setFlagOut: function (out) { if (A.round) { A.round.flagOut = !!out; A.scene.setFlagOut(!!out); updateFlagButtons(); } },
+    // v1.2 dev hooks
+    toggleSound: function (which) {
+      if (which === 'sfx') A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { sfxOn: !A.settings.sfxOn }));
+      else A.settings = E.saveSettings(storage, Object.assign({}, A.settings, { bgmOn: !A.settings.bgmOn }));
+      Sound.applySettings(); renderLobby();
+      return { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute };
+    },
+    soundState: function () { return { settings: { sfxOn: A.settings.sfxOn, bgmOn: A.settings.bgmOn, mute: A.settings.mute }, audio: AU && AU.state ? AU.state() : null }; },
+    setBgm: function (season, time) { if (AU && AU.setBgm) return AU.setBgm(season, time, bgmOn()); return null; },
+    closeSheet: function (id) { closeSheet(id); },
+    openSheetById: function (id) { openSheet(id); }
   };
 
   global.PGApp = { state: A, showScreen: showScreen, startRound: startRound, sounds: Sound, dev: A.dev };

@@ -27,6 +27,11 @@
   var GREEN_WIDE_START_M = 16;      // 그린 16m 앞부터 옆 경계가 넓어짐
   var MAX_STROKES_PER_HOLE = 10;    // 홀 최대 타수(자동 마감)
   var OB_BOUNCE_M = 3.5;            // 완충 러프를 살짝 넘는 샷은 산줄기에 튕겨 안쪽에 멈춤
+  // ── v1.2: 실제 파크골프 저탄도·런(구르기) 물리 ──
+  // 로프트 0° 평면 나무 클럽 + 무거운 합성수지 공(80~95g) → 높이 거의 안 뜨고 낮게 깔려 길게 굴러간다.
+  var CARRY_FRAC = { full: 0.22, approach: 0.22, putter: 0.985 };   // 캐리 약 22% : 런 약 78%
+  var APEX_MAX = { full: 1.4, approach: 0.25, putter: 0.06 };        // 비행 최고 높이 상한(m)
+  var APEX_MIN = { full: 0.7, approach: 0.05, putter: 0.02 };
 
   var PENALTY_EVENTS = {
     OB: {
@@ -143,15 +148,65 @@
     };
   }
 
+  function hexNorm(h) { return String(h || '').trim().toLowerCase(); }
+  function mixHex(hex, target, f) {
+    function p(v) { v = parseInt(v, 16); return isFinite(v) ? v : 0; }
+    var a = hexNorm(hex).replace('#', ''), b = hexNorm(target).replace('#', '');
+    while (a.length < 6) a = '0' + a; while (b.length < 6) b = '0' + b;
+    var out = '#';
+    for (var i = 0; i < 6; i += 2) {
+      var va = p(a.slice(i, i + 2)), vb = p(b.slice(i, i + 2));
+      var m = Math.round(va + (vb - va) * f);
+      out += ('0' + clamp(m, 0, 255).toString(16)).slice(-2);
+    }
+    return out.toLowerCase();
+  }
+  // v1.2: 내 골퍼 3D 모델 스펙(순수 함수) — `내 골퍼` 3D 미리보기와 실제 플레이 3D 캐릭터가
+  // 이 하나의 스펙(buildGolfer)을 같이 쓰므로 저장된 세팅이 100% 그대로 반영된다.
+  function golferModelSpec(custom) {
+    var c = sanitizeCustom(custom);
+    var colors = customizeColors(c);
+    var age = c.age, gender = c.gender;
+    var scale = age === 'child' ? 0.74 : age === 'senior' ? 0.94 : age === 'middle' ? 0.99 : 1.0;
+    var headScale = age === 'child' ? 1.24 : 1.0;
+    var shoulderW = (gender === 'f' ? 0.163 : 0.188) * (age === 'middle' && gender === 'm' ? 1.07 : 1) * scale;
+    var hairColor = age === 'senior' ? '#ddddd6' : (age === 'child' ? '#3a2a1f' : '#2e2521');
+    var hairStyle = gender === 'f'
+      ? (age === 'senior' ? 'puffed' : age === 'child' ? 'twin' : age === 'middle' ? 'bob' : 'ponytail')
+      : (age === 'senior' ? 'short_silver' : 'short');
+    var bodyStyle = gender === 'f' ? 'skirt' : 'pants';
+    var skirtLen = gender === 'f' ? (age === 'child' ? 0.2 : age === 'senior' ? 0.34 : 0.28) : 0;
+    return {
+      nick: c.nick, gender: gender, age: age, portraitKey: c.gender + '_' + c.age,
+      scale: scale, headScale: headScale, shoulderW: shoulderW,
+      bodyStyle: bodyStyle, skirtLen: skirtLen,
+      skinColor: '#f7d3ae',
+      hairColor: hexNorm(hairColor), hairStyle: hairStyle,
+      shirtColor: '#f7f2e0', gloveColor: '#ffffff',
+      shoeColor: '#ffffff', soleColor: '#3a3a3a',
+      hat: c.hat, hatColor: hexNorm(colors.hat), hatColorDark: mixHex(colors.hat, '#000000', 0.25),
+      sunglasses: !!c.sunglasses,
+      vestColor: hexNorm(colors.vest), pantsColor: hexNorm(colors.pants),
+      clubId: c.club, clubHead: hexNorm(colors.club.head), clubShaft: hexNorm(colors.club.shaft),
+      clubAccent: hexNorm(colors.club.accent), clubGrip: hexNorm(colors.club.grip),
+      ballId: c.ball, ballColor: hexNorm(colors.ball)
+    };
+  }
+
   function defaultSettings() {
-    return { mute: false, course: 'A', holes: 9, season: 'auto', time: 'auto', practiceHole: 1 };
+    return { mute: false, sfxOn: true, bgmOn: true, course: 'A', holes: 9, season: 'auto', time: 'auto', practiceHole: 1 };
   }
   function sanitizeSettings(raw) {
     var d = defaultSettings();
     if (!raw || typeof raw !== 'object') return d;
     var out = {};
-    out.mute = !!raw.mute;
-    out.course = (raw.course === 'A' || raw.course === 'B') ? raw.course : d.course;
+    // v1.2: 효과음(sfxOn) · 배경음악(bgmOn) 개별 저장. 둘 다 끄면 전체 음소거(mute=true).
+    var legacyMute = !!raw.mute;
+    out.sfxOn = raw.sfxOn === undefined ? !legacyMute : !!raw.sfxOn;
+    out.bgmOn = raw.bgmOn === undefined ? !legacyMute : !!raw.bgmOn;
+    out.mute = !(out.sfxOn || out.bgmOn);
+    var validCourses = D && D.COURSES ? Object.keys(D.COURSES) : ['A', 'B', 'C'];
+    out.course = validCourses.indexOf(raw.course) >= 0 ? raw.course : d.course;
     out.holes = (Number(raw.holes) === 18) ? 18 : 9;
     var sIds = ['auto'].concat((D ? D.SEASONS : []).map(function (x) { return x.id; }));
     var tIds = ['auto'].concat((D ? D.TIMES : []).map(function (x) { return x.id; }));
@@ -348,6 +403,57 @@
     }
     return { toX: toX, toZ: toZ, effDist: eff, shortGame: shortGame, bounced: bounced, wind: we };
   }
+  // v1.2: 파크골프 저탄도·런 물리 프로파일 (apex·캐리/런 비율·비행/굴림 시간)
+  //  - 일반 샷: 최고 높이 0.8~1.6m, 캐리 26% : 런 74%
+  //  - 어프로치: 최고 높이 0.05~0.25m (거의 지면 굴림), 캐리 22% : 런 78%
+  //  - 퍼터(그린): 최고 높이 0.02~0.06m, 캐리 98.5% (사실상 완전 굴림)
+  function shotFlightProfile(lie, shortGame, effDist) {
+    var eff = Math.max(0, Number(effDist) || 0);
+    var isPutter = lie === 'green';
+    var isApproach = !isPutter && !!shortGame;
+    var kind = isPutter ? 'putter' : isApproach ? 'approach' : 'full';
+    var carryFrac, apex, flightMs, rollMs, rollBounce;
+    if (isPutter) {
+      carryFrac = CARRY_FRAC.putter;
+      apex = clamp(APEX_MIN.putter + eff * 0.004, APEX_MIN.putter, APEX_MAX.putter);
+      flightMs = clamp(180 + eff * 24, 200, 460);
+      rollMs = clamp(300 + eff * 95, 340, 920);
+      rollBounce = 0;
+    } else if (isApproach) {
+      carryFrac = CARRY_FRAC.approach;
+      apex = clamp(APEX_MIN.approach + eff * 0.012, APEX_MIN.approach, APEX_MAX.approach);
+      flightMs = clamp(240 + eff * 14, 280, 470);
+      rollMs = clamp(430 + eff * 22, 470, 840);
+      rollBounce = 0.035;
+    } else {
+      carryFrac = CARRY_FRAC.full;
+      apex = clamp(0.58 + eff * 0.008, APEX_MIN.full, 1.35);
+      flightMs = clamp(280 + eff * 4.2, 320, 700);
+      rollMs = clamp(680 + eff * 10.5, 760, 1900);
+      rollBounce = 0.06;
+    }
+    return {
+      kind: kind, apex: apex, apexMax: APEX_MAX[kind], carryFrac: carryFrac,
+      rollFrac: 1 - carryFrac, carryDist: eff * carryFrac, rollDist: eff * (1 - carryFrac),
+      flightMs: flightMs, rollMs: rollMs, rollBounce: rollBounce
+    };
+  }
+  // v1.2: 최종 안착점(shotEndpoint) + 저탄도 궤적 프로파일 + 캐리 지점을 한 번에 계산
+  //  앱(computeShotResult) · 3D 미리보기 · 3D playShot 이 모두 이 함수 하나를 쓴다.
+  function shotTrajectory(geom, opts) {
+    var ep = shotEndpoint(geom, opts);
+    var lie = (opts && opts.lie) || 'fairway';
+    var prof = shotFlightProfile(lie, ep.shortGame, ep.effDist);
+    var fromX = Number(opts && opts.fromX) || 0, fromZ = Number(opts && opts.fromZ) || 0;
+    var carryX = fromX + (ep.toX - fromX) * prof.carryFrac;
+    var carryZ = fromZ + (ep.toZ - fromZ) * prof.carryFrac;
+    return {
+      toX: ep.toX, toZ: ep.toZ, fromX: fromX, fromZ: fromZ,
+      effDist: ep.effDist, shortGame: ep.shortGame, bounced: ep.bounced, wind: ep.wind,
+      carryX: carryX, carryZ: carryZ, profile: prof,
+      apex: prof.apex, carryFrac: prof.carryFrac, flightMs: prof.flightMs, rollMs: prof.rollMs, rollBounce: prof.rollBounce
+    };
+  }
   // v1.1 홀 타수 상한: 파×2(최대 10타) 도달 시 더블파 마감/계속 치기 안내
   function holeStrokeLimit(par) {
     var p = Math.max(3, Number(par) || 3);
@@ -363,24 +469,72 @@
     };
   }
 
+  /* ---------- v1.2 코스 도우미 (초급·중급·고급) ---------- */
+  function courseOf(key) {
+    if (!D || !D.COURSES) return null;
+    return D.COURSES[key] || D.COURSES.A || null;
+  }
+  function courseLabel(key) { var c = courseOf(key); return c ? (c.short || c.label || c.name) : String(key || ''); }
+  function courseName(key) { var c = courseOf(key); return c ? c.name : String(key || ''); }
+  // 18홀 대회 = 선택한 난이도 + 다음 난이도 (초급→초급+중급, 중급→중급+고급, 고급→고급+초급)
+  function coursePairFor(key) {
+    var order = (D && D.COURSE_ORDER) ? D.COURSE_ORDER : ['A', 'B', 'C'];
+    var k = order.indexOf(key) >= 0 ? key : order[0];
+    var i = order.indexOf(k);
+    return [k, order[(i + 1) % order.length]];
+  }
+  function holeDefOf(courseKey, holeNo, traitOverride) {
+    var c = courseOf(courseKey);
+    var i = clamp(Math.floor(Number(holeNo) || 1), 1, c.holes.length) - 1;
+    var h = c.holes[i], tr = c.traits || {};
+    return {
+      no: i + 1, par: h[1], len: h[0], bend: c.bends[i], elev: c.elevs[i],
+      courseKey: c.id, fwScale: traitOverride && traitOverride.fwScale != null ? traitOverride.fwScale : tr.fwScale,
+      obExtra: traitOverride && traitOverride.obExtra != null ? traitOverride.obExtra : tr.obExtra,
+      bunkerScale: traitOverride && traitOverride.bunkerScale != null ? traitOverride.bunkerScale : tr.bunkerScale,
+      undulation: traitOverride && traitOverride.undulation != null ? traitOverride.undulation : tr.undulation
+    };
+  }
+
   /* ---------- 홀 형상 & 라이 ---------- */
-  // holeDef: {no, par, len, bend, elev}
+  // holeDef: {no, par, len, bend, elev, fwScale?, obExtra?, bunkerScale?, undulation?}
   function buildHole(holeDef) {
     var L = Number(holeDef.len) || 50;
     var bend = Number(holeDef.bend) || 0;
     var par = Number(holeDef.par) || 3;
-    var fwHalf = par === 3 ? 5.5 : par === 4 ? 6.5 : 7.5;
-    var obHalf = fwHalf + 4.5;
+    var fwScale = holeDef.fwScale > 0 ? Number(holeDef.fwScale) : 1;
+    var obExtra = holeDef.obExtra > 0 ? Number(holeDef.obExtra) : 4.5;
+    var bunkerScale = holeDef.bunkerScale >= 0 ? Number(holeDef.bunkerScale) : 1;
+    var undulation = holeDef.undulation >= 0 ? Number(holeDef.undulation) : 0.4;
+    var baseFw = par === 3 ? 5.5 : par === 4 ? 6.5 : 7.5;
+    var fwHalf = Math.round(baseFw * fwScale * 100) / 100;
+    var obHalf = Math.round((fwHalf + obExtra) * 100) / 100;
     var no = Number(holeDef.no) || 1;
     var rng = makeRng(no * 7919 + par * 131 + Math.round(L));
     var cup = { x: bend, z: -L };
     var bunkers = [];
-    if (par === 3) {
-      bunkers.push({ x: bend + (no % 2 ? 3.2 : -3.2), z: -(L * 0.86), r: 2.2 });
-      if (no % 3 === 0) bunkers.push({ x: bend - 3.0, z: -(L * 0.72), r: 1.9 });
+    var rMul = 0.78 + 0.22 * clamp(bunkerScale, 0.3, 1.6);
+    if (bunkerScale < 0.5) {
+      // 초급: 벙커 최소 — 파3는 3의 배수 홀에만 작은 그린 옆 벙커 1개, 파4/5는 그린 옆 1개
+      if (par === 3) {
+        if (no % 3 === 0) bunkers.push({ x: bend + (no % 2 ? 3.4 : -3.4), z: -(L * 0.88), r: 1.7 * rMul });
+      } else {
+        bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.2, z: -(L * 0.9), r: 1.8 * rMul });
+      }
+    } else if (bunkerScale < 1.2) {
+      // 중급: 기존 수준의 그린 앞뒤 벙커
+      if (par === 3) {
+        bunkers.push({ x: bend + (no % 2 ? 3.2 : -3.2), z: -(L * 0.86), r: 2.2 });
+        if (no % 3 === 0) bunkers.push({ x: bend - 3.0, z: -(L * 0.72), r: 1.9 });
+      } else {
+        bunkers.push({ x: centerXOf(L, bend, L * 0.62) + (no % 2 ? 1 : -1) * (fwHalf - 1.6), z: -(L * 0.62), r: 2.5 });
+        bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.0, z: -(L * 0.9), r: 2.0 });
+      }
     } else {
-      bunkers.push({ x: centerXOf(L, bend, L * 0.62) + (no % 2 ? 1 : -1) * (fwHalf - 1.6), z: -(L * 0.62), r: 2.5 });
-      bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.0, z: -(L * 0.9), r: 2.0 });
+      // 고급: 페어웨이 중간 벙커 + 그린 양쪽 벙커
+      bunkers.push({ x: centerXOf(L, bend, L * 0.58) + (no % 2 ? 1 : -1) * (fwHalf - 1.2), z: -(L * 0.58), r: 2.5 * rMul });
+      bunkers.push({ x: bend + (no % 2 ? -1 : 1) * 3.3, z: -(L * 0.88), r: 2.2 * rMul });
+      if (par >= 4) bunkers.push({ x: centerXOf(L, bend, L * 0.38) + (no % 2 ? -1 : 1) * (fwHalf - 1.4), z: -(L * 0.38), r: 2.1 * rMul });
     }
     var windDir = Math.round(rng() * 360);
     var windSpeed = Math.round((0.4 + rng() * 2.8) * 10) / 10;
@@ -391,6 +545,7 @@
       fwHalf: fwHalf, obHalf: obHalf, greenR: GREEN_RADIUS_M, cup: cup,
       obBehind: GREEN_RADIUS_M + GREEN_BEHIND_BUFFER_M,
       greenSideExtra: GREEN_SIDE_EXTRA_M, greenWideStart: L - GREEN_WIDE_START_M,
+      undulation: undulation, fwScale: fwScale, bunkerScale: bunkerScale,
       bunkers: bunkers, wind: { dirDeg: windDir, speed: windSpeed }
     };
   }
@@ -445,7 +600,9 @@
   function slopeDelta(geom, x, z) {
     // 티(0)에서 컵(-len)까지 고도차를 진행률에 비례해 남은 고도차로 계산 (양수 = 컵이 높음 = 오르막)
     var prog = geom.len > 0 ? clamp01((-z) / geom.len) : 1;
-    return geom.elev * (1 - prog);
+    var u = geom.undulation == null ? 0.4 : Number(geom.undulation);
+    var undulMul = 0.8 + 0.4 * clamp(u, 0, 1.2);   // 초급 완만 · 고급 강한 경사
+    return geom.elev * (1 - prog) * undulMul;
   }
   function slopeLabel(geom, x, z) {
     var dy = slopeDelta(geom, x, z);
@@ -733,17 +890,20 @@
     SHORT_GAME_DIST_M: SHORT_GAME_DIST_M, SHORT_GAME_MIN_MAX_M: SHORT_GAME_MIN_MAX_M, SHORT_GAME_SCALE: SHORT_GAME_SCALE,
     GREEN_BEHIND_BUFFER_M: GREEN_BEHIND_BUFFER_M, GREEN_SIDE_EXTRA_M: GREEN_SIDE_EXTRA_M,
     MAX_STROKES_PER_HOLE: MAX_STROKES_PER_HOLE, OB_BOUNCE_M: OB_BOUNCE_M,
+    CARRY_FRAC: CARRY_FRAC, APEX_MAX: APEX_MAX, APEX_MIN: APEX_MIN,
     PENALTY_EVENTS: PENALTY_EVENTS,
     LS_PROFILE: LS_PROFILE, LS_SETTINGS: LS_SETTINGS, LS_STATS: LS_STATS, LS_RANK_LOCAL: LS_RANK_LOCAL,
     makeRng: makeRng, shuffle: shuffle, clamp: clamp, clamp01: clamp01, hypot2: hypot2,
     defaultCustom: defaultCustom, sanitizeCustom: sanitizeCustom, loadCustom: loadCustom, saveCustom: saveCustom,
-    portraitKeyOf: portraitKeyOf, customizeColors: customizeColors,
+    portraitKeyOf: portraitKeyOf, customizeColors: customizeColors, golferModelSpec: golferModelSpec, mixHex: mixHex,
+    courseOf: courseOf, courseLabel: courseLabel, courseName: courseName, coursePairFor: coursePairFor, holeDefOf: holeDefOf,
     defaultSettings: defaultSettings, sanitizeSettings: sanitizeSettings, loadSettings: loadSettings, saveSettings: saveSettings,
     defaultStats: defaultStats, loadStats: loadStats, saveStats: saveStats, recordRound: recordRound,
     applyPenalty: applyPenalty, reliefPosition: reliefPosition,
     clampToSafeArea: clampToSafeArea, safeReliefPosition: safeReliefPosition, aimBaseToCup: aimBaseToCup,
     obLimitAt: obLimitAt, obBehindOf: obBehindOf,
     shotModeOf: shotModeOf, shotConfigFor: shotConfigFor, shotEndpoint: shotEndpoint, findInBoundsPoint: findInBoundsPoint,
+    shotFlightProfile: shotFlightProfile, shotTrajectory: shotTrajectory,
     holeStrokeLimit: holeStrokeLimit, holeLimitInfo: holeLimitInfo,
     buildHole: buildHole, centerX: centerX, centerXOf: centerXOf, classifyLie: classifyLie,
     distToCup: distToCup, slopeDelta: slopeDelta, slopeLabel: slopeLabel, windLabel: windLabel, windEffect: windEffect,

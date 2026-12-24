@@ -84,29 +84,40 @@
     club: '클럽 규격 · 성인 길이 86cm 이하 · 무게 600g 이하 · 라이각 65~72° · α 90(+1)° · β 0° 이상 · 보강재 8mm 이하'
   };
 
-  /* ---------- 목포 부주산국제 파크골프장 (27홀 · 실거리/파) ---------- */
-  var VENUE = { key: 'buju', name: '목포 부주산국제 파크골프장', short: '부주산' };
+  /* ---------- 난이도별 3코스 (초급 · 중급 · 고급 · 각 9홀 Par 33) ---------- */
+  /* traits: 페어웨이 넓이 배율(fwScale) · OB 여유(obExtra m) · 벙커 배율(bunkerScale) ·
+     지형 언듈레이션(undulation 0~1) — buildHole(holeDef)에 그대로 전달됩니다. */
   var COURSES = {
     A: {
-      id: 'A', name: '부주산 A코스', total: 608, par: 33,
+      id: 'A', key: 'beginner', name: '초급 코스', short: '초급', label: '초급', level: 1,
+      desc: '넓은 평지 페어웨이 · 벙커 최소 · 완만한 직선 위주 — 입문·어르신 친화',
+      total: 608, par: 33,
       holes: [[49, 3], [80, 4], [50, 3], [43, 3], [49, 3], [61, 4], [78, 4], [73, 4], [125, 5]],
-      bends:   [0, 6, 0, -3, 0, -5, 7, 5, -10],
-      elevs:   [0.4, 0.9, -0.3, 0.2, 0.5, 0.8, 1.1, 0.6, 1.4]
+      bends:   [0, 3, 0, -2, 0, -3, 4, 3, -5],
+      elevs:   [0.4, 0.5, -0.2, 0.1, 0.3, 0.4, 0.6, 0.4, 0.8],
+      traits:  { fwScale: 1.38, obExtra: 5.6, bunkerScale: 0.35, undulation: 0.15 }
     },
     B: {
-      id: 'B', name: '부주산 B코스', total: 593, par: 33,
+      id: 'B', key: 'intermediate', name: '중급 코스', short: '중급', label: '중급', level: 2,
+      desc: '완만한 오르막·내리막 · 도그레그 · 벙커 배치',
+      total: 593, par: 33,
       holes: [[55, 3], [55, 3], [70, 4], [52, 3], [71, 4], [65, 4], [64, 4], [61, 3], [100, 5]],
-      bends:   [0, -4, 7, 0, -6, 4, -4, 3, 8],
-      elevs:   [0.3, 0.5, 0.8, -0.2, 0.6, 0.4, 0.9, 0.5, 1.2]
+      bends:   [0, -7, 9, 0, -8, 6, -6, 4, 10],
+      elevs:   [0.4, 0.7, -0.3, 0.2, 0.7, 0.5, -0.4, 0.5, 1.0],
+      traits:  { fwScale: 1.0, obExtra: 4.5, bunkerScale: 1.0, undulation: 0.55 }
     },
     C: {
-      id: 'C', name: '부주산 C코스', total: 558, par: 33,
+      id: 'C', key: 'advanced', name: '고급 코스', short: '고급', label: '고급', level: 3,
+      desc: '좁은 페어웨이 · 깊은 커브 · 강한 경사·언듈레이션 · 벙커·타이트한 OB',
+      total: 558, par: 33,
       holes: [[64, 4], [41, 3], [102, 5], [56, 3], [62, 4], [44, 3], [61, 4], [52, 3], [76, 4]],
-      bends:   [0, 0, -8, 0, 5, 0, -5, 3, 6],
-      elevs:   [0.6, 0.2, 1.1, 0.4, 0.7, 0.3, 0.8, 0.5, 0.9]
+      bends:   [0, -12, 14, 5, -13, -7, 13, -9, 16],
+      elevs:   [0.8, 1.3, -1.0, 0.6, 1.1, 0.9, -0.9, 0.8, 1.6],
+      traits:  { fwScale: 0.78, obExtra: 3.2, bunkerScale: 1.5, undulation: 1.0 }
     }
   };
-  var CLUBHOUSE = '부주산 클럽하우스';
+  var COURSE_ORDER = ['A', 'B', 'C'];
+  var CLUBHOUSE = '파크게임 클럽하우스';
 
   /* ---------- 사계절 × 시간대 ---------- */
   var SEASONS = [
@@ -158,8 +169,8 @@
     { term: '그린', en: 'Green', cat: '코스·시설', def: '홀컵이 있는 짧게 깎은 퍼팅 구역. 지름 5m 정도, 경사도 3% 내외(주변 10m ±15도 이내)입니다.', rule: '검정규정 제8조①5' },
     { term: '홀컵', en: 'Hole cup', cat: '코스·시설', def: '공을 넣는 구멍. 내경 200mm, 깊이 170mm 이상(울림판 상부 100mm), 외경 210mm(설치물 기준 220mm 내외)입니다.', rule: '검정규정 제8조·제9조' },
     { term: '깃대', en: 'Flagstick', cat: '코스·시설', def: '홀컵에 꽂는 막대. 길이 2000~2500mm, 지름 13mm, 높이 2m 이상이며 적색·백색 교차 도색입니다.', rule: '검정규정 제9조⑥' },
-    { term: '깃발', en: 'Flag', cat: '코스·시설', def: '깃대에 다는 천. 400mm×300mm이며 A코스는 적색 바탕 백색 글자, B코스는 청색 바탕 백색 글자입니다.', rule: '검정규정 제9조⑥' },
-    { term: '홀 표지판', en: 'Hole sign', cat: '코스·시설', def: '400mm×300mm 내외. 코스명·홀명·파 수·거리를 표기하며 A코스는 적색, B코스는 청색 바탕에 흑색 글자입니다.', rule: '검정규정 제9조③' },
+    { term: '깃발', en: 'Flag', cat: '코스·시설', def: '깃대에 다는 천. 400mm×300mm이며 코스 구분에 따라 초급은 적색, 중급은 청색, 고급은 금색 바탕에 글자를 넣습니다.', rule: '검정규정 제9조⑥' },
+    { term: '홀 표지판', en: 'Hole sign', cat: '코스·시설', def: '400mm×300mm 내외. 코스명·홀명·파 수·거리를 표기하며 초급은 적색, 중급은 청색, 고급은 금색 바탕에 흑색 글자입니다.', rule: '검정규정 제9조③' },
     { term: 'OB 말뚝 · OB 선', en: 'OB stake & line', cat: '코스·시설', def: '흰색 말뚝(직경 40mm·길이 400mm)을 2~3m 간격으로 세우고 둘레에 5mm 두께의 OB 선을 두릅니다.', rule: '검정규정 제8조·제9조' },
     { term: 'OB', en: 'Out of Bounds', cat: '규칙·벌타', def: '코스 밖 구역. OB 말뚝과 OB 선 바깥으로 공이 나간 경우입니다.', rule: '경기규칙 제23조' },
     { term: 'OB 티', en: 'OB tee', cat: '코스·시설', def: 'OB 구제 시 2클럽 후방 반원 대신 이용할 수 있는 지정 티입니다.', rule: '경기규칙 제23조' },
@@ -190,7 +201,7 @@
     { term: '파', en: 'Par', cat: '점수·순위', def: '기준타수와 같은 타수. 파3·파4·파5가 있습니다.', rule: '검정규정 제8조' },
     { term: '보기', en: 'Bogey', cat: '점수·순위', def: '기준타수보다 1타 많은 성적.', rule: '점수 명칭' },
     { term: '더블보기', en: 'Double bogey', cat: '점수·순위', def: '기준타수보다 2타 많은 성적.', rule: '점수 명칭' },
-    { term: '기준타수', en: 'Par 33', cat: '점수·순위', def: '1개 코스의 파 합계. 9홀은 파3 4개·파4 4개·파5 1개로 33타, 18홀은 66타(A·B코스)입니다.', rule: '검정규정 제8조①1' },
+    { term: '기준타수', en: 'Par 33', cat: '점수·순위', def: '1개 코스의 파 합계. 9홀은 파3 4개·파4 4개·파5 1개로 33타, 18홀은 66타(9홀 코스 2개)입니다.', rule: '검정규정 제8조①1' },
     { term: '홀 거리', en: 'Hole length', cat: '점수·순위', def: '티잉 그라운드 중앙에서 그린의 홀까지 거리. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 500~790m입니다.', rule: '검정규정 제8조①3' },
     { term: '백카운트', en: 'Back-count', cat: '점수·순위', def: '동타일 때 마지막 홀부터 거꾸로 6·3·1홀 타수를 비교해 순위를 정하는 방식입니다.', rule: '대회규정 제9조②' },
     { term: '서든데스', en: 'Sudden death', cat: '점수·순위', def: '동타일 때 한 홀씩 이어 쳐 승부를 가리는 연장 방식입니다.', rule: '대회규정 제9조②' },
@@ -210,7 +221,7 @@
     { id: 'r-marker', title: '마커 규칙', term: '마커', text: '홀컵을 바라보고 공 뒤에 마크하며 클럽헤드 2개까지 이동할 수 있습니다. 세컨드 샷부터 20m 이내에서 마크를 요구할 수 있고, 마크 없이 공을 집으면 2벌타(요구 불응은 부칙상 매너위반)입니다.', ref: '경기규칙 제21-1~21-4조' },
     { id: 'r-tie', title: '동타 · 백카운트', term: '백카운트', text: '동타일 때는 대회요강에 미리 공지한 방법(서든데스 또는 백카운트)으로 순위를 정합니다. 백카운트는 마지막 홀부터 거꾸로 6·3·1홀 타수를 비교합니다.', ref: '대회규정 제9조②' },
     { id: 'r-swing', title: '헛스윙 · 연습 스윙', term: '헛스윙', text: '헛스윙으로 공이 정지해 있으면 스트로크가 아니고, 공이 움직이면 스트로크입니다. 연습 스윙은 1회 허용하고 공에 맞으면 스트로크, 2회 이상은 매너위반입니다.', ref: '경기규칙 제17조②·제15-2조④·부칙 3' },
-    { id: 'r-course', title: '코스 구성 · 기준타수', term: '기준타수', text: '9홀은 파3 4개·파4 4개·파5 1개로 기준타수 33타(A코스), 18홀은 66타(A·B코스)입니다. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 총 500~790m입니다.', ref: '검정규정 제8조' },
+    { id: 'r-course', title: '코스 구성 · 기준타수', term: '기준타수', text: '9홀은 파3 4개·파4 4개·파5 1개로 기준타수 33타, 18홀은 66타입니다. 파3 40~60m, 파4 60~100m, 파5 100~150m, 9홀 총 500~790m입니다.', ref: '검정규정 제8조' },
     { id: 'r-dogleg', title: '도그레그 · 그린', term: '도그레그', text: '도그레그 홀은 휘어짐 135도 이상을 유지합니다. 그린은 지름 5m 정도, 경사도 3% 내외(그린 주변 10m ±15도 이내), 페어웨이 종방향 구배 15% 이내입니다.', ref: '검정규정 제8조①5' },
     { id: 'r-disq', title: '실격 사유', term: '실격', text: '합의 반칙(전원), 서명 누락·미제출·적게 기록, 연습 스트로크, 용구 위반, 경기 시작 후 도착, 컵인 없이 다음 홀 티샷(해당 홀 실격), 분실구 예비 공 없음.', ref: '경기규칙 제9조·제12조·제13조·제19-1조·제23조' },
     { id: 'r-manner', title: '매너 · 복장', term: '매너위반', text: '연습 스윙 2회 이상, 마크 요구 불응 등은 매너위반입니다. 복장·휴대품 제한(안면가리개·등산화 금지) 규정이 있습니다.', ref: '부칙 1 · 대회규정 제12조④' }
@@ -235,7 +246,7 @@
     { id: 'obstake', name: 'OB 말뚝 · OB 선', icon: '🚩', chips: ['직경 40mm', '길이 400mm', '2~3m 간격', 'OB 선 5mm'],
       facts: ['흰색 말뚝으로 OB 구역 표시', '수리지 표시는 상단 청색 말뚝'], ref: '검정규정 제8조·제9조' },
     { id: 'sign', name: '홀 표지판', icon: '🪧', chips: ['400mm × 300mm 내외'],
-      facts: ['코스명·홀명·파 수·거리 표기', 'A코스 적색 바탕 · B코스 청색 바탕에 흑색 글자'], ref: '검정규정 제9조③' }
+      facts: ['코스명·홀명·파 수·거리 표기', '초급 적색 · 중급 청색 · 고급 금색 바탕에 흑색 글자'], ref: '검정규정 제9조③' }
   ];
 
   /* ---------- 심판 판정 멘트 ---------- */
@@ -283,7 +294,7 @@
   var STORE_TITLE = '파크게임 · 남녀노소 리얼 파크골프게임';
   var APP_NAME = '파크게임';
   var APP_ID = 'com.khslab.parkgame';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var SUPABASE = {
     url: 'https://jkpmnczmtgznkpdmziun.supabase.co',
     key: 'sb_publishable_eoblh_OVG75tSOKYXiPbUg_V2UdWUMv',
@@ -297,7 +308,7 @@
     HAT_TYPES: HAT_TYPES, HAT_COLORS: HAT_COLORS, VEST_COLORS: VEST_COLORS,
     PANTS_COLORS: PANTS_COLORS, BALL_COLORS: BALL_COLORS, CLUBS: CLUBS,
     EQUIP_SPEC: EQUIP_SPEC, EQUIP_TIPS: EQUIP_TIPS,
-    VENUE: VENUE, COURSES: COURSES, CLUBHOUSE: CLUBHOUSE,
+    COURSES: COURSES, COURSE_ORDER: COURSE_ORDER, CLUBHOUSE: CLUBHOUSE,
     SEASONS: SEASONS, TIMES: TIMES,
     AI_GOLFERS: AI_GOLFERS, TERMS: TERMS, RULES: RULES, EQUIPMENT: EQUIPMENT,
     REF_CALLS: REF_CALLS, TERM_BANNERS: TERM_BANNERS, SUPABASE: SUPABASE

@@ -23,7 +23,7 @@
   <section class="screen active" id="scr-lobby">
     <div class="lobby-scroll">
       <div class="lobby-hero" id="lobbyHero">
-        <img id="lobbyHeroImg" alt="부주산 파크골프장 일러스트" draggable="false">
+        <img id="lobbyHeroImg" alt="초급·중급·고급 파크골프 코스 일러스트" draggable="false">
         <div class="hero-shade"></div>
         <div class="hero-top">
           <div class="brand">
@@ -37,7 +37,7 @@
         </div>
         <div class="hero-caption">
           <span class="hero-pill" id="lobbyWeatherPill">🌸 봄 · ☀️ 낮</span>
-          <span class="hero-pill">목포 부주산 A·B코스</span>
+          <span class="hero-pill" id="lobbyCoursePill">초급 · 중급 · 고급 코스</span>
         </div>
       </div>
 
@@ -96,15 +96,23 @@
           <div class="set-row">
             <span class="set-label">코스</span>
             <div class="chips" id="setCourseChips">
-              <button class="chip" data-course="A">부주산 A</button>
-              <button class="chip" data-course="B">부주산 B</button>
+              <button class="chip" data-course="A">🟢 초급</button>
+              <button class="chip" data-course="B">🔵 중급</button>
+              <button class="chip" data-course="C">🟡 고급</button>
             </div>
           </div>
           <div class="set-row">
             <span class="set-label">홀 수</span>
             <div class="chips" id="setHolesChips">
               <button class="chip" data-holes="9">9홀</button>
-              <button class="chip" data-holes="18">18홀 (A+B)</button>
+              <button class="chip" data-holes="18" id="chipHoles18">18홀 (초급+중급)</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">소리</span>
+            <div class="chips" id="setSoundChips">
+              <button class="chip" id="chipSfx" data-sfx-toggle="1">🔊 효과음 ON</button>
+              <button class="chip" id="chipBgm" data-bgm-toggle="1">🎵 배경음악 ON</button>
             </div>
           </div>
           <div class="set-row">
@@ -117,7 +125,7 @@
           </div>
         </div>
 
-        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.1.0</p>
+        <p class="lobby-foot">대한파크골프협회 공개 경기규칙 · 검정규정(2026.07.14) 기반 · v1.2.0</p>
       </div>
     </div>
   </section>
@@ -355,7 +363,7 @@
     </div>
 
     <!-- 오버레이: 스코어카드 -->
-    <div class="sheet" id="sheetScorecard">
+    <div class="sheet" id="sheetScorecard" data-backdrop="close">
       <div class="sheet-card wide">
         <div class="sheet-head"><b>📋 스코어카드</b><button class="icon-btn" data-close-sheet="sheetScorecard">✕</button></div>
         <div class="sheet-body" id="scorecardBody"></div>
@@ -368,14 +376,14 @@
         <div class="sheet-body" id="obBody"></div>
       </div>
     </div>
-    <div class="sheet" id="sheetRelief">
+    <div class="sheet" id="sheetRelief" data-backdrop="close">
       <div class="sheet-card">
         <div class="sheet-head"><b>🛟 구제 선택</b><button class="icon-btn" data-close-sheet="sheetRelief">✕</button></div>
         <div class="sheet-body" id="reliefBody"></div>
       </div>
     </div>
     <!-- 오버레이: 일시정지 -->
-    <div class="sheet" id="sheetPause">
+    <div class="sheet" id="sheetPause" data-backdrop="close">
       <div class="sheet-card">
         <div class="sheet-head"><b>⏸ 잠시 멈춤</b><button class="icon-btn" data-close-sheet="sheetPause">✕</button></div>
         <div class="sheet-body" id="pauseBody"></div>
@@ -389,7 +397,7 @@
       </div>
     </div>
     <!-- 오버레이: 용어 빠른 도감 -->
-    <div class="sheet" id="sheetQuickGlossary">
+    <div class="sheet" id="sheetQuickGlossary" data-backdrop="close">
       <div class="sheet-card wide">
         <div class="sheet-head"><b>📖 용어 · 규칙 빠른 도감</b><button class="icon-btn" data-close-sheet="sheetQuickGlossary">✕</button></div>
         <div class="sheet-body" id="quickGlossaryBody"></div>
@@ -403,7 +411,7 @@
       <div class="result-head">
         <div class="kicker" id="resultKicker">ROUND COMPLETE</div>
         <h1 id="resultTitle">라운딩 완료!</h1>
-        <div class="result-sub" id="resultSub">부주산 A코스 · 9홀</div>
+        <div class="result-sub" id="resultSub">초급 코스 · 9홀</div>
       </div>
       <div class="podium" id="resultPodium"></div>
       <div class="trophy-note" id="resultTrophyNote"></div>
@@ -438,6 +446,7 @@
 <script>/*__ASSETS__*/</script>
 <script>/*__DATA__*/</script>
 <script>/*__ENGINE__*/</script>
+<script>/*__AUDIO__*/</script>
 <script>/*__SCENE__*/</script>
 <script>/*__APP__*/</script>
 </body>

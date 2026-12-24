@@ -246,33 +246,36 @@
     return new THREE.Mesh(g, mat);
   }
 
-  /* ---------- 관절 골퍼 ---------- */
+  /* ---------- 관절 골퍼 (v1.2: E.golferModelSpec 하나로 미리보기·플레이 100% 통일) ---------- */
   function buildGolfer(custom) {
     var c = E.sanitizeCustom(custom);
+    var spec = E.golferModelSpec ? E.golferModelSpec(c) : null;
     var colors = E.customizeColors(c);
-    var age = c.age, gender = c.gender;
-    var scale = age === 'child' ? 0.74 : age === 'senior' ? 0.94 : age === 'middle' ? 0.99 : 1.0;
-    var headScale = age === 'child' ? 1.24 : 1.0;
-    var shoulderW = (gender === 'f' ? 0.163 : 0.188) * (age === 'middle' && gender === 'm' ? 1.07 : 1) * scale;
-    var skinC = 0xF7D3AE;
-    var hairC = age === 'senior' ? 0xDDDAD2 : 0x2E2521;
+    if (!spec) {
+      spec = { gender: c.gender, age: c.age, scale: 1, headScale: 1, shoulderW: 0.17, hairColor: '#2e2521', hairStyle: 'short',
+        hat: c.hat, hatColor: colors.hat, hatColorDark: colors.hat, sunglasses: !!c.sunglasses, vestColor: colors.vest,
+        pantsColor: colors.pants, shirtColor: '#f7f2e0', skinColor: '#f7d3ae', clubHead: colors.club.head, clubShaft: colors.club.shaft,
+        clubAccent: colors.club.accent, clubGrip: colors.club.grip, bodyStyle: c.gender === 'f' ? 'skirt' : 'pants', skirtLen: 0.28 };
+    }
+    var age = spec.age, gender = spec.gender;
+    var scale = spec.scale, headScale = spec.headScale, shoulderW = spec.shoulderW;
 
     var M = {
-      skin: new THREE.MeshLambertMaterial({ color: skinC }),
-      hair: new THREE.MeshLambertMaterial({ color: hairC }),
-      shirt: new THREE.MeshLambertMaterial({ color: 0xF7F2E0 }),
-      vest: new THREE.MeshLambertMaterial({ color: colors.vest }),
-      pants: new THREE.MeshLambertMaterial({ color: colors.pants }),
-      shoe: new THREE.MeshLambertMaterial({ color: 0xFFFFFF }),
-      sole: new THREE.MeshLambertMaterial({ color: 0x3A3A3A }),
-      hat: new THREE.MeshLambertMaterial({ color: colors.hat }),
-      hatDark: new THREE.MeshLambertMaterial({ color: mix(colors.hat, '#000000', 0.25) }),
+      skin: new THREE.MeshLambertMaterial({ color: spec.skinColor }),
+      hair: new THREE.MeshLambertMaterial({ color: spec.hairColor }),
+      shirt: new THREE.MeshLambertMaterial({ color: spec.shirtColor }),
+      vest: new THREE.MeshLambertMaterial({ color: spec.vestColor }),
+      pants: new THREE.MeshLambertMaterial({ color: spec.pantsColor }),
+      shoe: new THREE.MeshLambertMaterial({ color: spec.shoeColor || '#ffffff' }),
+      sole: new THREE.MeshLambertMaterial({ color: spec.soleColor || '#3a3a3a' }),
+      hat: new THREE.MeshLambertMaterial({ color: spec.hatColor }),
+      hatDark: new THREE.MeshLambertMaterial({ color: spec.hatColorDark }),
       glass: new THREE.MeshBasicMaterial({ color: 0x1B1D24 }),
-      glove: new THREE.MeshLambertMaterial({ color: 0xFFFFFF }),
-      clubHead: new THREE.MeshLambertMaterial({ color: colors.club.head }),
-      clubShaft: new THREE.MeshLambertMaterial({ color: colors.club.shaft }),
-      clubAccent: new THREE.MeshLambertMaterial({ color: colors.club.accent }),
-      clubGrip: new THREE.MeshLambertMaterial({ color: colors.club.grip }),
+      glove: new THREE.MeshLambertMaterial({ color: spec.gloveColor || '#ffffff' }),
+      clubHead: new THREE.MeshLambertMaterial({ color: spec.clubHead }),
+      clubShaft: new THREE.MeshLambertMaterial({ color: spec.clubShaft }),
+      clubAccent: new THREE.MeshLambertMaterial({ color: spec.clubAccent }),
+      clubGrip: new THREE.MeshLambertMaterial({ color: spec.clubGrip }),
       shadow: new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.34, depthWrite: false })
     };
 
@@ -285,12 +288,17 @@
     var shadowSoft = new THREE.Mesh(new THREE.CircleGeometry(0.62 * scale, 22), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.14, depthWrite: false }));
     shadowSoft.rotation.x = -PI / 2; shadowSoft.position.set(0.05, 0.022, 0.16); root.add(shadowSoft);
 
-    // 골반/치마
-    var pelvis = new THREE.Mesh(
-      gender === 'f'
-        ? new THREE.CylinderGeometry(0.155 * scale, 0.255 * scale, 0.27 * scale, 12)
-        : new THREE.CylinderGeometry(0.175 * scale, 0.16 * scale, 0.2 * scale, 12),
-      M.pants);
+    // 골반 / 스커트(여성) 또는 바지(남성) — 성별·나이대 비율 반영
+    var isSkirt = spec.bodyStyle === 'skirt';
+    var pelvis;
+    if (isSkirt) {
+      var skLen = (spec.skirtLen || 0.28) * scale;
+      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.155 * scale, 0.225 * scale, skLen, 14), M.pants);
+      pelvis.userData.role = 'skirt';
+    } else {
+      pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.175 * scale, 0.16 * scale, 0.2 * scale, 12), M.pants);
+      pelvis.userData.role = 'pelvis';
+    }
     root.add(pelvis);
 
     // 상체 그룹
@@ -311,7 +319,7 @@
     var skull = new THREE.Mesh(new THREE.SphereGeometry(0.14 * scale * headScale, 18, 14), M.skin);
     skull.scale.set(0.96, 1.02, 0.98); head.add(skull);
     var hair = new THREE.Mesh(new THREE.SphereGeometry(0.148 * scale * headScale, 18, 14), M.hair);
-    hair.scale.set(1.02, 0.94, 1.0); hair.position.set(0, 0.04 * scale, -0.042 * scale); head.add(hair);
+    hair.scale.set(1.02, 0.94, 1.0); hair.position.set(0, 0.04 * scale, -0.042 * scale); hair.userData.role = 'hair'; head.add(hair);
     // 눈 · 웃는 입
     var eyeGeo = new THREE.SphereGeometry(0.02 * scale * headScale, 10, 8);
     var eyeL = new THREE.Mesh(eyeGeo, M.glass); eyeL.position.set(0.05 * scale * headScale, 0.012 * scale, 0.126 * scale * headScale); head.add(eyeL);
@@ -323,29 +331,56 @@
     blushL.position.set(0.078 * scale * headScale, -0.02 * scale, 0.116 * scale * headScale); blushL.rotation.y = 0.5; head.add(blushL);
     var blushR = new THREE.Mesh(new THREE.CircleGeometry(0.024 * scale * headScale, 10), blushMat);
     blushR.position.set(-0.078 * scale * headScale, -0.02 * scale, 0.116 * scale * headScale); blushR.rotation.y = -0.5; head.add(blushR);
-    if (gender === 'f' && age !== 'senior') {
-      var pony = new THREE.Mesh(new THREE.CapsuleGeometry(0.055 * scale * headScale, 0.2 * scale, 3, 8), M.hair);
-      pony.position.set(0, -0.06 * scale, -0.19 * scale); pony.rotation.x = 0.5; head.add(pony);
-      var tail = new THREE.Mesh(new THREE.SphereGeometry(0.07 * scale * headScale, 10, 8), M.hair);
-      tail.position.set(0, -0.18 * scale, -0.27 * scale); head.add(tail);
-    }
-    if (age === 'senior' && gender === 'f') {
-      var puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale * headScale, 10, 8), M.hair);
-      puff1.position.set(0.09 * scale, 0.12 * scale, -0.05 * scale); head.add(puff1);
-      var puff2 = puff1.clone(); puff2.position.x *= -1; head.add(puff2);
-    }
-    // 코
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.018 * scale * headScale, 8, 6), M.skin);
     nose.position.set(0, -0.018 * scale, 0.138 * scale * headScale); head.add(nose);
-    // 선글라스
-    if (c.sunglasses) {
-      var lens = new THREE.Mesh(new THREE.BoxGeometry(0.2 * scale * headScale, 0.05 * scale, 0.03 * scale), M.glass);
-      lens.position.set(0, 0.022 * scale, 0.131 * scale * headScale); head.add(lens);
-      var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.21 * scale, 0.012 * scale, 0.02 * scale), M.hatDark);
-      bridge.position.set(0, 0.054 * scale, 0.129 * scale * headScale); head.add(bridge);
+
+    // 머리 모양 (성별 × 연령대: 남 짧은머리 / 여 묶음·단발·트윈테일·어르신 퍼머)
+    var hairGroup = new THREE.Group(); hairGroup.name = 'hair-style-' + spec.hairStyle; head.add(hairGroup);
+    if (spec.hairStyle === 'ponytail') {
+      var pony = new THREE.Mesh(new THREE.CapsuleGeometry(0.055 * scale * headScale, 0.2 * scale, 3, 8), M.hair);
+      pony.position.set(0, -0.06 * scale, -0.19 * scale); pony.rotation.x = 0.5; hairGroup.add(pony);
+      var tail = new THREE.Mesh(new THREE.SphereGeometry(0.07 * scale * headScale, 10, 8), M.hair);
+      tail.position.set(0, -0.18 * scale, -0.27 * scale); hairGroup.add(tail);
+    } else if (spec.hairStyle === 'bob') {
+      var bobBack = new THREE.Mesh(new THREE.SphereGeometry(0.158 * scale * headScale, 16, 12), M.hair);
+      bobBack.scale.set(1.06, 0.95, 0.86); bobBack.position.set(0, -0.045 * scale, -0.06 * scale); hairGroup.add(bobBack);
+      [-1, 1].forEach(function (sd) {
+        var lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.048 * scale * headScale, 0.16 * scale, 3, 8), M.hair);
+        lock.position.set(sd * 0.125 * scale * headScale, -0.085 * scale, -0.01 * scale); lock.rotation.z = sd * 0.12; hairGroup.add(lock);
+      });
+    } else if (spec.hairStyle === 'twin') {
+      [-1, 1].forEach(function (sd) {
+        var t1 = new THREE.Mesh(new THREE.SphereGeometry(0.075 * scale * headScale, 10, 8), M.hair);
+        t1.position.set(sd * 0.16 * scale * headScale, -0.03 * scale, -0.05 * scale); hairGroup.add(t1);
+        var t2 = new THREE.Mesh(new THREE.SphereGeometry(0.06 * scale * headScale, 10, 8), M.hair);
+        t2.position.set(sd * 0.19 * scale * headScale, -0.14 * scale, -0.06 * scale); hairGroup.add(t2);
+      });
+    } else if (spec.hairStyle === 'puffed') {
+      var puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale * headScale, 10, 8), M.hair);
+      puff1.position.set(0.09 * scale, 0.12 * scale, -0.05 * scale); hairGroup.add(puff1);
+      var puff2 = puff1.clone(); puff2.position.x *= -1; hairGroup.add(puff2);
+      var puff3 = new THREE.Mesh(new THREE.SphereGeometry(0.075 * scale * headScale, 10, 8), M.hair);
+      puff3.position.set(0, 0.145 * scale, -0.075 * scale); hairGroup.add(puff3);
+    } else {
+      // 남성 짧은 머리 (어르신은 은발)
+      var topHair = new THREE.Mesh(new THREE.SphereGeometry(0.152 * scale * headScale, 16, 12), M.hair);
+      topHair.scale.set(1.02, 0.8, 1.0); topHair.position.set(0, 0.055 * scale, -0.035 * scale); hairGroup.add(topHair);
     }
-    // 모자
-    var hatG = new THREE.Group(); head.add(hatG);
+    hairGroup.traverse(function (o) { if (o.isMesh) o.userData.role = 'hair'; });
+
+    // 선글라스 (착용 ON/OFF)
+    var sunglassesG = new THREE.Group(); sunglassesG.name = 'sunglasses'; sunglassesG.visible = !!c.sunglasses; head.add(sunglassesG);
+    var lens = new THREE.Mesh(new THREE.BoxGeometry(0.2 * scale * headScale, 0.05 * scale, 0.03 * scale), M.glass);
+    lens.position.set(0, 0.022 * scale, 0.131 * scale * headScale); sunglassesG.add(lens);
+    var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.21 * scale, 0.012 * scale, 0.02 * scale), M.hatDark);
+    bridge.position.set(0, 0.054 * scale, 0.129 * scale * headScale); sunglassesG.add(bridge);
+    var templeL = new THREE.Mesh(new THREE.BoxGeometry(0.018 * scale, 0.02 * scale, 0.13 * scale), M.glass);
+    templeL.position.set(0.1 * scale * headScale, 0.036 * scale, 0.07 * scale); sunglassesG.add(templeL);
+    var templeR = templeL.clone(); templeR.position.x *= -1; sunglassesG.add(templeR);
+    sunglassesG.traverse(function (o) { if (o.isMesh) o.userData.role = 'sunglasses'; });
+
+    // 모자 (캡 / 바이저 / 벙거지 / 없음) — 색·종류 그대로
+    var hatG = new THREE.Group(); hatG.name = 'hat-' + c.hat; head.add(hatG);
     if (c.hat === 'cap') {
       var dome = new THREE.Mesh(new THREE.SphereGeometry(0.148 * scale * headScale, 14, 8, 0, PI * 2, 0, PI * 0.52), M.hat);
       dome.scale.set(1.04, 0.86, 1.04); dome.position.set(0, 0.045 * scale, -0.01 * scale); hatG.add(dome);
@@ -364,6 +399,8 @@
       var bbrim = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * scale * headScale, 0.29 * scale * headScale, 0.022 * scale, 18), M.hat);
       bbrim.position.set(0, 0.062 * scale, 0); bbrim.rotation.x = 0.06; hatG.add(bbrim);
     }
+    var hatParts = 0;
+    hatG.traverse(function (o) { if (o.isMesh) { o.userData.role = 'hat'; hatParts++; } });
 
     // 손 위치용 마커 (어깨)
     var shoulderL = new THREE.Vector3(+shoulderW, 0.44 * scale, 0);
@@ -398,7 +435,7 @@
     parts.footL = foot(+0.17 * scale, 0.16);
     parts.footR = foot(-0.17 * scale, -0.12);
 
-    // 클럽
+    // 클럽 (색상: 헤드·샤프트·포인트·그립)
     var club = new THREE.Group(); root.add(club);
     var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * scale, 0.016 * scale, 0.72 * scale, 8), M.clubShaft);
     shaft.position.y = 0.36 * scale; club.add(shaft);
@@ -406,40 +443,55 @@
     grip.position.y = 0.09 * scale; club.add(grip);
     var headG = new THREE.Group(); headG.position.y = 0.75 * scale; club.add(headG);
     var headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.125 * scale, 0.075 * scale, 0.17 * scale), M.clubHead);
-    headMesh.position.set(0, 0, 0.035 * scale); headG.add(headMesh);
+    headMesh.position.set(0, 0, 0.035 * scale); headMesh.userData.role = 'clubHead'; headG.add(headMesh);
     var face = new THREE.Mesh(new THREE.BoxGeometry(0.135 * scale, 0.085 * scale, 0.03 * scale), M.clubAccent);
     face.position.set(0, 0, 0.115 * scale); headG.add(face);
     var neckClub = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * scale, 0.03 * scale, 0.05 * scale, 8), M.clubAccent);
     neckClub.position.y = -0.03 * scale; headG.add(neckClub);
 
     var g = {
-      root: root, torso: torso, head: head, pelvis: pelvis, club: club, shadow: shadow,
+      root: root, torso: torso, head: head, pelvis: pelvis, club: club, shadow: shadow, hatGroup: hatG, sunglassesGroup: sunglassesG,
       parts: parts, M: M, scale: scale, shoulderW: shoulderW, shoulderL: shoulderL, shoulderR: shoulderR,
-      custom: c
+      custom: c, applied: spec
     };
+    // 실제 메시에 반영된 값 (테스트·디버그용 — 커스텀 세팅과 100% 일치 검증)
+    g.modelInfo = {
+      spec: spec,
+      scale: scale, headScale: headScale,
+      hairStyle: spec.hairStyle, hairHex: '#' + M.hair.color.getHexString(),
+      hatType: c.hat, hatParts: hatParts, hatHex: '#' + M.hat.color.getHexString(), hatDarkHex: '#' + M.hatDark.color.getHexString(),
+      sunglasses: !!c.sunglasses, sunglassesVisible: sunglassesG.visible,
+      vestHex: '#' + M.vest.color.getHexString(), pantsHex: '#' + M.pants.color.getHexString(),
+      shirtHex: '#' + M.shirt.color.getHexString(), skinHex: '#' + M.skin.color.getHexString(),
+      bodyStyle: spec.bodyStyle,
+      clubHeadHex: '#' + M.clubHead.color.getHexString(), clubShaftHex: '#' + M.clubShaft.color.getHexString(),
+      clubAccentHex: '#' + M.clubAccent.color.getHexString(), clubGripHex: '#' + M.clubGrip.color.getHexString()
+    };
+    root.userData.modelInfo = g.modelInfo;
 
-    // 포즈 적용
+    // 포즈 적용 (v1.2: 어깨·팔 관절이 어색하게 꺾이지 않도록 손 위치를 팔 길이 안쪽으로 당기고
+    //           몸통 회전·힌트를 자연스럽게 조정)
     g.updatePose = function (st) {
       var s = scale;
       var b = clamp01(st.sw || 0), f = clamp01(st.fin || 0);
       var t = st.t || 0;
       var idle = (st.phase === 'address' || st.phase === 'idle') && b < 0.01 && f < 0.01;
       var breath = idle ? Math.sin(t * 1.7) * 0.006 : 0;
-      var lean = 0.42 + 0.05 * b - 0.34 * f;
+      var lean = 0.30 + 0.04 * b - 0.24 * f;
       if (age === 'senior') lean += 0.05;
-      var yaw = -0.80 * b + 0.76 * f;
+      var yaw = -0.55 * b + 0.52 * f;
       var roll = 0.05 * b - 0.10 * f;
-      var hipY = (0.92 - 0.05 - 0.02 * b + 0.035 * f + breath) * s;
+      var hipY = (0.92 - 0.05 - 0.015 * b + 0.03 * f + breath) * s;
 
       torso.position.set(0, hipY, 0);
       torso.rotation.set(lean, yaw, roll, 'YXZ');
       pelvis.position.set(0, hipY - 0.02 * s, 0);
-      pelvis.rotation.y = yaw * 0.35;
+      pelvis.rotation.y = yaw * 0.30;
 
-      // 그립 목표(몸통 좌표) — 어드레스 → 백스윙 / 피니시
-      var ax = 0, ay = 0.20, az = 0.47;
-      var bx = -0.22, by = 0.68, bz = 0.0;
-      var fx = 0.22, fy = 0.64, fz = 0.02;
+      // 그립 목표(몸통 좌표) — 어깨에서 팔 길이(0.535s) 안쪽으로 여유 있게
+      var ax = 0, ay = 0.16, az = 0.36;
+      var bx = -0.14, by = 0.46, bz = 0.22;
+      var fx = 0.14, fy = 0.44, fz = 0.24;
       var gxv = ax + (bx - ax) * b + (fx - ax) * f;
       var gyv = ay + (by - ay) * b + (fy - ay) * f;
       var gzv = az + (bz - az) * b + (fz - az) * f;
@@ -448,10 +500,10 @@
       var SL = _v2.copy(shoulderL).clone().applyQuaternion(torso.quaternion).add(torso.position);
       var SR = _v3.copy(shoulderR).clone().applyQuaternion(torso.quaternion).add(torso.position);
 
-      // 팔 IK
+      // 팔 IK — 팔꿈치는 몸 바깥·아래쪽으로 자연스럽게
       var l1 = 0.27 * s, l2 = 0.265 * s;
-      var hintL = new THREE.Vector3(0.8, -0.55, -0.25).applyQuaternion(torso.quaternion);
-      var hintR = new THREE.Vector3(-0.8, -0.55, -0.25).applyQuaternion(torso.quaternion);
+      var hintL = new THREE.Vector3(0.82, -0.52, -0.22).applyQuaternion(torso.quaternion);
+      var hintR = new THREE.Vector3(-0.82, -0.52, -0.22).applyQuaternion(torso.quaternion);
       var eL = new THREE.Vector3(), eR = new THREE.Vector3();
       solveTwoBone(SL, G, l1, l2, hintL, eL);
       solveTwoBone(SR, G, l1, l2, hintR, eR);
@@ -460,14 +512,14 @@
       orientSegment(parts.foreL, eL, G);
       orientSegment(parts.foreR, eR, G);
       parts.elbowL.position.copy(eL); parts.elbowR.position.copy(eR);
-      // 두 손은 그립을 살짝 나눠 잡음
-      parts.handL.position.copy(G).add(new THREE.Vector3(0, 0.035 * s, 0));
-      parts.handR.position.copy(G).add(new THREE.Vector3(0, -0.035 * s, 0));
+      // 두 손은 그립을 살짝 나눠 잡음 (손목이 몸통에서 꺾여 보이지 않게)
+      parts.handL.position.copy(G).add(new THREE.Vector3(0, 0.03 * s, 0));
+      parts.handR.position.copy(G).add(new THREE.Vector3(0, -0.03 * s, 0));
 
       // 클럽 방향 (몸통 좌표) — 어드레스 → 백스윙 / 피니시
-      var dax = 0, day = -0.74, daz = 0.67;
-      var dbx = -0.18, dby = 0.72, dbz = -0.62;
-      var dfx = 0.28, dfy = 0.76, dfz = -0.58;
+      var dax = 0, day = -0.80, daz = 0.60;
+      var dbx = -0.18, dby = 0.70, dbz = -0.64;
+      var dfx = 0.26, dfy = 0.72, dfz = -0.60;
       var dir = new THREE.Vector3(
         dax + (dbx - dax) * b + (dfx - dax) * f,
         day + (dby - day) * b + (dfy - day) * f,
@@ -653,6 +705,20 @@
     S.ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 18), new THREE.MeshBasicMaterial({ color: 0x031A10, transparent: true, opacity: 0.38, depthWrite: false }));
     S.ballShadow.rotation.x = -PI / 2; scene.add(S.ballShadow);
 
+    // v1.2 공 회전(스핀)이 눈에 보이도록 줄무늬 공 텍스처 (색은 material.color로 유지)
+    var ballSpinTex = (function () {
+      var cv = document.createElement('canvas'); cv.width = 64; cv.height = 32;
+      var g = cv.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 32);
+      g.strokeStyle = 'rgba(70,70,70,0.42)'; g.lineWidth = 2;
+      for (var i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, i * 8 + 4); g.lineTo(64, i * 8 + 4); g.stroke(); }
+      g.fillStyle = 'rgba(50,50,50,0.5)'; g.beginPath(); g.arc(32, 16, 3.2, 0, Math.PI * 2); g.fill();
+      var t = new THREE.CanvasTexture(cv);
+      if (THREE.RepeatWrapping) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+      return t;
+    })();
+    S.ballSpinTex = ballSpinTex;
+
     // 궤적 트레일 (흰색 잔상)
     var trailGeo = new THREE.BufferGeometry();
     var trailArr = new Float32Array(90 * 3);
@@ -803,6 +869,7 @@
       var th = S.theme;
       var group = new THREE.Group(); scene.add(group); S.holeGroup = group; S.hole = geom;
       S.obstacles = []; S.shortGame = false; S.shotMode = 'full'; S.power = 0; S.needPower = null;
+      S.slopeGroup = null; S.detailCounts = null;
       var L = geom.len, bend = geom.bend, obHalf = geom.obHalf, fwHalf = geom.fwHalf, greenR = geom.greenR;
       var cup = geom.cup;
       var obBehind = E.obBehindOf ? E.obBehindOf(geom) : (geom.obBehind != null ? geom.obBehind : geom.greenR + 14);
@@ -811,8 +878,10 @@
       function inGreenSafe(x, z, extra) { return Math.hypot(x - cup.x, z - cup.z) < (extra == null ? GREEN_SAFE_R : extra); }
 
       var refs = {
-        foliageMats: [], snowMats: [], leafMats: [], dotMats: [], lightPoles: []
+        foliageMats: [], snowMats: [], leafMats: [], dotMats: [], lightPoles: [], detailMats: []
       };
+      var cLabel = (E.courseLabel ? E.courseLabel(S.courseId) : S.courseId);
+      var detailCounts = { flowers: 0, benches: 0, mounds: 0, fences: 0, ponds: 0, reeds: 0, rocks: 0, cornerSigns: 0, slopeLines: 0 };
 
       // ---- 바닥(러프) ---- (v1.1: 그린 뒤 완충+카메라 여유까지 충분히 확장)
       var halfW = obHalf + 26 + Math.abs(bend);
@@ -1052,13 +1121,13 @@
       }
       var poleTop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshLambertMaterial({ color: 0xD4AF37 }));
       poleTop.position.y = 2.46; flagGroup.add(poleTop);
-      var flagBg = S.courseId === 'B' ? '#2E6DA4' : (S.courseId === 'C' ? '#E2B33C' : '#C0392B');
+      var flagBg = S.courseId === 'B' ? '#2E6DA4' : (S.courseId === 'C' ? '#D9A92C' : '#C0392B');
       var flagFg = S.courseId === 'C' ? '#1B1B1B' : '#FFFFFF';
       var flagTex = makeTextTexture(function (g, w, h) {
         g.fillStyle = flagBg; g.fillRect(0, 0, w, h);
         g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
-        g.fillStyle = flagFg; g.font = '900 86px "Noto Sans CJK KR", "Noto Sans KR", sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(geom.no), w / 2, h / 2 + 4);
+        g.fillStyle = flagFg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '900 86px "Noto Sans CJK KR", "Noto Sans KR", sans-serif'; g.fillText(String(geom.no), w / 2, h / 2 + 4);
       }, 200, 150);
       var flagMat = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide });
       var cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34, 2, 1), flagMat);
@@ -1074,7 +1143,7 @@
         g.fillStyle = signBg; g.fillRect(0, 0, w, h);
         g.strokeStyle = '#F8F4E8'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
         g.fillStyle = signFg; g.textAlign = 'center';
-        g.font = '900 34px "Noto Sans CJK KR", sans-serif'; g.fillText(S.courseId + '코스', w / 2, 48);
+        g.font = '900 42px "Noto Sans CJK KR", sans-serif'; g.fillText(cLabel + ' 코스', w / 2, 52);
         g.font = '900 80px "Noto Sans CJK KR", sans-serif'; g.fillText(geom.no + '홀', w / 2, 140);
         g.font = '800 40px "Noto Sans CJK KR", sans-serif'; g.fillText('PAR ' + geom.par + ' · ' + geom.len + 'm', w / 2, 200);
       }, 300, 240);
@@ -1163,6 +1232,316 @@
       group.add(dispenser);
       S.obstacles.push({ x: fwHalf + 5.2, z: -(facZ + 8.5), r: 0.9, h: 2.2, obj: dispenser, kind: 'dispenser' });
 
+      // ============================================================
+      // v1.2 코스별 지형지물 디테일 (모든 입체 소품은 카메라 장애물 레지스트리에 등록)
+      //   초급: 꽃밭 · 나무 벤치 · 낮은 마운드 / 중급: 둔덕 · 벙커 립 · 돌담·나무 울타리 · 파라솔 휴식터
+      //   고급: 2단 언듈레이션 · 작은 해저드 연못(노란 말뚝) · 갈대·바위 · 도그레그 코너 표지판
+      // ============================================================
+      var courseLevel = S.courseId === 'C' ? 3 : S.courseId === 'B' ? 2 : 1;
+      var dRng = E.makeRng(geom.no * 9173 + courseLevel * 733 + Math.round(L) * 13 + 7);
+      function register(obj, x, z, r, h, kind) { S.obstacles.push({ x: x, z: z, r: r, h: h || 1, obj: obj, kind: kind || 'prop' }); }
+      function isFreeSpot(x, z, pad) {
+        var sPos = -z;
+        if (sPos < 3 || sPos > L + obBehind) return false;
+        var cx0 = E.centerXOf(L, bend, clamp(sPos, 0, L));
+        if (Math.abs(x - cx0) < fwHalf + (pad == null ? 1.4 : pad)) return false;      // 페어웨이·그린 근처 금지
+        if (Math.hypot(x - cup.x, z - cup.z) < GREEN_SAFE_R) return false;              // 그린 안전반경
+        for (var bi = 0; bi < geom.bunkers.length; bi++) {
+          var bk = geom.bunkers[bi];
+          if (Math.hypot(x - bk.x, z - bk.z) < bk.r + 1.5) return false;
+        }
+        return true;
+      }
+      function addBench(x, z, rotY, title) {
+        var bg = new THREE.Group();
+        var seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.46), woodMat); seat.position.y = 0.5; bg.add(seat);
+        var back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.08), woodMat); back.position.set(0, 0.82, -0.22); back.rotation.x = -0.16; bg.add(back);
+        [-0.62, 0.62].forEach(function (lx) { [-0.16, 0.16].forEach(function (lz) { var leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), woodMat); leg.position.set(lx, 0.25, lz); bg.add(leg); }); });
+        [-0.5, 0.5].forEach(function (lx) { var arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.46), woodMat); arm.position.set(lx, 0.64, 0); bg.add(arm); });
+        bg.position.set(x, 0, z); bg.rotation.y = rotY || 0; group.add(bg); detailCounts.benches++;
+        register(bg, x, z, 1.15, 1.15, 'bench');
+      }
+      function addMound(x, z, rx, ry, rz, col, tiers, tierH) {
+        var mg = new THREE.Group();
+        var mm = new THREE.MeshLambertMaterial({ color: col });
+        refs.detailMats.push(mm);
+        var m1 = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 11), mm);
+        m1.scale.set(rx, ry, rz); m1.position.set(0, 0, 0); mg.add(m1);
+        if (tiers > 1) {
+          var m2 = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshLambertMaterial({ color: mix(col, '#ffffff', 0.12) }));
+          refs.detailMats.push(m2.material);
+          m2.scale.set(rx * 0.58, ry * 0.7, rz * 0.58); m2.position.set(rx * 0.18, tierH || ry * 0.68, -rz * 0.1); mg.add(m2);
+        }
+        mg.position.set(x, 0, z); group.add(mg); detailCounts.mounds++;
+        if (ry * (tiers > 1 ? 1.75 : 1) > 1.7) register(mg, x, z, Math.max(rx, rz) * 0.82, ry * 1.8, 'mound');
+        return mg;
+      }
+
+      if (courseLevel === 1) {
+        // ---- 초급: 꽃밭 · 나무 벤치 · 낮은 마운드 ----
+        var flowerCols = [0xFF8FA3, 0xFFD166, 0xFFFFFF, 0xC7A6FF, 0xFFB067];
+        for (var fs = 12; fs < L - 6; fs += 11) {
+          var sideF = (Math.floor(fs / 11) % 2 === 0) ? 1 : -1;
+          var cfx = E.centerXOf(L, bend, clamp(fs, 0, L));
+          var obL = E.obLimitAt ? E.obLimitAt(geom, fs) : obHalf;
+          var fx0 = cfx + sideF * (fwHalf + 1.6 + dRng() * 0.9);
+          if (!isFreeSpot(fx0, -fs, 1.2) || Math.abs(fx0 - cfx) > obL - 1.0) continue;
+          for (var fi = 0; fi < 9; fi++) {
+            var px = fx0 + (dRng() - 0.5) * 2.4, pz = -fs + (dRng() - 0.5) * 2.2;
+            var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.26, 5), new THREE.MeshLambertMaterial({ color: 0x3E8A5C }));
+            stem.position.set(px, 0.13, pz); group.add(stem);
+            var petal = new THREE.Mesh(new THREE.SphereGeometry(0.12 + dRng() * 0.07, 8, 6), new THREE.MeshLambertMaterial({ color: flowerCols[(fi + Math.floor(fs)) % flowerCols.length] }));
+            petal.position.set(px, 0.3 + dRng() * 0.07, pz); group.add(petal);
+            detailCounts.flowers++;
+          }
+        }
+        [Math.max(14, L * 0.24), Math.max(26, L * 0.56)].forEach(function (bs, bi) {
+          var sideB = bi % 2 === 0 ? -1 : 1;
+          var cbx = E.centerXOf(L, bend, bs) + sideB * (fwHalf + 2.8);
+          if (isFreeSpot(cbx, -bs, 1.8)) addBench(cbx, -bs, sideB > 0 ? -PI / 2 : PI / 2);
+        });
+        [[L * 0.18, 1], [L * 0.42, -1], [L * 0.72, 1]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.2), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 4) return;
+          var mmCol = mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.06);
+          addMound(mx, mz, 3.2, 0.5, 2.1, mmCol, 1, 0);
+        });
+      } else if (courseLevel === 2) {
+        // ---- 중급: 완만한 둔덕 · 입체 벙커 턱(잔디 립) · 돌담/나무 울타리 · 파라솔 휴식터 ----
+        [[L * 0.16, -1, 3.4, 1.1, 2.4], [L * 0.34, 1, 3.8, 1.25, 2.6], [L * 0.52, -1, 3.2, 1.0, 2.3], [L * 0.72, 1, 3.5, 1.15, 2.4]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.6), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 2) return;
+          addMound(mx, mz, mp[2], mp[3], mp[4], mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.08), 1, 0);
+        });
+        // 벙커 잔디 립(입체 턱) — 흰 모래결 위에 진한 잔디 테두리
+        var lipMat = new THREE.MeshLambertMaterial({ color: mix(th.fairway || '#4E9A5E', '#0B3D2E', 0.28) });
+        refs.detailMats.push(lipMat);
+        geom.bunkers.forEach(function (b) {
+          var lip = new THREE.Mesh(new THREE.RingGeometry(b.r * 1.2, b.r * 1.42, 28), lipMat);
+          lip.rotation.x = -PI / 2; lip.scale.set(1.25, 0.85, 1); lip.position.set(b.x, 0.038, b.z); group.add(lip);
+          var lip2 = new THREE.Mesh(new THREE.TorusGeometry(b.r * 1.26, 0.09, 6, 24), lipMat);
+          lip2.rotation.x = PI / 2; lip2.scale.set(1.25, 0.85, 1); lip2.position.set(b.x, 0.08, b.z); group.add(lip2);
+        });
+        // 나무 울타리 & 낮은 돌담 (한쪽 OB 라인 구간)
+        var fenceMat = new THREE.MeshLambertMaterial({ color: 0xB08A5A });
+        refs.detailMats.push(fenceMat);
+        var stoneMat = new THREE.MeshLambertMaterial({ color: 0xB9B2A4 });
+        refs.detailMats.push(stoneMat);
+        var fenceGroup = new THREE.Group();
+        for (var sFG = 9; sFG < Math.min(L * 0.46, 46); sFG += 3.4) {
+          var cxFG = E.centerXOf(L, bend, sFG) - (fwHalf + 2.4);
+          var post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.82, 6), fenceMat);
+          post.position.set(cxFG, 0.41, -sFG); fenceGroup.add(post);
+          var rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 3.4), fenceMat);
+          rail.position.set(cxFG, 0.55, -(sFG + 1.7)); fenceGroup.add(rail);
+          var rail2 = rail.clone(); rail2.position.y = 0.28; fenceGroup.add(rail2);
+          detailCounts.fences++;
+        }
+        group.add(fenceGroup);
+        // 울타리 구간은 통째로 장애물 등록 (긴 선형 구간 → 점 3개로 근사)
+        for (var sFO = 9; sFO < Math.min(L * 0.46, 46); sFO += 9) {
+          var cxFO = E.centerXOf(L, bend, clamp(sFO, 0, L)) - (fwHalf + 2.4);
+          register(fenceGroup, cxFO, -sFO, 1.6, 0.9, 'fence');
+        }
+        // 낮은 돌담 (반대쪽 OB 라인 일부)
+        var wallGroup = new THREE.Group();
+        for (var sWG = Math.max(L * 0.55, 18); sWG < L - 14; sWG += 0.75) {
+          if (Math.hypot(E.centerXOf(L, bend, sWG) + fwHalf + 2.6 - cup.x, -sWG - cup.z) < GREEN_SAFE_R) continue;
+          var sx = E.centerXOf(L, bend, sWG) + (fwHalf + 2.6);
+          var stone = new THREE.Mesh(new THREE.SphereGeometry(0.28 + dRng() * 0.1, 7, 5), stoneMat);
+          stone.scale.set(1.2, 0.8, 1.1); stone.position.set(sx + (dRng() - 0.5) * 0.12, 0.2 + dRng() * 0.05, -sWG); wallGroup.add(stone);
+        }
+        group.add(wallGroup);
+        // 파라솔 휴식터 (추가 파라솔 + 벤치)
+        var rest = new THREE.Group();
+        var rPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.4, 8), new THREE.MeshLambertMaterial({ color: 0xE9E1CF })); rPole.position.y = 1.2; rest.add(rPole);
+        var rCanopy = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.6, 16, 1, true), new THREE.MeshLambertMaterial({ map: canopyTex, side: THREE.DoubleSide })); rCanopy.position.y = 2.55; rest.add(rCanopy);
+        var rSeat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.46), woodMat); rSeat.position.set(0, 0.5, 0.8); rest.add(rSeat);
+        var rBack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.08), woodMat); rBack.position.set(0, 0.8, 0.6); rest.add(rBack);
+        var rS = E.centerXOf(L, bend, L * 0.4) + (fwHalf + 4.8), rZ = -L * 0.4;
+        if (Math.hypot(rS - cup.x, rZ - cup.z) > GREEN_SAFE_R) {
+          rest.position.set(rS, 0, rZ); group.add(rest);
+          register(rest, rS, rZ, 2.1, 3.0, 'rest');
+        }
+      } else {
+        // ---- 고급: 2단 언듈레이션 · 작은 해저드 연못(노란 말뚝) · 갈대·바위 · 도그레그 코너 표지판 ----
+        [[L * 0.16, 1, 3.6, 1.35, 2.6], [L * 0.33, -1, 3.9, 1.55, 2.7], [L * 0.52, 1, 3.4, 1.25, 2.4], [L * 0.7, -1, 3.7, 1.45, 2.5]].forEach(function (mp) {
+          var ms = mp[0], mx = E.centerXOf(L, bend, ms) + mp[1] * (fwHalf + 4.4), mz = -ms;
+          if (Math.hypot(mx - cup.x, mz - cup.z) < GREEN_SAFE_R + 2) return;
+          addMound(mx, mz, mp[2], mp[3], mp[4], mix(th.fairway || '#4E9A5E', th.tint || '#000000', 0.1), 2, mp[3] * 0.72);
+        });
+        // 작은 해저드 연못 (긴 홀의 페어웨이 옆)
+        var pondS = L * 0.62, pondSide = -1;
+        if (L >= 70) {
+          var pCx = E.centerXOf(L, bend, pondS) + pondSide * (fwHalf + 4.6);
+          var pCz = -pondS;
+          if (Math.hypot(pCx - cup.x, pCz - cup.z) > GREEN_SAFE_R + 2) {
+            var pondG = new THREE.Group();
+            var bank = new THREE.Mesh(new THREE.RingGeometry(2.55, 3.05, 36), new THREE.MeshLambertMaterial({ color: 0xC9B98A }));
+            bank.rotation.x = -PI / 2; bank.position.y = 0.035; pondG.add(bank);
+            var water = new THREE.Mesh(new THREE.CircleGeometry(2.55, 36), new THREE.MeshPhongMaterial({ color: 0x3BA9C9, specular: 0xffffff, shininess: 110, transparent: true, opacity: 0.9 }));
+            water.rotation.x = -PI / 2; water.position.y = 0.042; pondG.add(water);
+            var rippleMat = new THREE.MeshBasicMaterial({ color: 0xDFF8FF, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+            [1.3, 1.9].forEach(function (rr, ri) {
+              var ripple = new THREE.Mesh(new THREE.RingGeometry(rr - 0.05, rr + 0.02, 28), rippleMat);
+              ripple.rotation.x = -PI / 2; ripple.position.y = 0.046; ripple.userData.ripple = ri; pondG.add(ripple);
+            });
+            var yellowHazMat = new THREE.MeshLambertMaterial({ color: 0xF2C230 });
+            for (var hi = 0; hi < 5; hi++) {
+              var ha = hi / 5 * PI * 2 + 0.4;
+              var yst2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.55, 6), yellowHazMat);
+              yst2.position.set(Math.cos(ha) * 3.1, 0.27, Math.sin(ha) * 3.1); pondG.add(yst2);
+            }
+            // 갈대 + 바위
+            var reedMat = new THREE.MeshLambertMaterial({ color: 0x6E8B3D });
+            var reedTopMat = new THREE.MeshLambertMaterial({ color: 0x8B5A2B });
+            for (var ri2 = 0; ri2 < 14; ri2++) {
+              var ra = dRng() * PI * 2, rr2 = 2.65 + dRng() * 0.45;
+              var rh = 0.75 + dRng() * 0.55;
+              var reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, rh, 5), reedMat);
+              reed.position.set(Math.cos(ra) * rr2, rh / 2, Math.sin(ra) * rr2); pondG.add(reed);
+              var top2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.16, 2, 6), reedTopMat);
+              top2.position.set(Math.cos(ra) * rr2, rh + 0.05, Math.sin(ra) * rr2); pondG.add(top2);
+              detailCounts.reeds++;
+            }
+            var rockMat = new THREE.MeshLambertMaterial({ color: 0x8D918C });
+            for (var rk = 0; rk < 4; rk++) {
+              var rka = 0.7 + rk * 1.35 + dRng() * 0.4;
+              var rkMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36 + dRng() * 0.2, 0), rockMat);
+              rkMesh.position.set(Math.cos(rka) * 2.95, 0.24, Math.sin(rka) * 2.95); rkMesh.rotation.set(dRng(), dRng() * 3, dRng()); pondG.add(rkMesh);
+              detailCounts.rocks++;
+            }
+            pondG.position.set(pCx, 0, pCz); group.add(pondG); detailCounts.ponds++;
+            register(pondG, pCx, pCz, 3.1, 0.6, 'pond');
+          }
+        }
+        // 도그레그 코너 표지판 (휘는 홀)
+        if (bend) {
+          var cs = L * 0.5, csx = E.centerXOf(L, bend, cs) - Math.sign(bend) * (fwHalf + 2.3), csz = -cs;
+          if (Math.hypot(csx - cup.x, csz - cup.z) > GREEN_SAFE_R) {
+            var cg = new THREE.Group();
+            var cpost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.5, 6), woodMat); cpost.position.y = 0.75; cg.add(cpost);
+            var cTex = makeTextTexture(function (g, w, h) {
+              g.fillStyle = '#0B3D2E'; g.fillRect(0, 0, w, h); g.strokeStyle = '#D4AF37'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+              g.fillStyle = '#FFE9A8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+              g.font = '900 56px "Noto Sans CJK KR", sans-serif'; g.fillText('도그레그', w / 2, 44);
+              g.font = '900 86px "Noto Sans CJK KR", sans-serif'; g.fillText(bend > 0 ? '우측 커브 ▶' : '◀ 좌측 커브', w / 2, 132);
+            }, 320, 180);
+            var cBoard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.65, 0.07), [woodMat, woodMat, woodMat, woodMat, new THREE.MeshBasicMaterial({ map: cTex }), woodMat]);
+            cBoard.position.y = 1.66; cg.add(cBoard);
+            cg.position.set(csx, 0, csz); cg.rotation.y = bend > 0 ? -0.5 : 0.5; group.add(cg);
+            detailCounts.cornerSigns++;
+            register(cg, csx, csz, 0.8, 2.0, 'cornerSign');
+          }
+        }
+        // 페어웨이 옆 자연 바위 몇 개
+        [[L * 0.27, 1], [L * 0.44, -1], [L * 0.78, 1]].forEach(function (rp) {
+          var rs = rp[0], rxx = E.centerXOf(L, bend, rs) + rp[1] * (fwHalf + 2.9), rzz = -rs;
+          if (Math.hypot(rxx - cup.x, rzz - cup.z) < GREEN_SAFE_R) return;
+          var rockG = new THREE.Group();
+          var rm = new THREE.MeshLambertMaterial({ color: 0x9AA09A }); refs.detailMats.push(rm);
+          var r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rm); r1.position.y = 0.38; r1.rotation.set(dRng(), dRng() * 3, dRng()); rockG.add(r1);
+          var r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), rm); r2.position.set(0.62, 0.24, 0.18); r2.rotation.set(dRng() * 2, dRng(), dRng()); rockG.add(r2);
+          rockG.position.set(rxx, 0, rzz); group.add(rockG); detailCounts.rocks++;
+          register(rockG, rxx, rzz, 1.0, 1.0, 'rock');
+        });
+      }
+
+      // ============================================================
+      // v1.2 경사 시각화 — 은은한 흐르는 등고선·화살표 (높음=따뜻한 주황/골드, 낮음=시원한 청록)
+      //   그린 위 등고선/브레이크 화살표 + 페어웨이 단면 등고선 + 진행 방향 경사 화살표
+      // ============================================================
+      var slopeGroup = new THREE.Group(); slopeGroup.name = 'slope-overlay'; group.add(slopeGroup); S.slopeGroup = slopeGroup;
+      (function buildSlopeOverlay() {
+        var elev = geom.elev || 0, undul = geom.undulation == null ? 0.4 : geom.undulation;
+        var strength = clamp(0.35 + 0.65 * undul, 0.35, 1);
+        var warmHex = '#FFB45A', coolHex = '#49C7B8';
+        function cvTex(draw, w, h) {
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          var c2 = cv.getContext('2d'); draw(c2, w, h);
+          var tx = new THREE.CanvasTexture(cv); tx.needsUpdate = true; return tx;
+        }
+        // 1) 그린 등고선 + 경사/브레이크 화살표 (원형 텍스처)
+        var greenTex2 = cvTex(function (g, w, h) {
+          var cx2 = w / 2, cy2 = h / 2, R = w / 2 - 4;
+          // 은은한 높낮이 워시 (위쪽=높음 따뜻한 골드, 아래쪽=낮음 청록)
+          var grd = g.createLinearGradient(0, h, 0, 0);
+          var up = elev >= 0;
+          grd.addColorStop(0, up ? 'rgba(73,199,184,0.16)' : 'rgba(255,180,90,0.16)');
+          grd.addColorStop(1, up ? 'rgba(255,180,90,0.20)' : 'rgba(73,199,184,0.14)');
+          g.save(); g.beginPath(); g.arc(cx2, cy2, R, 0, Math.PI * 2); g.clip();
+          g.fillStyle = grd; g.fillRect(0, 0, w, h);
+          // 브레이크(좌우 기울기) = bend 방향으로 등고선을 살짝 회전
+          var rot = clamp(bend * 0.05, -0.55, 0.55);
+          g.translate(cx2, cy2); g.rotate(rot); g.translate(-cx2, -cy2);
+          // 물결 등고선 5줄
+          for (var li = 0; li < 5; li++) {
+            var y0 = 24 + li * (h - 48) / 4;
+            g.beginPath();
+            for (var x2 = 0; x2 <= w; x2 += 8) {
+              var y2 = y0 + Math.sin((x2 / w) * Math.PI * 2 + li * 1.1) * (5 + li * 1.2);
+              if (x2 === 0) g.moveTo(x2, y2); else g.lineTo(x2, y2);
+            }
+            g.strokeStyle = 'rgba(255,244,214,' + (0.26 + 0.10 * strength) + ')'; g.lineWidth = 2; g.setLineDash([7, 7]); g.stroke(); g.setLineDash([]);
+          }
+          // 화살표 3개 (오르막이면 위/핀 방향, 내리막이면 아래/티 방향)
+          g.strokeStyle = up ? 'rgba(255,214,120,0.9)' : 'rgba(140,235,220,0.9)';
+          g.fillStyle = g.strokeStyle; g.lineWidth = 4; g.lineCap = 'round';
+          [0.3, 0.5, 0.7].forEach(function (fx2, ai) {
+            var ax = w * fx2, ay = cy2;
+            var dirUp = up ? -1 : 1;
+            g.beginPath(); g.moveTo(ax, ay + 16 * -dirUp); g.lineTo(ax, ay - 14 * -dirUp); g.stroke();
+            g.beginPath(); g.moveTo(ax - 8, ay - 2 * -dirUp); g.lineTo(ax, ay - 15 * -dirUp); g.lineTo(ax + 8, ay - 2 * -dirUp); g.closePath(); g.fill();
+          });
+          // 좌우 브레이크 화살표 (휘는 홀)
+          if (Math.abs(bend) > 3) {
+            var bx2 = cx2, by2 = cy2, sgn = bend > 0 ? 1 : -1;
+            g.strokeStyle = 'rgba(255,255,255,0.75)'; g.beginPath();
+            g.moveTo(bx2 - 26 * sgn, by2 - 20); g.lineTo(bx2 + 24 * sgn, by2 - 20); g.stroke();
+            g.beginPath(); g.moveTo(bx2 + 12 * sgn, by2 - 28); g.lineTo(bx2 + 26 * sgn, by2 - 20); g.lineTo(bx2 + 12 * sgn, by2 - 12); g.closePath(); g.fill();
+          }
+          g.restore();
+        }, 256, 256);
+        var greenOverlay = new THREE.Mesh(new THREE.CircleGeometry(greenR * 0.985, 40), new THREE.MeshBasicMaterial({ map: greenTex2, transparent: true, opacity: 0.9 * strength, depthWrite: false }));
+        greenOverlay.rotation.x = -PI / 2; greenOverlay.position.set(cup.x, 0.055, cup.z); slopeGroup.add(greenOverlay);
+        detailCounts.slopeLines++;
+        // 2) 페어웨이 등고선 (높낮이 색조) — 8m 간격 가로선
+        var cWarm = new THREE.Color(warmHex), cCool = new THREE.Color(coolHex);
+        for (var ss = 5; ss < L - 2.5; ss += 8) {
+          var sl = ss / L;
+          var hiSide = elev >= 0 ? sl : 1 - sl;             // 컵 쪽이 높으면 진행할수록 따뜻한 색
+          var col = cCool.clone().lerp(cWarm, clamp(hiSide, 0, 1));
+          var lineMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: (0.26 + 0.18 * undul), depthWrite: false });
+          var cxs = E.centerXOf(L, bend, ss);
+          var wLine = fwHalf * 1.95 * (0.9 + 0.1 * Math.sin(ss * 0.12 + geom.no));
+          var line = new THREE.Mesh(new THREE.PlaneGeometry(wLine, 0.07 + 0.04 * undul), lineMat);
+          line.rotation.x = -PI / 2; line.position.set(cxs, 0.046, -ss);
+          line.userData.slopeLine = true; slopeGroup.add(line); detailCounts.slopeLines++;
+        }
+        // 3) 페어웨이 경사 화살표 (16m 간격, 오르막=앞쪽 / 내리막=뒤쪽)
+        var arrowTex = cvTex(function (g, w, h) {
+          g.clearRect(0, 0, w, h);
+          g.strokeStyle = 'rgba(255,250,235,0.95)'; g.fillStyle = 'rgba(255,244,214,0.95)'; g.lineWidth = 6; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(w / 2, h * 0.78); g.lineTo(w / 2, h * 0.32); g.stroke();
+          g.beginPath(); g.moveTo(w * 0.24, h * 0.44); g.lineTo(w / 2, h * 0.18); g.lineTo(w * 0.76, h * 0.44); g.closePath(); g.fill();
+        }, 96, 128);
+        var arrowMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: clamp(0.34 + 0.36 * strength, 0.34, 0.8) * (Math.abs(elev) > 0.12 ? 1 : 0.45), depthWrite: false });
+        for (var as = 11; as < L - 4; as += 16) {
+          var cxa = E.centerXOf(L, bend, as);
+          var ar = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.25), arrowMat);
+          ar.rotation.x = -PI / 2; ar.rotation.z = elev >= 0 ? 0 : PI;
+          ar.position.set(cxa, 0.05, -as); slopeGroup.add(ar); detailCounts.slopeLines++;
+        }
+        // 4) 그린 브레이크 화살표 (그린 옆 작은 화살표 — bend 방향)
+        if (Math.abs(bend) > 2) {
+          var brkMat = new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xA8ECDE });
+          var brk = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.8), brkMat);
+          brk.rotation.x = -PI / 2; brk.rotation.z = bend > 0 ? -PI / 2 : PI / 2;
+          brk.position.set(cup.x, 0.058, cup.z + greenR * 0.45); slopeGroup.add(brk); detailCounts.slopeLines++;
+        }
+      })();
+      S.detailCounts = detailCounts;
+
       // ---- 조명탑 5개 ----
       var poleMat = new THREE.MeshLambertMaterial({ color: 0x7D8A8F });
       var poleBulbMat = new THREE.MeshBasicMaterial({ color: th.night ? 0xFFE6A8 : 0xBFC7CC });
@@ -1235,9 +1614,13 @@
     function placeGolferAt(x, z, aimRad) {
       var d = dirOf(aimRad);
       var rt = { x: Math.cos(aimRad), z: Math.sin(aimRad) };
-      // 공이 골퍼 오른쪽 실루엣 밖으로 보이도록 살짝 왼쪽 어깨 뒤에서 오픈 스탠스
-      S.golfer.root.position.set(x - d.x * 0.80 - rt.x * 0.28, 0, z - d.z * 0.80 - rt.z * 0.28);
-      S.golfer.root.rotation.y = Math.atan2(d.x, d.z) - 0.16;
+      // v1.2 측면 어드레스(오른손잡이): 몸은 목표선에서 오른쪽(+rt)을 향해 90° 서고
+      // 왼쪽 어깨(로컬 +X)가 목표 방향(d)을 가리킨다. 양발·어깨는 목표선과 나란히!
+      var sc = (S.golfer && S.golfer.scale) ? S.golfer.scale : 1;
+      var off = 0.66 * sc;   // 클럽 헤드가 공에 닿도록 몸 중심을 공에서 -rt 방향으로
+      S.golfer.root.position.set(x - rt.x * off - d.x * 0.04, 0, z - rt.z * off - d.z * 0.04);
+      S.golfer.root.rotation.y = Math.atan2(rt.x, rt.z);   // 로컬 +Z → +rt, 로컬 +X → +d
+      S.golfer.root.userData.stance = 'side-on';
     }
     function placeRefereeAt(x, z, aimRad) {
       var d = dirOf(aimRad);
@@ -1254,7 +1637,7 @@
         seen[b.id] = 1;
         var mesh = S.ballMeshes[b.id];
         if (!mesh) {
-          var mat = new THREE.MeshPhongMaterial({ color: b.color || '#FFFFFF', specular: 0xffffff, shininess: 46 });
+          var mat = new THREE.MeshPhongMaterial({ color: b.color || '#FFFFFF', map: S.ballSpinTex, specular: 0xffffff, shininess: 46 });
           mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 14), mat);
           S.ballsGroup.add(mesh); S.ballMeshes[b.id] = mesh;
         } else {
@@ -1268,7 +1651,7 @@
     }
     function setActiveBall(id) { S.activeBallId = id; }
 
-    /* ---------- 착지 링 / 조준선 ---------- */
+    /* ---------- 착지 링 / 조준선 (v1.2: 저탄도 캐리 26% → 긴 굴림 74% 궤적 미리보기) ---------- */
     function updateAimVisuals() {
       var geom = S.geom;
       if (!geom || !S.ballPos) { S.ring.group.visible = false; S.aimLine.visible = false; S.rollLine.visible = false; return; }
@@ -1279,30 +1662,36 @@
       var lie = S.lie || 'fairway';
       var maxDist = S.maxDist || 105;
       var exp = S.exp || 1.6;
-      // v1.1: 게이지 예약 세기(S.power)가 있으면 그 세기로 실시간 착지 미리보기, 없으면 금색 존(핀) 기준
+      // 게이지 예약 세기(S.power)가 있으면 그 세기로 실시간 미리보기, 없으면 금색 존(핀) 기준
       var p = clamp(S.power > 0.045 ? S.power : (S.needPower != null ? S.needPower : 0.55), 0.05, 1);
-      var d = dirOf(S.aim);
       var shortGame = !!(S.shortGame || lie === 'green');
       var dist0 = E.distanceForPower(p, maxDist, exp);
       // 바람·경사·러프 감속·OB 완충까지 실제 샷 계산(shotEndpoint)과 동일한 예상 지점
-      var ep = E.shotEndpoint(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame });
-      var dist = ep.effDist;
-      var lx = ep.toX, lz = ep.toZ;
-      var roll = shortGame ? 0 : dist * 0.14 * (S.slopeSign || 1);
-      var sx = lx + d.x * roll, sz = lz + d.z * roll;
+      var traj = E.shotTrajectory
+        ? E.shotTrajectory(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame })
+        : (function () {
+            var ep = E.shotEndpoint(geom, { fromX: bx, fromZ: bz, aim: S.aim, dist: dist0, errorDeg: 0, lie: lie, shortGame: shortGame });
+            return { carryX: bx + (ep.toX - bx) * 0.26, carryZ: bz + (ep.toZ - bz) * 0.26, toX: ep.toX, toZ: ep.toZ, apex: 1.2, carryFrac: 0.26 };
+          })();
+      var cx = traj.carryX, cz = traj.carryZ;   // 낮게 날아간 착지(캐리) 지점
+      var ex = traj.toX, ez = traj.toZ;         // 길게 굴러 멈추는 최종 안착 지점
+      S.lastTraj = traj;
 
-      S.ring.group.position.set(lx, 0, lz);
+      // 바깥 금색 링 = 공이 최종적으로 멈출 자리 (금색 존 = 핀 정확 안착)
+      S.ring.group.position.set(ex, 0, ez);
       var near = S.needPower != null && Math.abs(p - S.needPower) <= E.SWEET_BAND;
       var rc = near ? 0xFFE45C : 0xD4AF37;
       S.ring.outer.material.color.setHex(rc); S.ring.inner.material.color.setHex(rc);
-      S.ring.stop.position.set(sx - lx, 0.06, sz - lz);
+      // 안쪽 흰 링 = 첫 착지(캐리) 지점
+      S.ring.stop.position.set(cx - ex, 0.06, cz - ez);
 
       var ap = S.aimLine.geometry.attributes.position;
-      ap.setXYZ(0, bx, 0.09, bz); ap.setXYZ(1, lx, 0.09, lz); ap.setXYZ(2, lx, 0.09, lz); ap.setXYZ(3, lx, 0.09, lz);
+      ap.setXYZ(0, bx, 0.09, bz); ap.setXYZ(1, cx, 0.09, cz); ap.setXYZ(2, cx, 0.09, cz); ap.setXYZ(3, cx, 0.09, cz);
       ap.needsUpdate = true; S.aimLine.computeLineDistances();
       var rp = S.rollLine.geometry.attributes.position;
-      rp.setXYZ(0, lx, 0.075, lz); rp.setXYZ(1, sx, 0.075, sz); rp.setXYZ(2, sx, 0.075, sz); rp.setXYZ(3, sx, 0.075, sz);
+      rp.setXYZ(0, cx, 0.075, cz); rp.setXYZ(1, ex, 0.075, ez); rp.setXYZ(2, ex, 0.075, ez); rp.setXYZ(3, ex, 0.075, ez);
       rp.needsUpdate = true; S.rollLine.computeLineDistances();
+      S.aimMeta = { carryX: cx, carryZ: cz, toX: ex, toZ: ez, apex: traj.apex || 0, carryFrac: traj.carryFrac || 0.26 };
     }
 
     /* ---------- 샷 애니메이션 ---------- */
@@ -1316,9 +1705,20 @@
         var dx = tx - fx, dz = tz - fz;
         var carryFrac = o.carryFrac == null ? 0.8 : o.carryFrac;
         var lx = fx + dx * carryFrac, lz = fz + dz * carryFrac;
+        var travelLen = Math.hypot(dx, dz) || 1;
+        var trx = -dz / travelLen, trz = dx / travelLen;        // 진행 방향 오른쪽 단위벡터
+        var bendAmt = S.geom ? (S.geom.bend || 0) : 0;
+        var undul = (S.geom && S.geom.undulation != null) ? S.geom.undulation : 0.4;
+        var elevS = S.geom ? (S.geom.elev || 0) : 0;
+        // v1.2: 잔디 좌우 브레이크(휘는 정도) + 오르막 감속/내리막 가속 + 굴러가는 회전
+        var breakM = (o.shortGame || o.lie === 'green') ? 0 : clamp(bendAmt * 0.010 * (0.4 + undul) * travelLen / 60, -0.55, 0.55);
         S.flight = {
           id: o.id, mesh: mesh, fx: fx, fz: fz, lx: lx, lz: lz, tx: tx, tz: tz,
-          apex: o.apex == null ? 2.6 : o.apex, flightMs: o.flightMs || 950, rollMs: o.rollMs || 620,
+          apex: o.apex == null ? 1.1 : o.apex, flightMs: o.flightMs || 480, rollMs: o.rollMs || 1100,
+          rollBounce: o.rollBounce == null ? 0.07 : o.rollBounce,
+          breakM: o.rollBreak == null ? breakM : o.rollBreak,
+          easePow: elevS > 0.18 ? 2.45 : elevS < -0.18 ? 1.75 : 2.15,
+          trx: trx, trz: trz, prevX: fx, prevZ: fz, spin: 0,
           t0: S.t, impacted: false, onImpact: o.onImpact || null, resolve: resolve,
           dirX: Math.atan2(dx, dz) // 방향(카메라 추적용)
         };
@@ -1337,21 +1737,34 @@
         var t = clamp01(el / f.flightMs);
         if (!f.impacted) { f.impacted = true; if (f.onImpact) f.onImpact(); }
         var x = f.fx + (f.lx - f.fx) * t, z = f.fz + (f.lz - f.fz) * t;
-        var y = 0.09 + f.apex * Math.sin(PI * Math.pow(t, 0.82));
+        var y = 0.09 + f.apex * Math.sin(PI * Math.pow(t, 0.95));
         m.position.set(x, y, z);
+        // 비행 중 약한 역회전(백스핀 느낌)
+        if (m.rotateOnWorldAxis) { _spinAxis.set(f.tx - f.fx, 0, f.tz - f.fz).normalize(); if (_spinAxis.lengthSq() > 0) m.rotateOnWorldAxis(_spinAxis, -0.9 * (1 / 60)); }
+        f.prevX = x; f.prevZ = z;
         pushTrail(x, y, z);
         S.camMode = 'follow';
         S.camBlend = 4.0;
         var vx = f.lx - f.fx, vz = f.lz - f.fz; var vl = Math.hypot(vx, vz) || 1;
         var px = x - (vx / vl) * 4.6, pz = z - (vz / vl) * 4.6;
-        S.camPosT.set(clamp(px, -60, 60), Math.max(1.6, 1.2 + y * 0.55 + 1.0), pz);
-        S.camLookT.set(x, Math.max(0.25, y * 0.7), z);
+        S.camPosT.set(clamp(px, -60, 60), Math.max(1.55, 1.25 + y * 0.35), pz);
+        S.camLookT.set(x, Math.max(0.22, y * 0.55), z);
       } else if (el <= f.flightMs + f.rollMs) {
         var t2 = clamp01((el - f.flightMs) / f.rollMs);
-        var ease = 1 - Math.pow(1 - t2, 2.2);
-        var x2 = f.lx + (f.tx - f.lx) * ease, z2 = f.lz + (f.tz - f.lz) * ease;
-        var bounce = Math.abs(Math.sin(t2 * PI * 2.2)) * (1 - t2) * 0.28;
+        var ease = 1 - Math.pow(1 - t2, f.easePow || 2.15);
+        var lat = Math.sin(PI * t2) * (f.breakM || 0);        // 잔디 좌우 브레이크로 휘어 굴러감
+        var x2 = f.lx + (f.tx - f.lx) * ease + (f.trx || 0) * lat;
+        var z2 = f.lz + (f.tz - f.lz) * ease + (f.trz || 0) * lat;
+        var bounce = Math.abs(Math.sin(t2 * PI * 2.2)) * (1 - t2) * (f.rollBounce == null ? 0.07 : f.rollBounce);
         m.position.set(x2, 0.09 + bounce, z2);
+        // 굴러가는 공 회전(스핀): 이동한 거리 / 공 반지름(0.09m)만큼 진행 방향 축으로 회전
+        var pdx = x2 - (f.prevX == null ? f.lx : f.prevX), pdz = z2 - (f.prevZ == null ? f.lz : f.prevZ);
+        var pd = Math.hypot(pdx, pdz);
+        if (pd > 1e-5 && m.rotateOnWorldAxis) {
+          _spinAxis.set(pdz / pd, 0, -pdx / pd).normalize();
+          m.rotateOnWorldAxis(_spinAxis, pd / 0.09);
+        }
+        f.prevX = x2; f.prevZ = z2;
         pushTrail(x2, 0.12 + bounce, z2);
         var cx = f.tx, cz = f.tz;
         var dStart = Math.hypot(f.fx - S.geom.cup.x, f.fz - S.geom.cup.z);
@@ -1386,6 +1799,7 @@
 
     /* ---------- 카메라 ---------- */
     var _camFinal = new THREE.Vector3();
+    var _spinAxis = new THREE.Vector3(1, 0, 0);
     function distPointSeg2D(px, pz, ax, az, bx2, bz2) {
       var vx = bx2 - ax, vz = bz2 - az;
       var l2 = vx * vx + vz * vz || 1;
@@ -1479,6 +1893,8 @@
 
       // 깃발 흔들림
       if (S.refs && S.refs.flagCloth) S.refs.flagCloth.rotation.y = Math.sin(S.t * 3.1) * 0.35;
+      // 경사 오버레이 은은한 숨쉬기 + 연못 물결 반짝임
+      if (S.slopeGroup) S.slopeGroup.children.forEach(function (ch, ci) { if (ch.userData && ch.userData.ripple != null) ch.scale.setScalar(1 + 0.06 * Math.sin(S.t * 1.8 + ci)); });
       if (S.flagGroup) S.flagGroup.visible = S.flagOut;
 
       // 공 비행
@@ -1597,11 +2013,32 @@
       },
       debugAimVisual: function () {
         var g = S.ring && S.ring.group;
+        var m = S.aimMeta || {};
         return {
           visible: !!(g && g.visible), x: g ? g.position.x : 0, z: g ? g.position.z : 0,
           lineVisible: !!(S.aimLine && S.aimLine.visible), power: S.power, needPower: S.needPower,
-          shortGame: !!S.shortGame
+          shortGame: !!S.shortGame,
+          carryX: m.carryX, carryZ: m.carryZ, toX: m.toX, toZ: m.toZ, apex: m.apex, carryFrac: m.carryFrac,
+          slopeItems: S.slopeGroup ? S.slopeGroup.children.length : 0,
+          details: S.detailCounts || null
         };
+      },
+      debugGolfer: function () {
+        return S.golfer ? { modelInfo: S.golfer.modelInfo, custom: S.golfer.custom } : null;
+      },
+      debugCourse: function () {
+        return { courseId: S.courseId, details: S.detailCounts || null, slopeItems: S.slopeGroup ? S.slopeGroup.children.length : 0, obstacles: (S.obstacles || []).length };
+      },
+      debugBall: function (id) {
+        var m = S.ballMeshes[id || S.activeBallId];
+        return m ? {
+          x: +m.position.x.toFixed(3), y: +m.position.y.toFixed(3), z: +m.position.z.toFixed(3),
+          flight: !!S.flight, spin: S.flight ? +S.flight.spin : 0,
+          flightInfo: S.flight ? { apex: S.flight.apex, flightMs: S.flight.flightMs, rollMs: S.flight.rollMs, rollBounce: S.flight.rollBounce, breakM: S.flight.breakM, easePow: S.flight.easePow } : null,
+          quat: [+m.quaternion.x.toFixed(3), +m.quaternion.y.toFixed(3), +m.quaternion.z.toFixed(3), +m.quaternion.w.toFixed(3)],
+          stance: S.golfer ? (S.golfer.root.userData.stance || null) : null,
+          golferRotY: S.golfer ? +S.golfer.root.rotation.y.toFixed(3) : null
+        } : null;
       },
       getState: function () { return { phase: S.phase, flight: !!S.flight, theme: S.theme.time, season: S.theme.season }; },
       dispose: function () {

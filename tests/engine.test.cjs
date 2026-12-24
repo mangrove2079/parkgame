@@ -36,21 +36,21 @@ const combos = new Set(D.PORTRAITS.map(p => p.gender + '_' + p.age));
 ok(D.PORTRAITS.every(p => p.label && p.ageLabel), '초상화 라벨');
 
 const A = D.COURSES.A, B = D.COURSES.B;
-eq(A.holes.length, 9, '부주산 A코스 9홀');
-eq(B.holes.length, 9, '부주산 B코스 9홀');
-eq(A.holes.reduce((s, h) => s + h[1], 0), 33, 'A코스 PAR 33');
-eq(B.holes.reduce((s, h) => s + h[1], 0), 33, 'B코스 PAR 33');
-eq(A.holes.reduce((s, h) => s + h[0], 0), 608, 'A코스 총거리 608m');
-eq(B.holes.reduce((s, h) => s + h[0], 0), 593, 'B코스 총거리 593m');
+eq(A.holes.length, 9, '초급 코스 9홀');
+eq(B.holes.length, 9, '중급 코스 9홀');
+eq(A.holes.reduce((s, h) => s + h[1], 0), 33, '초급 코스 PAR 33');
+eq(B.holes.reduce((s, h) => s + h[1], 0), 33, '중급 코스 PAR 33');
+eq(A.holes.reduce((s, h) => s + h[0], 0), 608, '초급 코스 총거리 608m');
+eq(B.holes.reduce((s, h) => s + h[0], 0), 593, '중급 코스 총거리 593m');
 eq(JSON.stringify(E.HOLE_PLAY_RANGE), JSON.stringify({ 3: [40, 60], 4: [60, 100], 5: [100, 150] }), '공식 홀 거리 기준(파3 40~60·파4 60~100·파5 100~150)');
 const allHoles = A.holes.concat(B.holes);
-ok(allHoles.every(h => h[0] >= 40 && h[0] <= 150), '부주산 실거리 40~150m 범위');
+ok(allHoles.every(h => h[0] >= 40 && h[0] <= 150), '코스 홀 거리 40~150m 범위');
 ok(allHoles.every(h => h[1] !== 5 || h[0] >= 100 || h[0] === 100), '파5 홀 100m 이상');
-ok(A.holes.every(h => h[0] < 130) && B.holes.every(h => h[0] <= 100), '부주산 A/B 실거리');
+ok(A.holes.every(h => h[0] < 130) && B.holes.every(h => h[0] <= 100), '초급/중급 실거리');
 [A, B].forEach(c => { const total = c.holes.reduce((s, h) => s + h[0], 0); ok(total >= 500 && total <= 790, c.id + '코스 9홀 500~790m'); });
-eq(A.holes.filter(h => h[1] === 3).length, 4, 'A코스 파3 4개');
-eq(A.holes.filter(h => h[1] === 4).length, 4, 'A코스 파4 4개');
-eq(A.holes.filter(h => h[1] === 5).length, 1, 'A코스 파5 1개');
+eq(A.holes.filter(h => h[1] === 3).length, 4, '초급 코스 파3 4개');
+eq(A.holes.filter(h => h[1] === 4).length, 4, '초급 코스 파4 4개');
+eq(A.holes.filter(h => h[1] === 5).length, 1, '초급 코스 파5 1개');
 
 // 용품 공식 규격
 ok(D.EQUIP_SPEC.club.indexOf('길이 ≤ 86cm') >= 0, '클럽 길이 ≤ 86cm 칩');
@@ -400,9 +400,9 @@ srcFiles.forEach(f => {
    ============================================================ */
 {
   const rows = [
-    { player_name: 'A', group_name: '남·청년', total_strokes: 40, holes_done: 9, course_name: '부주산 A코스', updated_at: '2026-12-24T01:00:00Z' },
-    { player_name: 'B', group_name: '여·중년', total_strokes: 36, holes_done: 9, course_name: '부주산 A코스', updated_at: '2026-12-24T02:00:00Z' },
-    { player_name: 'C', group_name: '남·어르신', total_strokes: 36, holes_done: 18, course_name: '부주산 A+B코스', updated_at: '2026-12-24T03:00:00Z' },
+    { player_name: 'A', group_name: '남·청년', total_strokes: 40, holes_done: 9, course_name: '초급 코스', updated_at: '2026-12-24T01:00:00Z' },
+    { player_name: 'B', group_name: '여·중년', total_strokes: 36, holes_done: 9, course_name: '초급 코스', updated_at: '2026-12-24T02:00:00Z' },
+    { player_name: 'C', group_name: '남·어르신', total_strokes: 36, holes_done: 18, course_name: '초급+중급 18홀', updated_at: '2026-12-24T03:00:00Z' },
     { player_name: 'D', group_name: '', total_strokes: 0, holes_done: 9, course_name: '' }
   ];
   const sorted = E.sortRankingRows(rows);
@@ -411,8 +411,8 @@ srcFiles.forEach(f => {
   eq(sorted[1].player_name, 'B', '동타 18홀 우선 순서');
   eq(sorted[2].player_name, 'A', '최하위 정렬');
 
-  const mergedLocal = { player_name: 'B', group_name: '여·중년', total_strokes: 36, holes_done: 9, course_name: '부주산 A코스', updated_at: '2026-12-24T02:00:00Z' };
-  const merged = E.mergeRanking(sorted, [mergedLocal, { player_name: '로컬', group_name: '여·청년', total_strokes: 38, holes_done: 9, course_name: '부주산 B코스', updated_at: '2026-12-24T04:00:00Z' }]);
+  const mergedLocal = { player_name: 'B', group_name: '여·중년', total_strokes: 36, holes_done: 9, course_name: '초급 코스', updated_at: '2026-12-24T02:00:00Z' };
+  const merged = E.mergeRanking(sorted, [mergedLocal, { player_name: '로컬', group_name: '여·청년', total_strokes: 38, holes_done: 9, course_name: '중급 코스', updated_at: '2026-12-24T04:00:00Z' }]);
   eq(merged.length, 4, '서버+로컬 병합 중복 제거');
   ok(merged.some(r => r.player_name === '로컬'), '오프라인 로컬 기록 포함');
   eq(merged[0].player_name, 'C', '병합 후 1위 유지');
@@ -627,7 +627,7 @@ srcFiles.forEach(f => {
   ok(html.indexOf('TAP_MS') >= 0 && html.indexOf('bindPowerGauge') >= 0 && html.indexOf('setPresetPower') >= 0, 'v1.1 게이지 조절·탭 발사 로직 포함');
   ok(html.indexOf('safeReliefPosition') >= 0 && html.indexOf('shotEndpoint') >= 0, 'v1.1 안전 구제·샷 엔드포인트 로직 포함');
   ok(html.indexOf('sheetLimit') >= 0 && html.indexOf('limitCloseBtn') >= 0, 'v1.1 타수 상한 마감 시트 포함');
-  ok(html.indexOf('v1.1.0') >= 0, 'v1.1 버전 표기');
+  ok(html.indexOf('v1.2.0') >= 0, 'v1.2 버전 표기');
 }
 
 /* ============================================================
@@ -899,9 +899,509 @@ async function runV11AppTest() {
   domA.window.close();
 }
 
+/* ============================================================
+   15. v1.2 — 초급·중급·고급 3코스 · 저탄도/런 물리 · 나무 클럽 타격음 + 계절 BGM
+       · 캐릭터 3D 100% 동기화 · 측면 어드레스 · × 닫기 44px · 경사/지형지물
+   ============================================================ */
+function runV12StaticTests() {
+  // ---------- (A) 초급·중급·고급 3코스 & "부주산" 0건 ----------
+  const cs = ['A', 'B', 'C'].map(k => D.COURSES[k]);
+  const names = cs.map(c => c.name);
+  eq(JSON.stringify(names), JSON.stringify(['초급 코스', '중급 코스', '고급 코스']), 'v1.2 코스 3종 = 초급/중급/고급');
+  eq(JSON.stringify(cs.map(c => c.short)), JSON.stringify(['초급', '중급', '고급']), 'v1.2 코스 짧은 라벨');
+  ok(!D.VENUE, 'v1.2 VENUE(부주산) 제거');
+  ['data.js', 'engine.js', 'audio.js', 'three-scene.js', 'app.js', 'index.html', 'styles.css'].forEach(f => {
+    const txt = fs.readFileSync(path.join(SRC, f), 'utf8');
+    ok(txt.indexOf('부주산') < 0 && txt.indexOf('목포 부주산') < 0, 'v1.2 부주산 0건 ' + f);
+  });
+  const builtHtml = fs.readFileSync(path.join(WS, 'downloads', 'parkgame.html'), 'utf8');
+  ok(builtHtml.indexOf('부주산') < 0, 'v1.2 빌드 HTML 부주산 0건');
+  ok(builtHtml.indexOf('목포 부주산') < 0, 'v1.2 빌드 HTML 목포 부주산 0건');
+  ['data-course="A">🟢 초급', 'data-course="B">🔵 중급', 'data-course="C">🟡 고급'].forEach(t => ok(builtHtml.indexOf(t) >= 0, 'v1.2 로비 코스 칩: ' + t));
+  cs.forEach(c => {
+    eq(c.holes.length, 9, 'v1.2 ' + c.name + ' 9홀');
+    eq(c.holes.reduce((s, h) => s + h[1], 0), 33, 'v1.2 ' + c.name + ' PAR 33');
+    const tot = c.holes.reduce((s, h) => s + h[0], 0);
+    ok(tot >= 500 && tot <= 790, 'v1.2 ' + c.name + ' 9홀 500~790m (' + tot + ')');
+    eq(c.holes.filter(h => h[1] === 3).length, 4, 'v1.2 ' + c.name + ' 파3 4개');
+    eq(c.holes.filter(h => h[1] === 4).length, 4, 'v1.2 ' + c.name + ' 파4 4개');
+    eq(c.holes.filter(h => h[1] === 5).length, 1, 'v1.2 ' + c.name + ' 파5 1개');
+    ok(c.holes.every(h => h[0] >= 40 && h[0] <= 150), 'v1.2 ' + c.name + ' 홀 거리 40~150m');
+  });
+  const tA = D.COURSES.A.traits, tB = D.COURSES.B.traits, tC = D.COURSES.C.traits;
+  ok(tA.fwScale > tB.fwScale && tB.fwScale > tC.fwScale, 'v1.2 페어웨이 넓이 초급 > 중급 > 고급');
+  ok(tA.obExtra > tB.obExtra && tB.obExtra > tC.obExtra, 'v1.2 OB 여유 초급 > 중급 > 고급 (고급 타이트)');
+  ok(tA.bunkerScale < tB.bunkerScale && tB.bunkerScale < tC.bunkerScale, 'v1.2 벙커 초급 최소 < 중급 < 고급');
+  ok(tA.undulation < tB.undulation && tB.undulation < tC.undulation, 'v1.2 언듈레이션 초급 < 중급 < 고급');
+  // 같은 홀에서 초급이 페어웨이·OB가 넓고 벙커가 적다
+  const hdA = E.holeDefOf('A', 1), hdB = E.holeDefOf('B', 1), hdC = E.holeDefOf('C', 1);
+  const gA = E.buildHole(hdA), gB = E.buildHole(hdB), gC = E.buildHole(hdC);
+  ok(gA.fwHalf > gB.fwHalf && gB.fwHalf > gC.fwHalf, 'v1.2 buildHole 페어웨이 반폭 초급>중급>고급 (' + [gA.fwHalf, gB.fwHalf, gC.fwHalf].join('/') + ')');
+  ok(gA.obHalf > gB.obHalf && gB.obHalf > gC.obHalf, 'v1.2 buildHole OB 반폭 초급>중급>고급 (' + [gA.obHalf, gB.obHalf, gC.obHalf].join('/') + ')');
+  ok(gA.undulation < gB.undulation && gB.undulation < gC.undulation, 'v1.2 buildHole 언듈레이션 전달');
+  let bunkA = 0, bunkB = 0, bunkC = 0;
+  for (let i = 1; i <= 9; i++) {
+    bunkA += E.buildHole(E.holeDefOf('A', i)).bunkers.length;
+    bunkB += E.buildHole(E.holeDefOf('B', i)).bunkers.length;
+    bunkC += E.buildHole(E.holeDefOf('C', i)).bunkers.length;
+  }
+  ok(bunkA < bunkB && bunkB < bunkC, 'v1.2 벙커 수 초급(' + bunkA + ') < 중급(' + bunkB + ') < 고급(' + bunkC + ')');
+  ok(gC.bunkers[0].r > gB.bunkers[0].r * 0.95 || gC.bunkers.length > 1, 'v1.2 고급 벙커 강화');
+  // 18홀 대회 = 선택 난이도 + 다음 난이도
+  eq(JSON.stringify(E.coursePairFor('A')), JSON.stringify(['A', 'B']), 'v1.2 18홀 초급 → 초급+중급');
+  eq(JSON.stringify(E.coursePairFor('B')), JSON.stringify(['B', 'C']), 'v1.2 18홀 중급 → 중급+고급');
+  eq(JSON.stringify(E.coursePairFor('C')), JSON.stringify(['C', 'A']), 'v1.2 18홀 고급 → 고급+초급');
+  eq(E.courseLabel('A'), '초급', 'v1.2 코스 라벨 A=초급');
+  eq(E.courseName('C'), '고급 코스', 'v1.2 코스 이름 C=고급 코스');
+  // 기존 규정 텍스트에 옛 코스 표기 남지 않음
+  const allD = JSON.stringify(D);
+  ok(allD.indexOf('부주산') < 0 && allD.indexOf('A코스') < 0 && allD.indexOf('B코스') < 0 && allD.indexOf('A·B') < 0, 'v1.2 데이터 전체에 옛 코스 표기 0건');
+
+  // ---------- (B) 저탄도 · 런(굴리기) 물리 ----------
+  ok(E.CARRY_FRAC.full <= 0.25 && E.CARRY_FRAC.full >= 0.2, 'v1.2 일반 샷 캐리 비율 20~25% (' + E.CARRY_FRAC.full + ')');
+  ok(Math.abs((1 - E.CARRY_FRAC.full) - 0.78) < 0.04, 'v1.2 일반 샷 런 비율 ≈75~80% (' + (1 - E.CARRY_FRAC.full) + ')');
+  ok(E.APEX_MAX.full <= 1.6 && E.APEX_MAX.full >= 1.4, 'v1.2 일반 샷 최고 높이 상한 1.4~1.6m');
+  ok(E.APEX_MAX.approach <= 0.25, 'v1.2 어프로치 최고 높이 ≤0.25m');
+  ok(E.APEX_MAX.putter <= 0.06, 'v1.2 퍼터 최고 높이 ≤0.06m');
+  let worstFullApex = 0, minCarry = 1, maxCarry = 0;
+  [5, 12, 25, 49, 70, 100].forEach(d => {
+    const pf = E.shotFlightProfile('fairway', false, d);
+    worstFullApex = Math.max(worstFullApex, pf.apex);
+    minCarry = Math.min(minCarry, pf.carryFrac); maxCarry = Math.max(maxCarry, pf.carryFrac);
+    ok(pf.apex >= 0.7 - 1e-9 && pf.apex <= 1.4 + 1e-9, 'v1.2 일반 샷 최고 높이 0.7~1.4m (' + d + 'm → ' + pf.apex.toFixed(2) + 'm)');
+    ok(pf.rollFrac >= 0.75, 'v1.2 일반 샷 런 비율 ≥75% (' + d + 'm → ' + (pf.rollFrac * 100).toFixed(0) + '%)');
+    ok(pf.rollMs > pf.flightMs * 1.5, 'v1.2 일반 샷 굴림 시간이 비행보다 훨씬 길다 (' + d + 'm)');
+    ok(pf.rollBounce > 0 && pf.rollBounce <= 0.12, 'v1.2 착지 후 작은 바운스 존재 (' + pf.rollBounce + ')');
+  });
+  ok(worstFullApex <= 1.4 + 1e-9, 'v1.2 모든 일반 샷 최고 높이 ≤1.4m (' + worstFullApex.toFixed(2) + ')');
+  ok(minCarry >= 0.2 && maxCarry <= 0.25, 'v1.2 모든 일반 샷 캐리 20~25%');
+  [3, 7, 12, 18].forEach(d => {
+    const pa = E.shotFlightProfile('fairway', true, d);
+    ok(pa.apex <= 0.25 + 1e-9 && pa.apex >= 0.05 - 1e-9, 'v1.2 어프로치 최고 높이 0.05~0.25m (' + d + 'm → ' + pa.apex.toFixed(3) + 'm)');
+    ok(pa.kind === 'approach' && pa.rollFrac >= 0.75, 'v1.2 어프로치도 런 위주 (' + d + 'm)');
+  });
+  [1, 3, 7, 12].forEach(d => {
+    const pp = E.shotFlightProfile('green', true, d);
+    ok(pp.kind === 'putter' && pp.apex <= 0.06 + 1e-9, 'v1.2 퍼터 최고 높이 ≤0.06m (' + d + 'm → ' + pp.apex.toFixed(3) + ')');
+    ok(pp.carryFrac >= 0.97, 'v1.2 퍼터는 거의 완전 굴림 (carryFrac ' + pp.carryFrac + ')');
+  });
+  // shotTrajectory: 캐리 지점 = 시작 + (최종-시작)×carryFrac, 최종점은 shotEndpoint와 100% 일치
+  const gT = E.buildHole({ no: 1, par: 3, len: 49, bend: 0, elev: 0.4 });
+  const tr = E.shotTrajectory(gT, { fromX: 0, fromZ: -1, aim: 0, dist: 60, errorDeg: 0, lie: 'tee', shortGame: false });
+  const epT = E.shotEndpoint(gT, { fromX: 0, fromZ: -1, aim: 0, dist: 60, errorDeg: 0, lie: 'tee', shortGame: false });
+  near(tr.toX, epT.toX, 1e-9, 'v1.2 shotTrajectory 최종점 = shotEndpoint (x)');
+  near(tr.toZ, epT.toZ, 1e-9, 'v1.2 shotTrajectory 최종점 = shotEndpoint (z)');
+  near(tr.carryX, 0 + (tr.toX - 0) * tr.carryFrac, 1e-9, 'v1.2 캐리 지점 x = 시작 + 변위×carryFrac');
+  near(tr.carryZ, -1 + (tr.toZ + 1) * tr.carryFrac, 1e-9, 'v1.2 캐리 지점 z = 시작 + 변위×carryFrac');
+  ok(Math.abs(tr.toZ - tr.carryZ) > Math.abs(tr.carryZ - tr.fromZ) * 2, 'v1.2 굴러가는 거리(런)가 비행(캐리)보다 훨씬 길다');
+  near(tr.apex, tr.profile.apex, 1e-12, 'v1.2 apex = profile.apex');
+
+  // ---------- (C) 내 골퍼 3D 모델 스펙 100% 일치 ----------
+  const hats = D.HAT_TYPES.map(h => h.id);
+  const clubs = D.CLUBS.map(c => c.id);
+  const balls = D.BALL_COLORS.map(b => b.id);
+  let combosChecked = 0;
+  D.PORTRAITS.forEach(p => {
+    hats.forEach((hat, hi) => {
+      const custom = E.sanitizeCustom({
+        nick: '테스트', gender: p.gender, age: p.age, hat: hat,
+        hatColor: (hi + 1) % D.HAT_COLORS.length, vestColor: (hi + 2) % D.VEST_COLORS.length,
+        pantsColor: hi % D.PANTS_COLORS.length, sunglasses: hi % 2 === 0,
+        club: clubs[(hi + 1) % clubs.length], ball: balls[(hi + 2) % balls.length]
+      });
+      const spec = E.golferModelSpec(custom);
+      const col = E.customizeColors(custom);
+      eq(spec.gender, custom.gender, 'v1.2 스펙 성별 일치 ' + p.key);
+      eq(spec.age, custom.age, 'v1.2 스펙 연령 일치 ' + p.key);
+      eq(spec.portraitKey, custom.gender + '_' + custom.age, 'v1.2 스펙 초상화 키 일치');
+      eq(spec.hat, custom.hat, 'v1.2 스펙 모자 종류 일치');
+      eq(spec.hatColor, String(col.hat).toLowerCase(), 'v1.2 스펙 모자 색 일치');
+      eq(spec.vestColor, String(col.vest).toLowerCase(), 'v1.2 스펙 상의 색 일치');
+      eq(spec.pantsColor, String(col.pants).toLowerCase(), 'v1.2 스펙 하의 색 일치');
+      eq(spec.sunglasses, !!custom.sunglasses, 'v1.2 스펙 선글라스 일치');
+      eq(spec.clubId, custom.club, 'v1.2 스펙 클럽 종류 일치');
+      eq(spec.clubHead, String(col.club.head).toLowerCase(), 'v1.2 스펙 클럽 헤드 색 일치');
+      eq(spec.ballId, custom.ball, 'v1.2 스펙 공 색 일치');
+      eq(spec.ballColor, String(col.ball).toLowerCase(), 'v1.2 스펙 공 색상 hex 일치');
+      combosChecked++;
+    });
+  });
+  ok(combosChecked === 8 * 4, 'v1.2 8종 초상화 × 4모자 스펙 조합 검증 (' + combosChecked + ')');
+  const spChild = E.golferModelSpec({ gender: 'm', age: 'child' });
+  const spSenior = E.golferModelSpec({ gender: 'f', age: 'senior' });
+  const spYouth = E.golferModelSpec({ gender: 'f', age: 'youth' });
+  ok(spChild.scale < spYouth.scale && spChild.headScale > 1, 'v1.2 아이 체형: 작은 키·큰 머리');
+  ok(spSenior.hairColor !== spYouth.hairColor, 'v1.2 어르신 은발/백발 헤어 색');
+  ok(spSenior.hairStyle === 'puffed' && spYouth.hairStyle === 'ponytail', 'v1.2 여성 머리 모양 연령별 구분');
+  eq(E.golferModelSpec({ gender: 'm', age: 'youth' }).hairStyle, 'short', 'v1.2 남성 짧은 머리');
+  eq(E.golferModelSpec({ gender: 'm', age: 'youth' }).bodyStyle, 'pants', 'v1.2 남성 바지');
+  eq(spYouth.bodyStyle, 'skirt', 'v1.2 여성 스커트');
+  eq(E.golferModelSpec({ gender: 'f', age: 'middle' }).hairStyle, 'bob', 'v1.2 여성 중년 단발');
+  eq(E.golferModelSpec({ gender: 'f', age: 'child' }).hairStyle, 'twin', 'v1.2 여아 트윈테일');
+
+  // ---------- (D) effect sounds / BGM 프로파일 (순수) ----------
+  const domB = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const wB = domB.window;
+  wB.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  const AU = wB.PG_AUDIO;
+  ok(!!AU && typeof AU.sfxRecipe === 'function' && typeof AU.bgmProfile === 'function', 'v1.2 audio.js 로드 (PG_AUDIO)');
+  // 나무 클럽 타격음: 저중역 220~480Hz 중심, 날카로운 2~6kHz 고역 없음
+  const recHit = AU.sfxRecipe('hit', 0.75);
+  ok(recHit.kind === 'wood-club-hit', 'v1.2 타격음 = 나무 클럽 헤드');
+  ok(recHit.tones.length >= 2, 'v1.2 타격음 저중역 몸통 공명 다층');
+  recHit.tones.forEach(t => ok(t.freq >= 80 && t.freq <= 600 && t.toFreq <= 600, 'v1.2 타격음 톤 저중역(≤600Hz) ' + t.freq + '→' + t.toFreq));
+  ok(recHit.tones.some(t => t.freq >= 220 && t.freq <= 480), 'v1.2 타격음 220~480Hz 따뜻한 몸통 공명');
+  ok(recHit.noise && recHit.noise.filter === 'bandpass' && recHit.noise.freq >= 400 && recHit.noise.freq <= 900, 'v1.2 타격음 어택 노이즈 400~900Hz 밴드패스');
+  ok(recHit.noise.q <= 2 && recHit.tones.every(t => t.type !== 'square'), 'v1.2 날카로운 고역/사각파 없음');
+  const recLow = AU.sfxRecipe('hit', 0.2), recHi = AU.sfxRecipe('hit', 1);
+  ok(recHi.gain > recLow.gain && recHi.tones[0].freq > recLow.tones[0].freq, 'v1.2 타격음 세기 연동');
+  const recPutt = AU.sfxRecipe('putt', 0.4);
+  ok(recPutt.gain < recHi.gain && recPutt.tones.every(t => t.freq <= 600), 'v1.2 숏게임/퍼터는 더 작고 부드러운 톡');
+  const recCup = AU.sfxRecipe('cupIn');
+  ok(recCup.kind === 'cup-clack' && recCup.tones[0].freq >= 600, 'v1.2 컵인 찰칵 소리');
+  const recRoll = AU.sfxRecipe('roll');
+  ok(recRoll.noise && recRoll.noise.filter === 'lowpass' && recRoll.noise.freq <= 700, 'v1.2 잔디 굴림 마찰음 lowpass');
+  // 16조합 계절×시간대 BGM 프로파일
+  const seasons = ['spring', 'summer', 'autumn', 'winter'], times = ['morning', 'day', 'sunset', 'night'];
+  const profs = {};
+  let combo = 0;
+  seasons.forEach(se => times.forEach(ti => {
+    const pr = AU.bgmProfile(se, ti);
+    profs[se + '_' + ti] = pr;
+    ok(pr.root > 50 && pr.scale.length >= 5 && pr.tempo >= 2000, 'v1.2 BGM 프로파일 ' + se + '/' + ti);
+    ok(pr.gain >= 0.05 && pr.gain <= 0.10, 'v1.2 BGM 볼륨 은은(0.05~0.10) ' + se + '/' + ti + ' = ' + pr.gain);
+    ok(pr.filterHz > 300 && pr.filterHz <= 3200, 'v1.2 BGM 로우패스 필터 ' + se + '/' + ti);
+    const nt = AU.bgmNotes(pr, 3);
+    ok(isFinite(nt.mel) && nt.mel > 100 && isFinite(nt.bass) && nt.bass > 40, 'v1.2 BGM 음 생성 ' + se + '/' + ti);
+    combo++;
+  }));
+  ok(combo === 16, 'v1.2 BGM 16조합 전부 통과');
+  ok(new Set(seasons.map(se => profs[se + '_day'].root + '|' + profs[se + '_day'].scale.join(','))).size === 4, 'v1.2 4계절 음색/멜로디 서로 다름');
+  ok(profs.spring_night.filterHz < profs.spring_day.filterHz, 'v1.2 야간은 로우패스로 더 부드럽게');
+  ok(profs.spring_sunset.tempo > profs.spring_day.tempo, 'v1.2 노을은 더 느린 템포');
+  ok(profs.winter_night.layers.indexOf('cricket') >= 0, 'v1.2 야간 밤풀벌레 레이어');
+  ok(profs.spring_day.layers.indexOf('breeze') >= 0 && profs.winter_day.layers.indexOf('bell') >= 0, 'v1.2 계절별 레이어(봄 바람·겨울 벨)');
+  // AudioContext 없는 jsdom에서 16조합 setBgm/stopBgm 예외 0건
+  let noThrow = true;
+  try {
+    seasons.forEach(se => times.forEach(ti => { AU.setEnabled(true, true); AU.setBgm(se, ti, true); AU.stopBgm(); }));
+    AU.setEnabled(false, true); AU.setEnabled(true, false); AU.setEnabled(true, true);
+  } catch (e) { noThrow = false; console.log(e); }
+  ok(noThrow, 'v1.2 AudioContext 없이 16조합 setBgm 예외 0건');
+  domB.window.close();
+
+  // ---------- (E) 빌드 HTML: v1.2 UI / × 닫기 44px / 설정 토글 / 겹침 방지 / 경사·지형 ----------
+  ok(builtHtml.indexOf('id="chipSfx"') >= 0 && builtHtml.indexOf('id="chipBgm"') >= 0, 'v1.2 효과음/배경음악 토글 UI');
+  ok(builtHtml.indexOf('data-sfx-toggle') >= 0 && builtHtml.indexOf('data-bgm-toggle') >= 0, 'v1.2 소리 토글 버튼 속성');
+  ok(/\.sheet\s+\.icon-btn,\s*\.sheet-head\s+\.icon-btn\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px[^}]*width:\s*44px[^}]*height:\s*44px[^}]*font-size:\s*22px[^}]*touch-action:\s*manipulation/.test(builtHtml), 'v1.2 모든 시트 × 버튼 44×44px·22px·touch-action');
+  ok(builtHtml.indexOf('data-backdrop="close"') >= 0, 'v1.2 시트 배경 탭 닫기 속성');
+  ok((builtHtml.match(/data-backdrop="close"/g) || []).length >= 4, 'v1.2 배경 탭 닫기 시트 4개 이상');
+  const sheetObTag = builtHtml.slice(builtHtml.indexOf('id="sheetOb"') - 80, builtHtml.indexOf('id="sheetOb"') + 40);
+  ok(sheetObTag.indexOf('data-backdrop') < 0, 'v1.2 필수 선택 OB 시트는 배경 탭으로 안 닫힘');
+  ok(/\.shot-mode-badge\s*\{[^}]*max-width:\s*126px/.test(builtHtml) && /\.shot-mode-badge\s*\{[^}]*flex-direction:\s*column/.test(builtHtml), 'v1.2 어프로치 배지 컴팩트 2줄(최대 126px)');
+  ok(/\.shot-mode-badge\s*\{[^}]*top:\s*calc\(43px/.test(builtHtml), 'v1.2 어프로치 배지 어드레스 칩 바로 아래 위치');
+  ok(builtHtml.indexOf('buildSlopeOverlay') >= 0 && builtHtml.indexOf('slope-overlay') >= 0, 'v1.2 경사 시각화 오버레이 포함');
+  ok(builtHtml.indexOf('detailCounts') >= 0 && builtHtml.indexOf("'slope-overlay'") >= 0, 'v1.2 코스별 지형지물 디테일 포함');
+  ok(builtHtml.indexOf('golferModelSpec') >= 0 && builtHtml.indexOf('modelInfo') >= 0, 'v1.2 골퍼 모델 스펙·메타 포함');
+  ok(builtHtml.indexOf('stance = \'side-on\'') >= 0, 'v1.2 측면 어드레스 스탠스 포함');
+  ok(builtHtml.indexOf('rotateOnWorldAxis') >= 0 && builtHtml.indexOf('breakM') >= 0, 'v1.2 공 회전·경사 브레이크 굴림 포함');
+  ok(builtHtml.indexOf('PG_AUDIO') >= 0 && builtHtml.indexOf('wood-club-hit') >= 0, 'v1.2 오디오 모듈 포함');
+  ok(builtHtml.indexOf('v1.2.0') >= 0, 'v1.2 버전 표기');
+  // README-KO.md 부주산 0건 (push 저장소 사본 기준)
+  const readmePath = path.join(WS, 'tmp', 'parkgame-push', 'README-KO.md');
+  if (fs.existsSync(readmePath)) {
+    const rd = fs.readFileSync(readmePath, 'utf8');
+    ok(rd.indexOf('부주산') < 0, 'v1.2 README-KO.md 부주산 0건');
+  }
+}
+
+/* ---------- 3D 골퍼 실모델(THREE) 속성 100% 일치 · 자세 IK 검증 ---------- */
+async function runV12GolferModelTest() {
+  const domC = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const wC = domC.window;
+  try {
+    wC.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
+    wC.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
+    wC.eval(fs.readFileSync(path.join(ROOT, 'vendor', 'three149.min.js'), 'utf8'));
+    wC.eval(fs.readFileSync(path.join(SRC, 'three-scene.js'), 'utf8'));
+    ok(!!wC.THREE && !!wC.PGScene && typeof wC.PGScene.buildGolfer === 'function', 'v1.2 THREE + PGScene.buildGolfer 로드');
+    const E2 = wC.PG_ENGINE, Scene = wC.PGScene;
+    const custom = E2.sanitizeCustom({ nick: '검증', gender: 'm', age: 'senior', hat: 'bucket', hatColor: 3, vestColor: 2, pantsColor: 1, sunglasses: false, club: 'gold', ball: 'mint' });
+    const g = Scene.buildGolfer(custom);
+    const mi = g.modelInfo;
+    eq(mi.hatType, 'bucket', 'v1.2 3D 모델 모자 종류 = 벙거지');
+    eq(mi.hatHex, String(E2.customizeColors(custom).hat).toLowerCase(), 'v1.2 3D 모델 모자 색 일치');
+    ok(mi.hatParts >= 2, 'v1.2 벙거지 챙+크라운 메시 존재 (' + mi.hatParts + ')');
+    eq(mi.sunglassesVisible, false, 'v1.2 선글라스 벗음 → 3D 미표시');
+    eq(mi.vestHex, String(E2.customizeColors(custom).vest).toLowerCase(), 'v1.2 3D 조끼 색 일치');
+    eq(mi.pantsHex, String(E2.customizeColors(custom).pants).toLowerCase(), 'v1.2 3D 하의 색 일치');
+    eq(mi.clubHeadHex, String(E2.customizeColors(custom).club.head).toLowerCase(), 'v1.2 3D 클럽 헤드 색 일치');
+    eq(mi.bodyStyle, 'pants', 'v1.2 남성 3D = 바지');
+    eq(mi.hairStyle, 'short_silver', 'v1.2 어르신 남성 = 은발 짧은 머리');
+    ok(mi.hairHex !== '#2e2521', 'v1.2 어르신 머리색이 검정이 아님 (' + mi.hairHex + ')');
+    // 모자 없음 / 선글라스 착용
+    const c2 = E2.sanitizeCustom({ gender: 'f', age: 'child', hat: 'none', hatColor: 2, vestColor: 4, pantsColor: 0, sunglasses: true, club: 'carbon', ball: 'pink' });
+    const g2 = Scene.buildGolfer(c2);
+    eq(g2.modelInfo.hatType, 'none', 'v1.2 모자 없음');
+    eq(g2.modelInfo.hatParts, 0, 'v1.2 모자 없음 → 모자 메시 0개');
+    eq(g2.modelInfo.sunglassesVisible, true, 'v1.2 선글라스 착용 → 3D 표시');
+    eq(g2.modelInfo.bodyStyle, 'skirt', 'v1.2 여아 3D = 스커트');
+    eq(g2.modelInfo.hairStyle, 'twin', 'v1.2 여아 = 트윈테일');
+    ok(g2.modelInfo.scale < g.modelInfo.scale, 'v1.2 아이 키 < 어르신 키');
+    ok(g2.modelInfo.hatHex === String(E2.customizeColors(c2).hat).toLowerCase(), 'v1.2 모자 없음이어도 색상 데이터 보존');
+    // 8종 × 모자 4종 메시 반영
+    let meshOk = 0;
+    wC.PG_DATA.PORTRAITS.forEach(p => wC.PG_DATA.HAT_TYPES.forEach((h, hi) => {
+      const cc = E2.sanitizeCustom({ gender: p.gender, age: p.age, hat: h.id, hatColor: hi, vestColor: hi, pantsColor: hi % 4, sunglasses: hi % 2 === 0, club: wC.PG_DATA.CLUBS[hi % 4].id, ball: wC.PG_DATA.BALL_COLORS[hi % 6].id });
+      const gg = Scene.buildGolfer(cc);
+      const info = gg.modelInfo;
+      const spec = E2.golferModelSpec(cc);
+      if (info.hatType === spec.hat && (spec.hat === 'none' ? info.hatParts === 0 : info.hatParts > 0) &&
+          info.hatHex === spec.hatColor && info.vestHex === spec.vestColor && info.pantsHex === spec.pantsColor &&
+          info.sunglassesVisible === spec.sunglasses && info.hairStyle === spec.hairStyle && info.hairHex === spec.hairColor &&
+          info.clubHeadHex === spec.clubHead && info.clubShaftHex === spec.clubShaft && info.scale === spec.scale) meshOk++;
+    }));
+    eq(meshOk, 32, 'v1.2 8초상화×4모자 3D 메시 속성 100% 일치 (32/32)');
+    // 스윙 자세 IK: 양팔이 과도하게 꺾이거나 펴지지 않음 (어깨→손 거리, 팔꿈치 각도)
+    const gg = Scene.buildGolfer(E2.sanitizeCustom({ gender: 'f', age: 'youth' }));
+    let poseOk = true, worstBend = 0;
+    [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0, 1]].forEach(st => {
+      gg.updatePose({ sw: st[0], fin: st[1], phase: 'address', t: 0 });
+      gg.root.updateMatrixWorld(true);
+      const sh = gg.shoulderL.clone().applyQuaternion(gg.torso.quaternion).add(gg.torso.position);
+      const G = gg.lastGrip;
+      const d = G.distanceTo(sh);
+      const dR = G.distanceTo(gg.shoulderR.clone().applyQuaternion(gg.torso.quaternion).add(gg.torso.position));
+      if (!isFinite(d) || d > 0.535 * gg.scale + 1e-6 || dR > 0.535 * gg.scale + 1e-6) poseOk = false;
+      const e = gg.parts.elbowL.position, hnd = gg.parts.handL.position;
+      // 팔꿈치 각도(어깨-팔꿈치-손) — 완전히 접히거나(0°) 일직선(180°) 방지
+      const u = sh.clone().sub(e), w2 = hnd.clone().sub(e);
+      const cosA = u.dot(w2) / ((u.length() * w2.length()) || 1);
+      const ang = Math.acos(Math.max(-1, Math.min(1, cosA))) * 180 / Math.PI;
+      worstBend = Math.max(worstBend, Math.abs(180 - ang));
+      if (ang < 25 || ang > 179) poseOk = false;
+    });
+    ok(poseOk, 'v1.2 스윙 전 구간 팔 IK 자연스러움 (어깨→손 거리 ≤ 팔 길이, 팔꿈치 각도 25~179°)');
+    // 미리보기·플레이 동일 빌더 사용 (같은 buildGolfer 호출)
+    const srcScene = fs.readFileSync(path.join(SRC, 'three-scene.js'), 'utf8');
+    ok((srcScene.match(/buildGolfer\(/g) || []).length >= 4, 'v1.2 미리보기·플레이 모두 buildGolfer 사용');
+    ok(srcScene.indexOf('createPreview') >= 0 && srcScene.indexOf('P.golfer = buildGolfer(c)') >= 0 && srcScene.indexOf('var g = buildGolfer(c)') >= 0, 'v1.2 createPreview 와 setGolferCustom 이 동일 builder 호출');
+    const srcApp = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8');
+    ok(srcApp.indexOf('A.scene.setGolferCustom(A.custom)') >= 0 && srcApp.indexOf('A.scene.setGolferCustom(p.custom)') >= 0, 'v1.2 플레이 턴마다 저장된 커스텀을 3D에 적용');
+    // 측면 어드레스 배치 공식: 몸은 목표선 오른쪽(+rt)을 향하고 왼쪽 어깨(+X)가 목표(d)를 가리킴
+    ok(srcScene.indexOf("S.golfer.root.rotation.y = Math.atan2(rt.x, rt.z)") >= 0, 'v1.2 측면 어드레스 회전 공식');
+    ok(srcScene.indexOf("S.golfer.root.userData.stance = 'side-on'") >= 0, 'v1.2 stance=side-on 기록');
+  } catch (e) {
+    fail++; failures.push('v1.2 3D 모델 테스트 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v1.2 3D 모델 테스트 예외', e && e.stack || e);
+  }
+  domC.window.close();
+}
+
+/* ---------- v1.2 앱 jsdom 통합 (가짜 3D 씬 + 가짜 시계) ---------- */
+async function runV12AppTest() {
+  const htmlSrc = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  const domA = new JSDOM(htmlSrc, { url: 'https://parkgame.test/', runScripts: 'outside-only' });
+  const w = domA.window;
+  const doc = w.document;
+  const $ = (id) => doc.getElementById(id);
+  let fakeNow = 0, timerSeq = 1, timers = [];
+  w.setTimeout = function (fn, ms) { const id = timerSeq++; timers.push({ id, at: fakeNow + Math.max(0, Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = function (id) { timers = timers.filter(t => t.id !== id); };
+  w.setInterval = function () { return 0; }; w.clearInterval = function () {};
+  w.requestAnimationFrame = function () { return 1; }; w.cancelAnimationFrame = function () {};
+  try { Object.defineProperty(w.performance, 'now', { value: () => fakeNow, configurable: true, writable: true }); }
+  catch (e) { w.performance.now = () => fakeNow; }
+  const flush = () => new Promise(r => setImmediate(r));
+  async function tick(ms) {
+    const target = fakeNow + ms;
+    for (;;) {
+      await flush();
+      const due = timers.filter(t => t.at <= target).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      timers = timers.filter(t => t !== due);
+      fakeNow = Math.max(fakeNow, due.at);
+      due.fn(); await flush(); await flush();
+    }
+    fakeNow = target; await flush();
+  }
+  const ctxStub = new Proxy({}, { get(t, k) { if (k === 'canvas') return null; if (!(k in t)) t[k] = () => {}; return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+  w.HTMLCanvasElement.prototype.getContext = function () { return ctxStub; };
+  const sState = { power: 0, needPower: null, config: null, lastShot: null, aim: 0, phase: 'idle', ballPos: {}, custom: null, customCalls: [] };
+  const fakeScene = {
+    renderer: { domElement: doc.createElement('canvas') },
+    pause() {}, resume() {}, resize() {}, loadHole() {}, setTheme() {}, setFlagOut() {},
+    setGolferCustom(c) { sState.custom = JSON.parse(JSON.stringify(c)); sState.customCalls.push(c); },
+    setBalls() {}, setActiveBall() {}, setPhase(p) { sState.phase = p; }, placeGolfer() {},
+    setAim(a) { sState.aim = a; }, setCharge() {},
+    setPower(p, n) { sState.power = p; sState.needPower = n; },
+    setShotConfig(c) { sState.config = c; },
+    setBallPos(id, x, z) { sState.ballPos[id] = { x, z }; },
+    playShot(o) { sState.lastShot = Object.assign({}, o); return new Promise(res => w.setTimeout(res, 60)); },
+    project() { return { x: 100, y: 100, visible: true }; },
+    dispose() {}
+  };
+  w.PGScene = { available: true, create: () => fakeScene, createPreview: () => null };
+  w.eval(fs.readFileSync(path.join(SRC, 'data.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'audio.js'), 'utf8'));
+  w.eval(fs.readFileSync(path.join(SRC, 'app.js'), 'utf8'));
+  await new Promise(res => { if (doc.readyState !== 'loading') res(); else doc.addEventListener('DOMContentLoaded', res); });
+  await flush();
+  const E = w.PG_ENGINE, App = w.PGApp, S = App.state;
+  w.Math.random = () => 0.5;
+  const TRACK = { top: 400, bottom: 600, height: 200, y: 400, left: 370, right: 382, width: 12, x: 370 };
+  $('pgTrack').getBoundingClientRect = () => TRACK;
+  const yForPower = (p) => 600 - p * 200;
+  function ptr(el, type, props) {
+    const e = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 1, clientX: 20, clientY: 20, isPrimary: true }, props || {});
+    el.dispatchEvent(e);
+    return e;
+  }
+  function shotHold(ms) { ptr($('shotBtn'), 'pointerdown', {}); fakeNow += ms; ptr($('shotBtn'), 'pointerup', {}); }
+
+  try {
+    // ---------- (A) 로비 초급/중급/고급 칩 & 소리 토글 저장/복원 ----------
+    ok($('chipSfx').textContent.indexOf('효과음 ON') >= 0 && $('chipBgm').textContent.indexOf('배경음악 ON') >= 0, 'v1.2 기본 효과음·배경음악 ON');
+    ok($('chipSfx').classList.contains('active') && $('chipBgm').classList.contains('active'), 'v1.2 소리 토글 active');
+    $('chipSfx').dispatchEvent(new w.Event('click', { bubbles: true }));
+    eq(S.settings.sfxOn, false, 'v1.2 효과음만 OFF');
+    eq(S.settings.bgmOn, true, 'v1.2 배경음악은 그대로 ON (독립 토글)');
+    ok($('chipSfx').textContent.indexOf('OFF') >= 0 && $('chipBgm').textContent.indexOf('ON') >= 0, 'v1.2 토글 라벨 갱신');
+    let saved = E.loadSettings(w.localStorage);
+    eq(saved.sfxOn, false, 'v1.2 효과음 OFF localStorage 저장');
+    eq(saved.bgmOn, true, 'v1.2 배경음악 ON localStorage 저장');
+    $('chipBgm').dispatchEvent(new w.Event('click', { bubbles: true }));
+    eq(S.settings.bgmOn, false, 'v1.2 배경음악도 OFF');
+    saved = E.loadSettings(w.localStorage);
+    eq(saved.sfxOn, false, 'v1.2 sfxOn 복원 유지'); eq(saved.bgmOn, false, 'v1.2 bgmOn 복원 유지');
+    eq(saved.mute, true, 'v1.2 둘 다 끄면 전체 mute');
+    $('btnMuteLobby').dispatchEvent(new w.Event('click', { bubbles: true }));
+    eq(S.settings.sfxOn, true, 'v1.2 전체 소리 버튼 → 효과음 ON'); eq(S.settings.bgmOn, true, 'v1.2 전체 소리 버튼 → 배경음악 ON');
+    eq(E.loadSettings(w.localStorage).mute, false, 'v1.2 전체 소리 켜짐 저장');
+    doc.querySelector('#setCourseChips [data-course="C"]').dispatchEvent(new w.Event('click', { bubbles: true }));
+    eq(S.settings.course, 'C', 'v1.2 고급 코스 선택');
+    ok($('chipHoles18').textContent.indexOf('고급+초급') >= 0, 'v1.2 18홀 라벨 고급+초급 (' + $('chipHoles18').textContent + ')');
+
+    // ---------- (B) 18홀 = 선택 난이도 + 다음 난이도 ----------
+    App.dev.setSettings({ course: 'C', holes: 18, season: 'spring', time: 'day' });
+    App.dev.startRound({ mode: 'solo' });
+    await tick(900);
+    eq(S.round.holeList.length, 18, 'v1.2 18홀 라운드 = 18홀');
+    eq(S.round.holeList[0].courseKey, 'C', 'v1.2 고급 선택 18홀 첫 9홀 = 고급');
+    eq(S.round.holeList[9].courseKey, 'A', 'v1.2 고급 선택 18홀 뒤 9홀 = 초급');
+    ok($('holeChip').textContent.indexOf('고급 1홀') >= 0, 'v1.2 HUD 홀 칩 고급 1홀 (' + $('holeChip').textContent + ')');
+    ok(S.round.geom.fwHalf < E.buildHole(E.holeDefOf('A', 1)).fwHalf, 'v1.2 고급 페어웨이는 초급보다 좁다');
+
+    // ---------- (C) 내 골퍼 세팅 → 플레이 3D 즉시 100% 동기화 ----------
+    const want = { nick: '검증골퍼', gender: 'm', age: 'senior', hat: 'bucket', hatColor: 3, vestColor: 2, pantsColor: 1, sunglasses: false, club: 'gold', ball: 'mint' };
+    App.dev.setCustom(want);
+    App.dev.setSettings({ course: 'A', holes: 9, season: 'spring', time: 'day' });
+    App.dev.startPractice(1);
+    await tick(900);
+    ok(!!sState.custom, 'v1.2 플레이 3D에 커스텀 적용됨');
+    eq(sState.custom.gender, 'm', 'v1.2 플레이 3D 성별 = 남');
+    eq(sState.custom.age, 'senior', 'v1.2 플레이 3D 연령 = 어르신');
+    eq(sState.custom.hat, 'bucket', 'v1.2 플레이 3D 모자 = 벙거지');
+    eq(sState.custom.hatColor, 3, 'v1.2 플레이 3D 모자 색 = 테라코타');
+    eq(sState.custom.vestColor, 2, 'v1.2 플레이 3D 상의 색');
+    eq(sState.custom.pantsColor, 1, 'v1.2 플레이 3D 하의 색');
+    eq(sState.custom.sunglasses, false, 'v1.2 플레이 3D 선글라스 = 벗음');
+    eq(sState.custom.club, 'gold', 'v1.2 플레이 3D 클럽 = 골드');
+    eq(sState.custom.ball, 'mint', 'v1.2 플레이 3D 공 = 민트');
+    eq(S.round.players[0].color.toLowerCase(), '#9be8d2', 'v1.2 공 색상도 민트로 반영');
+    ok($('holeChip').textContent.indexOf('초급 1홀') >= 0, 'v1.2 연습 HUD 초급 1홀');
+    ok($('shotModeBadge').style.display === 'none', 'v1.2 일반 티샷은 모드 배지 숨김');
+
+    // ---------- (D) 저탄도·런 샷: 티샷 full 파워 ----------
+    ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(1.0) });
+    ptr($('powerGauge'), 'pointerup', { clientY: yForPower(1.0) });
+    shotHold(50);
+    await tick(260);
+    ok(!!sState.lastShot, 'v1.2 티샷 발사');
+    ok(sState.lastShot.apex <= 1.4 + 1e-9, 'v1.2 티샷 최고 높이 ≤1.4m (' + sState.lastShot.apex.toFixed(2) + ')');
+    ok(sState.lastShot.carryFrac >= 0.2 && sState.lastShot.carryFrac <= 0.25, 'v1.2 티샷 캐리 20~25% (' + sState.lastShot.carryFrac + ')');
+    ok(sState.lastShot.rollMs > sState.lastShot.flightMs, 'v1.2 티샷 굴림 시간 > 비행 시간');
+    ok(sState.lastShot.rollBounce > 0 && sState.lastShot.rollBounce <= 0.12, 'v1.2 착지 후 작은 바운스');
+    await tick(1500);
+
+    // ---------- (E) 7.1m 어프로치: 초저탄도(≤0.25m) · 배지 컴팩트 2줄 · 금색 존 컵인 ----------
+    App.dev.startPractice(1);
+    await tick(900);
+    App.dev.placeMyBall(5, -54);
+    await tick(100);
+    const infoE = App.dev.getShotInfo();
+    eq(infoE.shotMode, 'approach', 'v1.2 7.1m → 어프로치 모드');
+    ok($('shotModeBadge').style.display !== 'none', 'v1.2 어프로치 배지 표시');
+    ok($('shotModeBadge').innerHTML.indexOf('<span>') >= 0 && $('shotModeBadge').innerHTML.indexOf('<small>') >= 0, 'v1.2 어프로치 배지 2줄 컴팩트');
+    ok($('shotModeBadge').textContent.indexOf('어프로치 모드') >= 0 && $('shotModeBadge').textContent.indexOf('7.1m') >= 0, 'v1.2 배지 문구 유지');
+    const needE = infoE.needPower;
+    ptr($('powerGauge'), 'pointerdown', { clientY: yForPower(needE + 0.012) });
+    ptr($('powerGauge'), 'pointerup', { clientY: yForPower(needE + 0.012) });
+    shotHold(50);
+    await tick(260);
+    ok(!!sState.lastShot, 'v1.2 어프로치 발사');
+    ok(sState.lastShot.apex <= 0.25 + 1e-9, 'v1.2 어프로치 최고 높이 ≤0.25m (' + sState.lastShot.apex.toFixed(3) + ')');
+    ok(sState.lastShot.carryFrac <= 0.25, 'v1.2 어프로치 캐리 ≤25%');
+    const dC = Math.hypot(sState.lastShot.toX - S.round.cup.x, sState.lastShot.toZ - S.round.cup.z);
+    ok(dC <= 0.72, 'v1.2 어프로치 금색 존 → 컵 안착 (' + dC.toFixed(3) + 'm)');
+    await tick(500);
+    eq(S.round.players[0].holedOut, true, 'v1.2 어프로치 컵인 성공');
+    await tick(2000);
+    App.dev.closeSheet('sheetHole');
+
+    // ---------- (F) × 닫기 버튼 · 배경 탭 닫기 ----------
+    App.dev.startPractice(1);
+    await tick(900);
+    // 스코어카드: 배경 탭 닫힘
+    App.dev.openSheetById('sheetScorecard');
+    ok($('sheetScorecard').classList.contains('open'), 'v1.2 스코어카드 시트 열림');
+    $('sheetScorecard').dispatchEvent(new w.Event('click', { bubbles: true }));   // target = sheet
+    ok(!$('sheetScorecard').classList.contains('open'), 'v1.2 스코어카드 배경 탭 → 닫힘');
+    // 일시정지: × 버튼 닫힘
+    App.dev.openSheetById('sheetPause');
+    const closeBtn = doc.querySelector('#sheetPause [data-close-sheet="sheetPause"]');
+    ok(!!closeBtn, 'v1.2 일시정지 × 버튼 존재');
+    closeBtn.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok(!$('sheetPause').classList.contains('open'), 'v1.2 일시정지 × 버튼 → 닫힘');
+    // OB 필수 선택 중: × / 배경 모두 무시
+    S.round.canShoot = false; S.round.turnId = 'me';
+    App.dev.openSheetById('sheetOb');
+    $('sheetOb').dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok($('sheetOb').classList.contains('open'), 'v1.2 필수 OB 시트는 배경 탭으로 안 닫힘');
+    const obClose = doc.querySelector('#sheetOb [data-close-sheet="sheetOb"]');
+    obClose.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok($('sheetOb').classList.contains('open'), 'v1.2 필수 OB 시트는 × 로도 안 닫힘');
+    S.round.canShoot = true;
+    obClose.dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok(!$('sheetOb').classList.contains('open'), 'v1.2 OB 선택 후에는 × 로 닫힘');
+    // 홀 완료 시트는 배경 탭으로 안 닫힘
+    App.dev.openSheetById('sheetHole');
+    $('sheetHole').dispatchEvent(new w.Event('click', { bubbles: true }));
+    ok($('sheetHole').classList.contains('open'), 'v1.2 홀 완료 시트는 배경 탭으로 안 닫힘');
+    App.dev.closeSheet('sheetHole');
+
+    // ---------- (G) 경사·지형지물 디테일 코스별 차이 (실제 씬 아님 → 소스/스펙 확인) ----------
+    const srcScene = fs.readFileSync(path.join(SRC, 'three-scene.js'), 'utf8');
+    ok(srcScene.indexOf("courseLevel === 1") >= 0 && srcScene.indexOf('꽃밭') >= 0 && srcScene.indexOf('addBench') >= 0, 'v1.2 초급 디테일: 꽃밭·나무 벤치');
+    ok(srcScene.indexOf('나무 울타리') >= 0 && srcScene.indexOf('파라솔 휴식터') >= 0 && srcScene.indexOf('TorusGeometry(b.r * 1.26') >= 0, 'v1.2 중급 디테일: 둔덕·벙커 립·울타리·휴식터');
+    ok(srcScene.indexOf('DodecahedronGeometry') >= 0 && srcScene.indexOf('해저드 연못') >= 0 && srcScene.indexOf('도그레그 코너 표지판') >= 0 && srcScene.indexOf('reedMat') >= 0, 'v1.2 고급 디테일: 2단 언듈레이션·연못·갈대/바위·도그레그 표지');
+    ok((srcScene.match(/register\(/g) || []).length >= 7, 'v1.2 새 지형지물 전부 카메라 장애물 레지스트리 등록');
+  } catch (e) {
+    fail++; failures.push('v1.2 앱 jsdom 예외: ' + (e && e.stack || e));
+    console.log('FAIL: v1.2 앱 jsdom 예외', e && e.stack || e);
+  }
+  domA.window.close();
+}
+
 (async function () {
   try {
+    runV12StaticTests();
+    await runV12GolferModelTest();
     await runV11AppTest();
+    await runV12AppTest();
+
   } catch (e) {
     fail++; failures.push('v1.1 앱 jsdom 예외: ' + (e && e.stack || e));
     console.log('FAIL: v1.1 앱 jsdom 예외', e && e.stack || e);
