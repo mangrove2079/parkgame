@@ -1,0 +1,86 @@
+name: Android Debug APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - ".gitignore"
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Debug APK (assembleDebug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+
+    steps:
+      - name: 1) 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 2) Node.js 20 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 3) JDK 17 설정 (Capacitor 6 요구사항)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: 4) Android SDK 34 플랫폼·빌드툴 준비
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" | tail -n 2
+
+      - name: 5) 의존성 설치 (npm install)
+        run: npm install --no-audit --no-fund
+
+      - name: 6) 패키지 자체 점검
+        run: python3 scripts/verify-package.py
+
+      - name: 7) 안드로이드 프로젝트 생성
+        run: npx cap add android
+
+      - name: 8) 에메랄드·골드 아이콘 반영
+        continue-on-error: true
+        run: >-
+          npx capacitor-assets generate --android
+          --iconBackgroundColor '#0B3D2E'
+          --iconBackgroundColorDark '#062018'
+          --splashBackgroundColor '#0B3D2E'
+          --splashBackgroundColorDark '#062018'
+
+      - name: 9) 인터넷 권한 · 런처 이름(파크게임) 반영
+        run: |
+          python3 scripts/patch-android-manifest.py
+          grep -n "uses-permission\|uses-feature\|android:label" android/app/src/main/AndroidManifest.xml
+          cat android/app/src/main/res/values/strings.xml
+
+      - name: 10) 웹 자산·플러그인 동기화
+        run: npx cap sync android
+
+      - name: 11) 테스트용 Debug APK 빌드
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 12) APK 결과 확인
+        run: ls -lh android/app/build/outputs/apk/debug/
+
+      - name: 13) Debug APK 아티팩트 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: parkgame-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
